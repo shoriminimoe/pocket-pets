@@ -65,6 +65,8 @@ import java.io.File
 import java.time.Duration
 import kotlin.math.roundToInt
 import kotlin.random.Random
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 /** Paces frames by looper time, so endless animations advance only as far as we idle. */
@@ -285,6 +287,52 @@ class ScreenRenderTest {
             assertThat(moved.x - layout.defaultBowl.x).isIn(38..42)
             assertThat(moved.y - layout.defaultBowl.y).isIn(-22..-18)
         }
+
+    @Test
+    fun `cat stops walking while the app is in the background`() {
+        val main = Handler(Looper.getMainLooper()).asCoroutineDispatcher()
+        val job = SupervisorJob()
+        val scope = CoroutineScope(job + main)
+        val recomposer = Recomposer(job + main + LooperFrameClock)
+        CoroutineScope(job + main + LooperFrameClock).launch { recomposer.runRecomposeAndApplyChanges() }
+        val looperClock =
+            object : Clock {
+                override fun now() = noon + SystemClock.uptimeMillis().milliseconds
+            }
+        val vm = PetViewModel(FakeRepo(pet(days = 30)), looperClock, TimeZone.UTC, CatSpeech, Random(4), scope)
+        val looper = shadowOf(Looper.getMainLooper())
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        try {
+            controller.get().setContent(recomposer) {
+                PocketPetsTheme { PetScreen(vm, onOpenSettings = {}, onOpenSelector = {}) }
+            }
+            looper.idleFor(Duration.ofMillis(400))
+            // Slow walks need room: start in one corner and head for the other.
+            val room = phone(GrowthStage.ADULT).catBounds
+            val corner = Position(room.minX, room.minY)
+            vm.behaviorFlow.value =
+                vm.behaviorFlow.value.copy(state = CatState.Walking, position = corner, target = Position(room.maxX, room.maxY))
+            looper.idleFor(Duration.ofMillis(500))
+            assertThat(vm.behaviorFlow.value.position).isNotEqualTo(corner)
+
+            controller.pause().stop()
+            // Rewind the walk just before the grace period ends so it can't finish by itself.
+            looper.idleFor(Duration.ofMillis(4_900))
+            vm.behaviorFlow.value =
+                vm.behaviorFlow.value.copy(state = CatState.Walking, position = corner, target = Position(room.maxX, room.maxY))
+            looper.idleFor(Duration.ofMillis(300))
+            val stoppedAt = vm.behaviorFlow.value.position
+            looper.idleFor(Duration.ofMillis(1_000))
+            assertThat(vm.behaviorFlow.value.position).isEqualTo(stoppedAt)
+
+            controller.restart().start().resume()
+            looper.idleFor(Duration.ofMillis(500))
+            assertThat(vm.behaviorFlow.value.position).isNotEqualTo(stoppedAt)
+        } finally {
+            controller.destroy()
+            job.cancel()
+        }
+    }
 
     private fun traySlot(index: Int) = ArtPoint(24 + index * 44, 400 - HabitatLayout.TRAY_HEIGHT + 26)
 

@@ -21,14 +21,19 @@ import com.pocketpets.app.domain.speech.SpeechBank
 import com.pocketpets.app.ui.sprite.Direction
 import com.pocketpets.app.util.ticker
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
@@ -104,6 +109,12 @@ class PetViewModel(
     private val _world: MutableStateFlow<HabitatWorld> = MutableStateFlow(HabitatWorld())
     val world: StateFlow<HabitatWorld> = _world.asStateFlow()
 
+    /**
+     * What the screen shows. Everything that only matters while someone is
+     * watching (the refresh ticker, the cat's movement, idle chatter) lives and
+     * dies with this flow, so nothing in the ViewModel may collect it: that would
+     * keep it all running in the background.
+     */
     val state: StateFlow<PetUiState> =
         combine(
             repo.observeActive(),
@@ -117,49 +128,13 @@ class PetViewModel(
             val mood = ticked?.let { Mood.from(it, now, zone) } ?: Mood.IDLE
             val stage = ticked?.let { GrowthStage.fromAge(it.bornAt, now) } ?: GrowthStage.BABY
             PetUiState(ticked, mood, stage, phrase, behavior, worldNow, TimeOfDay.from(now, zone))
-        }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), PetUiState())
+        }.onEach { currentMood = it.mood }
+            .alongside {
+                launch { chatterWhenIdle() }
+                launch { animateCat() }
+            }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), PetUiState())
 
     init {
-        // Idle chatter: while the screen is active, every 2 minutes, if no
-        // bubble is currently shown, surface a phrase from the current mood.
-        scope.launch {
-            ticker(120_000L).collect {
-                val st = state.value
-                if (st.pet != null && currentPhrase.value == null) {
-                    currentPhrase.value = speech.random(st.mood, rng)
-                }
-            }
-        }
-        // Track the latest mood for the frame ticker.
-        scope.launch {
-            state.collect { ui -> currentMood = ui.mood }
-        }
-        // Behavior frame ticker: ~60 FPS while subscribed. Pauses with the
-        // ViewModel's WhileSubscribed scope.
-        scope.launch {
-            var lastFrame = clock.now()
-            while (true) {
-                delay(16)
-                val now = clock.now()
-                val dtSec =
-                    ((now.toEpochMilliseconds() - lastFrame.toEpochMilliseconds()) / 1000f)
-                        .coerceAtMost(0.1f)
-                lastFrame = now
-                val room = habitat ?: continue
-                behaviorFlow.update { b ->
-                    CatBehaviorRules.tick(
-                        b = b,
-                        now = now,
-                        dtSeconds = dtSec,
-                        mood = currentMood,
-                        bounds = room.bounds,
-                        anchors = room.anchors,
-                        rng = rng,
-                        world = _world.value,
-                    )
-                }
-            }
-        }
         // Persist-and-restore the per-pet environment whenever the active pet
         // changes. The ViewModel is scoped to the navigation entry, not the
         // pet, so without this hook the previous pet's bowl/toy/cat-position
@@ -207,6 +182,47 @@ class PetViewModel(
                     }
                 }
                 prev = current
+            }
+        }
+    }
+
+    /**
+     * Every 2 minutes on screen, if no bubble is currently shown, surfaces a
+     * phrase from the current mood. Waits first, so coming back to the screen
+     * doesn't trigger one from the state it was left in.
+     */
+    private suspend fun chatterWhenIdle() {
+        while (true) {
+            delay(120_000L)
+            val st = state.value
+            if (st.pet != null && currentPhrase.value == null) {
+                currentPhrase.value = speech.random(st.mood, rng)
+            }
+        }
+    }
+
+    /** Advances [behaviorFlow] at ~60 FPS. Time spent stopped doesn't count as movement. */
+    private suspend fun animateCat() {
+        var lastFrame = clock.now()
+        while (true) {
+            delay(16)
+            val now = clock.now()
+            val dtSec =
+                ((now.toEpochMilliseconds() - lastFrame.toEpochMilliseconds()) / 1000f)
+                    .coerceAtMost(0.1f)
+            lastFrame = now
+            val room = habitat ?: continue
+            behaviorFlow.update { b ->
+                CatBehaviorRules.tick(
+                    b = b,
+                    now = now,
+                    dtSeconds = dtSec,
+                    mood = currentMood,
+                    bounds = room.bounds,
+                    anchors = room.anchors,
+                    rng = rng,
+                    world = _world.value,
+                )
             }
         }
     }
@@ -361,6 +377,15 @@ class PetViewModel(
         scope.launch { block(id) }
     }
 }
+
+/** Runs [work] for as long as this flow is being collected. */
+private fun <T> Flow<T>.alongside(work: CoroutineScope.() -> Unit): Flow<T> =
+    flow {
+        coroutineScope {
+            work()
+            emitAll(this@alongside)
+        }
+    }
 
 private fun Instant.plusSeconds(s: Long): Instant = Instant.fromEpochMilliseconds(toEpochMilliseconds() + s * 1000)
 

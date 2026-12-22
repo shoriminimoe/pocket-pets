@@ -51,7 +51,7 @@ The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-0
 
 `StatDecay.tick(pet, now)` is the heart of the app. It's a pure function that takes a `Pet` and the current `Instant` and returns a fresh `Pet` with stats decayed for the elapsed time and at most one new poop spawned (poops fire 30 min after `lastFedAt`, then `lastFedAt` is consumed). It is called from **two** places, intentionally:
 
-1. `PetViewModel` calls it inside a `combine(repo.observeActive(), ticker(60s), _phrase)` flow so the UI shows always-current stats without writing to the DB on every UI tick (recompute-on-read).
+1. `PetViewModel` calls it inside a `combine(repo.observeActive(), ticker(60s), _phrase)` flow so the UI shows always-current stats without writing to the DB on every UI tick (recompute-on-read). The cat's movement and idle chatter run inside the same flow, so they all stop 5 s after the screen goes away. Never collect `state` inside the ViewModel: that keeps everything running in the background.
 2. `PetCareWorker` calls it via `PetRepository.runDecayTick()` every 30 min so background notifications are based on current state.
 
 Care actions (`feed`, `clean`, `pet`, `talk`) all flow through `PetRepository.mutate()`, which runs `StatDecay.tick` first to bring the pet up-to-date, then applies the action, then writes once. Don't bypass this — it's the only path that keeps `lastTickAt` consistent.
@@ -78,7 +78,7 @@ Exactly one row in `pets` has `isActive=1`. `PetDao.setActiveExclusive(id)` is `
 
 ## Testing gotchas
 
-- **`PetViewModelTest` does NOT use `TestScope`.** The ViewModel launches an infinite idle-chatter ticker on its scope; if the scope shares a `TestScheduler` with `runTest`, that ticker keeps `runTest` alive forever. Tests instead pass `externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)` and cancel it in `finally`. The `externalScope` constructor parameter on `PetViewModel` exists *only* to support this — production code uses the default `viewModelScope`.
+- **`PetViewModelTest` does NOT use `TestScope`.** While `state` is collected, the ViewModel runs endless loops (cat movement, idle chatter, the 60 s ticker); if its scope shares a `TestScheduler` with `runTest`, they keep `runTest` alive forever. Tests instead pass `externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)` and cancel it in `finally`. The `externalScope` constructor parameter on `PetViewModel` exists *only* to support this — production code uses the default `viewModelScope`. Tests that need virtual time use `onStage`, which has a scheduler of its own.
 - Room/DataStore/repository tests use `@RunWith(RobolectricTestRunner::class)` and `Room.inMemoryDatabaseBuilder`. `PetCareWorkerTest` uses `TestListenableWorkerBuilder` directly — do **not** call `WorkManagerTestInitHelper.initializeTestWorkManager`; it conflicts with the app's own `Configuration.Provider`.
 - Time is always injected via `kotlin.time.Clock`. Production wires `Clock.System`; tests use `app/src/test/.../testing/FakeClock.kt`.
 
