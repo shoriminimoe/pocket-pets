@@ -135,7 +135,16 @@ def cloud(c, x, y, s, cols):
             c.fill(c.ellipse(x + dx * s + wrap, y + dy * s, r * s * 1.2, r * s), cols, clip=c.ys < y + 3 * s)
 
 
-def sky(name, bands, clouds=None, stars=False, hills=None, moon=False):
+def clouds(name, cols):
+    """See-through strip that drifts across the still sky. Wraps sideways and stays above the hills."""
+    c = Canvas(96, 32)
+    cloud(c, 20, 14, 1.0, cols)
+    cloud(c, 68, 22, 0.75, cols)
+    c.save(name)
+
+
+def sky(name, bands, stars=False, hills=None, moon=False):
+    """Everything outside that stays put. Only the 48 columns behind the panes are kept."""
     c = Canvas(96, 52)
     cols = [hex_rgba(b) for b in bands]
     n = len(cols)
@@ -155,23 +164,24 @@ def sky(name, bands, clouds=None, stars=False, hills=None, moon=False):
     if moon:
         c.fill(c.ellipse(46, 13, 7, 7), GOLD[3:])
         c.fill(c.ellipse(49.5, 11, 6, 6), [cols[1]])
-    if clouds:
-        cloud(c, 20, 14, 1.0, clouds)
-        cloud(c, 68, 22, 0.75, clouds)
     for amp, base, per, col in hills or []:
         for x in range(96):
             y = base + math.sin(x / 96 * math.tau * per) * amp + math.sin(x / 96 * math.tau * per * 3 + 1) * amp * 0.25
             c.rect(x, y, 1, 52, hex_rgba(col))
             c.dot(x, y, tuple(min(255, v + 22) for v in hex_rgba(col)[:3]) + (255,))
+    c.px = c.px[:, 24:72]
     c.save(name)
 
 
 def skies():
-    sky("sky_dawn", ["#8d8fd0", "#d79ac0", "#ffb7a0", "#ffe0a6"], ramp4("#e08aa0", "#ffc0a8", "#ffe3c4"),
+    clouds("clouds_dawn", ramp4("#e08aa0", "#ffc0a8", "#ffe3c4"))
+    sky("sky_dawn", ["#8d8fd0", "#d79ac0", "#ffb7a0", "#ffe0a6"],
         hills=[(3, 38, 2, "#8a7fa8"), (3, 44, 1, "#6d8d8e")])  # fmt: skip
-    sky("sky_day", ["#5c9fe0", "#7dbdf0", "#a8daf7", "#dff4f4"], ramp4("#a9cdec", "#e6f3fb", "#ffffff"),
+    clouds("clouds_day", ramp4("#a9cdec", "#e6f3fb", "#ffffff"))
+    sky("sky_day", ["#5c9fe0", "#7dbdf0", "#a8daf7", "#dff4f4"],
         hills=[(3, 38, 2, "#7fc0a0"), (3, 44, 1, "#5fa866")])  # fmt: skip
-    sky("sky_dusk", ["#5b4a96", "#b0609c", "#f0806e", "#ffc870"], ramp4("#8f4f8c", "#d9708a", "#ffa27c"),
+    clouds("clouds_dusk", ramp4("#8f4f8c", "#d9708a", "#ffa27c"))
+    sky("sky_dusk", ["#5b4a96", "#b0609c", "#f0806e", "#ffc870"],
         hills=[(3, 38, 2, "#6d4a7c"), (3, 44, 1, "#4d3f63")])  # fmt: skip
     sky("sky_night", ["#191a45", "#25285e", "#363c7d", "#4b5796"], stars=True, moon=True,
         hills=[(3, 38, 2, "#2a2f63"), (3, 44, 1, "#1d2248")])  # fmt: skip

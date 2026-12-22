@@ -52,6 +52,7 @@ class RoomArt(
     val time: TimeOfDay,
     val shell: ImageBitmap,
     val sky: ImageBitmap,
+    val clouds: ImageBitmap?,
     val glow: ImageBitmap,
 )
 
@@ -70,9 +71,16 @@ fun rememberRoomArt(
                 TimeOfDay.NIGHT -> R.drawable.sky_night
             },
         )
+    val clouds =
+        when (time) {
+            TimeOfDay.DAWN -> rememberArt(R.drawable.clouds_dawn)
+            TimeOfDay.DAY -> rememberArt(R.drawable.clouds_day)
+            TimeOfDay.DUSK -> rememberArt(R.drawable.clouds_dusk)
+            TimeOfDay.NIGHT -> null
+        }
     val shell = remember(layout.width, layout.height, layout.floorBottom, time, resources) { paintShell(resources, layout, time) }
     val glow = rememberArt(R.drawable.glow)
-    return remember(layout, time, shell, sky, glow) { RoomArt(layout, time, shell, sky, glow) }
+    return remember(layout, time, shell, sky, clouds, glow) { RoomArt(layout, time, shell, sky, clouds, glow) }
 }
 
 /**
@@ -166,18 +174,22 @@ private val TimeOfDay.tint
             TimeOfDay.NIGHT -> Color(0xFFA3A0E0)
         }
 
-/** Sky and room. [frame] is the ambient frame; clouds drift one pixel at a time. */
+/** Sky and room. [frame] is the ambient frame; clouds drift one pixel at a time over a still landscape. */
 fun DrawScope.drawRoom(
     room: RoomArt,
     frame: Int,
     scale: Int,
 ) {
-    val window = room.layout.window
-    val drift = if (room.time == TimeOfDay.NIGHT) 24 else frame / AMBIENT_FPS % room.sky.width
-    val first = minOf(48, room.sky.width - drift)
-    drawArt(room.sky, window.x + 16, window.y + 12, scale, IntOffset(drift, 0), IntSize(first, 47))
-    if (first < 48) {
-        drawArt(room.sky, window.x + 16 + first, window.y + 12, scale, IntOffset.Zero, IntSize(48 - first, 47))
+    val paneX = room.layout.window.x + 16
+    val paneY = room.layout.window.y + 12
+    drawArt(room.sky, paneX, paneY, scale, srcSize = IntSize(48, 47))
+    room.clouds?.let { clouds ->
+        val drift = frame / AMBIENT_FPS % clouds.width
+        val first = minOf(48, clouds.width - drift)
+        drawArt(clouds, paneX, paneY, scale, IntOffset(drift, 0), IntSize(first, clouds.height))
+        if (first < 48) {
+            drawArt(clouds, paneX + first, paneY, scale, IntOffset.Zero, IntSize(48 - first, clouds.height))
+        }
     }
     drawArt(room.shell, 0, 0, scale)
 }
