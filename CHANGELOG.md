@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0](https://github.com/shoriminimoe/pocket-pets/compare/v0.5.0...v0.6.0) (2026-12-22)
+
+
+### Features
+
+* redraw the whole app in a 16-bit style ([f110b24](https://github.com/shoriminimoe/pocket-pets/commit/f110b241ae0788dd5684a9ed169212e7fb20d098))
+* redraw the whole app in a 16-bit style ([dd5ee1a](https://github.com/shoriminimoe/pocket-pets/commit/dd5ee1a75448a069c2eb022e3da961c15040dc54))
+
 ## [0.5.0](https://github.com/shoriminimoe/pocket-pets/compare/v0.4.2...v0.5.0) (2026-05-14)
 
 
