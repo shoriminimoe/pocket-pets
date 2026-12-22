@@ -5,7 +5,7 @@ import androidx.room.Room
 import com.pocketpets.app.data.db.AppDatabase
 import com.pocketpets.app.data.repo.PetRepository
 import com.pocketpets.app.data.settings.SettingsDataStore
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 class AppContainer(
     context: Context,

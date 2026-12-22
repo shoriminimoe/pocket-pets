@@ -1,11 +1,11 @@
 package com.pocketpets.app.domain
 
 import com.google.common.truth.Truth.assertThat
-import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import org.junit.Test
+import kotlin.time.Instant
 
 class MoodTest {
     private fun pet(

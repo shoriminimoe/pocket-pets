@@ -2,7 +2,7 @@ package com.pocketpets.app.data.db
 
 import androidx.room.TypeConverter
 import com.pocketpets.app.domain.Species
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 class Converters {
     @TypeConverter fun instantToLong(i: Instant?): Long? = i?.toEpochMilliseconds()

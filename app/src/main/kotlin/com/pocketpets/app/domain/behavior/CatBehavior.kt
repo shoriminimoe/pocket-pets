@@ -1,7 +1,7 @@
 package com.pocketpets.app.domain.behavior
 
 import com.pocketpets.app.ui.sprite.Direction
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * Snapshot of the cat's behaviour state. Mutations go through

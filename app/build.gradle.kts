@@ -2,7 +2,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
@@ -15,12 +14,14 @@ kotlin {
 
 android {
     namespace = "com.pocketpets.app"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.pocketpets.app"
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 37
         versionCode = (project.findProperty("releaseVersionCode") as String?)?.toInt() ?: 1
         versionName = "0.5.0" // x-release-please-version
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -60,9 +61,8 @@ android {
         abortOnError = true
         warningsAsErrors = true
         checkReleaseBuilds = true
-        // AGP 9.x is a major-version migration (Gradle 9.4+, Kotlin 2.2+,
-        // breaking DSL changes) that requires its own dedicated PR. We track
-        // 8.9.x patch updates and will revisit AGP 9 separately.
+        // An AGP bump can pull Gradle, Kotlin and the SDK along with it, so it
+        // gets its own PR rather than failing unrelated ones.
         disable += "AndroidGradlePluginVersion"
     }
 
@@ -70,9 +70,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-
-    sourceSets["main"].kotlin.srcDir("src/main/kotlin")
-    sourceSets["test"].kotlin.srcDir("src/test/kotlin")
 
     testOptions {
         unitTests {

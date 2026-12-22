@@ -5,7 +5,7 @@ import androidx.room.PrimaryKey
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.PetStats
 import com.pocketpets.app.domain.Species
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 @Entity(tableName = "pets")
 data class PetEntity(

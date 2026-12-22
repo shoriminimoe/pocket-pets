@@ -1,8 +1,8 @@
 package com.pocketpets.app.domain
 
 import com.google.common.truth.Truth.assertThat
-import kotlinx.datetime.Instant
 import org.junit.Test
+import kotlin.time.Instant
 
 class StatDecayTest {
     private val t0 = Instant.parse("2026-01-01T12:00:00Z")

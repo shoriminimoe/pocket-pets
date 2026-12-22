@@ -280,7 +280,7 @@ fun PetScreen(
                     }
                 sortedFloorSprites.forEach { sprite ->
                     when (sprite) {
-                        is FloorSprite.Cat ->
+                        is FloorSprite.Cat -> {
                             if (behavior != null) {
                                 CatSprite(
                                     behavior = behavior,
@@ -289,7 +289,9 @@ fun PetScreen(
                                     onLongPress = vm::onCatHeld,
                                 )
                             }
-                        is FloorSprite.Bowl ->
+                        }
+
+                        is FloorSprite.Bowl -> {
                             BowlSprite(
                                 petId = pet.id,
                                 bowlPos = bowlPos,
@@ -306,7 +308,9 @@ fun PetScreen(
                                 },
                                 onDragEnd = vm::onBowlDragEnded,
                             )
-                        is FloorSprite.Toy ->
+                        }
+
+                        is FloorSprite.Toy -> {
                             state.world.toy?.let { toyPos ->
                                 Image(
                                     painter = painterResource(R.drawable.toy),
@@ -317,6 +321,8 @@ fun PetScreen(
                                             .size(TOY_SIZE_DP.dp),
                                 )
                             }
+                        }
+
                         is FloorSprite.Poop -> {
                             val i = sprite.index
                             val xOffset = poopOffsets[i]
