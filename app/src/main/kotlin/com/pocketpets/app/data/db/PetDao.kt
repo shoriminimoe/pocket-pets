@@ -22,8 +22,8 @@ interface PetDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(pet: PetEntity): Long
 
-    @Update
-    suspend fun update(pet: PetEntity)
+    @Update(entity = PetEntity::class)
+    suspend fun updateCare(update: PetCareUpdate)
 
     @Query("UPDATE pets SET isActive = 0")
     suspend fun clearActiveFlag()

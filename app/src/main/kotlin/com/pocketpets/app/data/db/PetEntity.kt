@@ -34,22 +34,4 @@ data class PetEntity(
             poopCount = poopCount,
             lastFedAt = lastFedAt,
         )
-
-    companion object {
-        fun fromDomain(p: Pet) =
-            PetEntity(
-                id = p.id,
-                name = p.name,
-                species = p.species,
-                bornAt = p.bornAt,
-                hunger = p.stats.hunger,
-                cleanliness = p.stats.cleanliness,
-                happiness = p.stats.happiness,
-                energy = p.stats.energy,
-                lastTickAt = p.lastTickAt,
-                isActive = p.isActive,
-                poopCount = p.poopCount,
-                lastFedAt = p.lastFedAt,
-            )
-    }
 }

@@ -23,7 +23,7 @@ class AppContainer(
     }
 
     val petRepository: PetRepository by lazy {
-        PetRepository(database.petDao(), database.careEventDao(), database.petEnvironmentDao(), clock)
+        PetRepository(database, clock)
     }
 
     val settings: SettingsDataStore by lazy {
