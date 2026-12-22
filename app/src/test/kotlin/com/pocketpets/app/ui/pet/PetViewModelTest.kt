@@ -22,10 +22,18 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
 import org.junit.Test
 import kotlin.random.Random
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -183,6 +191,7 @@ class PetViewModelTest {
             val saved = Position(300f, 500f)
             repo.environments[1L] = PetEnvironment(saved, Direction.SOUTH, CatState.Idle, Position(200f, 600f), false, null)
             val vm = newVm(repo, testScope)
+            testScope.launch { vm.state.collect {} }
             try {
                 // Real time, because the frame ticker runs on it: long enough for a few frames.
                 Thread.sleep(100)
@@ -700,5 +709,127 @@ class PetViewModelTest {
             } finally {
                 testScope.cancel()
             }
+        }
+
+    /**
+     * A ViewModel on virtual time, with a screen that can come and go. The
+     * scheduler is its own rather than `runTest`'s, which would wait forever for
+     * the ViewModel's endless tickers.
+     */
+    private inner class Stage(
+        val repo: FakeRepo = FakeRepo(samplePet()),
+    ) {
+        val time = TestCoroutineScheduler()
+        val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(time))
+        var clockReads = 0
+        private val start = clock.now()
+        private val virtualClock =
+            object : Clock {
+                override fun now(): Instant {
+                    clockReads++
+                    return start + time.currentTime.milliseconds
+                }
+            }
+        val vm = PetViewModel(repo, virtualClock, zone, CatSpeech, Random(0), scope)
+
+        val catPosition get() = vm.behaviorFlow.value.position
+
+        fun show() = scope.launch { vm.state.collect {} }
+
+        /** Sends the cat on a walk that takes minutes to finish. */
+        fun startLongWalk() {
+            val home = Position(0f, 0f)
+            vm.setHabitat(HabitatBounds(0f, 0f, 50_000f, 1f), Anchors(bed = home, bowl = home), home = home)
+            vm.behaviorFlow.value = vm.behaviorFlow.value.copy(state = CatState.Walking, target = Position(50_000f, 0f))
+        }
+    }
+
+    private fun onStage(
+        repo: FakeRepo = FakeRepo(samplePet()),
+        test: Stage.() -> Unit,
+    ) {
+        val stage = Stage(repo)
+        try {
+            stage.test()
+        } finally {
+            stage.scope.cancel()
+        }
+    }
+
+    @Test fun `a walking cat stops soon after the screen goes away`() =
+        onStage {
+            val screen = show()
+            startLongWalk()
+            time.advanceTimeBy(1.seconds)
+            assertThat(catPosition.x).isGreaterThan(50f)
+
+            screen.cancel()
+            time.advanceTimeBy(6.seconds)
+            val stoppedAt = catPosition
+            time.advanceTimeBy(10.seconds)
+            assertThat(catPosition).isEqualTo(stoppedAt)
+        }
+
+    @Test fun `a walking cat carries on from where it stopped when the screen returns`() =
+        onStage {
+            val screen = show()
+            startLongWalk()
+            time.advanceTimeBy(1.seconds)
+            screen.cancel()
+            time.advanceTimeBy(1.hours)
+            val stoppedAt = catPosition
+
+            show()
+            time.advanceTimeBy(20.milliseconds)
+            assertThat(catPosition.x - stoppedAt.x).isLessThan(2f)
+            time.advanceTimeBy(1.seconds)
+            assertThat(catPosition.x - stoppedAt.x).isGreaterThan(50f)
+        }
+
+    @Test fun `stats are not refreshed while the screen is away`() =
+        onStage {
+            val screen = show()
+            screen.cancel()
+            time.advanceTimeBy(6.seconds)
+            clockReads = 0
+            time.advanceTimeBy(5.minutes)
+            assertThat(clockReads).isEqualTo(0)
+        }
+
+    @Test fun `idle chatter speaks up after two minutes on screen`() =
+        onStage {
+            show()
+            time.advanceTimeBy(119.seconds)
+            assertThat(vm.state.value.activePhrase).isNull()
+            time.advanceTimeBy(2.seconds)
+            assertThat(vm.state.value.activePhrase).isNotNull()
+        }
+
+    @Test fun `idle chatter stays quiet while the screen is away`() =
+        onStage {
+            val screen = show()
+            time.advanceTimeBy(1.seconds)
+            screen.cancel()
+            time.advanceTimeBy(10.minutes)
+
+            show()
+            time.advanceTimeBy(1.seconds)
+            assertThat(vm.state.value.activePhrase).isNull()
+        }
+
+    @Test fun `switching pets while the screen is away still saves and restores environments`() =
+        onStage {
+            val screen = show()
+            startLongWalk()
+            vm.onToyDropped(Position(30f, 0f))
+            screen.cancel()
+            time.advanceTimeBy(6.seconds)
+
+            repo.activeFlow.value = samplePet(id = 2)
+            assertThat(repo.environments[1L]?.toyPosition).isEqualTo(Position(30f, 0f))
+            assertThat(vm.world.value.toy).isNull()
+
+            repo.activeFlow.value = samplePet(id = 1)
+            assertThat(vm.world.value.toy).isEqualTo(Position(30f, 0f))
         }
 }
