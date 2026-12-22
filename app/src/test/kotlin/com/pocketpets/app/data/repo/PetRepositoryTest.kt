@@ -9,6 +9,8 @@ import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.testing.FakeClock
+import com.pocketpets.app.testing.InterleavingClock
+import com.pocketpets.app.testing.update
 import com.pocketpets.app.ui.sprite.Direction
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -24,6 +26,7 @@ class PetRepositoryTest {
     private lateinit var db: AppDatabase
     private lateinit var repo: PetRepository
     private val clock = FakeClock(Instant.parse("2026-01-01T12:00:00Z"))
+    private val interleaving = InterleavingClock(clock)
 
     @Before fun setup() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
@@ -32,7 +35,7 @@ class PetRepositoryTest {
                 .inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
                 .allowMainThreadQueries()
                 .build()
-        repo = PetRepository(db.petDao(), db.careEventDao(), db.petEnvironmentDao(), clock)
+        repo = PetRepository(db, interleaving)
     }
 
     @After fun teardown() {
@@ -142,6 +145,66 @@ class PetRepositoryTest {
             assertThat(repo.observeActive().first()!!.id).isEqualTo(b)
             repo.setActive(a)
             assertThat(repo.observeActive().first()!!.id).isEqualTo(a)
+        }
+
+    @Test fun `switching pets during a decay tick leaves only the new pet active`() =
+        runTest {
+            val b = repo.adopt("B", Species.CAT)
+            val a = repo.adopt("A", Species.CAT)
+            interleaving.duringNextUpdate { repo.setActive(b) }
+            repo.runDecayTick(a)
+            interleaving.join()
+            val active = repo.observeAll().first().filter { it.isActive }
+            assertThat(active.map { it.id }).containsExactly(b)
+        }
+
+    @Test fun `feeding during a decay tick keeps the effects of both`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT)
+            val dao = db.petDao()
+            dao.update(dao.getById(id)!!.copy(hunger = 28f))
+            clock.advanceBy(3_600_000)
+            interleaving.duringNextUpdate { repo.feed(id) }
+            repo.runDecayTick(id)
+            interleaving.join()
+            val pet = repo.getById(id)!!
+            // 28 - 8 for the hour, + 40 for the meal.
+            assertThat(pet.stats.hunger).isWithin(0.01f).of(60f)
+            assertThat(pet.lastFedAt).isEqualTo(clock.now())
+            assertThat(pet.lastTickAt).isEqualTo(clock.now())
+            assertThat(careEventKinds(id)).containsExactly("auto_tick", "feed")
+        }
+
+    @Test fun `a care action whose event cannot be recorded changes nothing`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT)
+            val dao = db.petDao()
+            dao.update(dao.getById(id)!!.copy(hunger = 20f))
+            db.openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER reject_events BEFORE INSERT ON care_events " +
+                    "BEGIN SELECT RAISE(ABORT, 'rejected'); END",
+            )
+            assertThat(runCatching { repo.feed(id) }.isFailure).isTrue()
+            assertThat(repo.getById(id)!!.stats.hunger).isEqualTo(20f)
+        }
+
+    @Test fun `each action records exactly one care event`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT)
+            repo.feed(id)
+            repo.clean(id)
+            repo.pet(id)
+            repo.talk(id)
+            repo.groom(id)
+            repo.runDecayTick(id)
+            assertThat(careEventKinds(id))
+                .containsExactly("feed", "clean", "pet", "talk", "groom", "auto_tick")
+                .inOrder()
+        }
+
+    private fun careEventKinds(petId: Long): List<String> =
+        db.query("SELECT kind FROM care_events WHERE petId = ? ORDER BY id", arrayOf(petId)).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
         }
 
     @Test fun `saveEnvironment then getEnvironment round-trips per pet`() =

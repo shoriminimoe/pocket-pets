@@ -54,7 +54,7 @@ The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-0
 1. `PetViewModel` calls it inside `petNow`, a `combine(repo.observeActive(), ticker(60s))` flow, so the UI shows always-current stats without writing to the DB on every UI tick (recompute-on-read). `state` then adds the phrase, cat behavior and world, which can change 60 times a second: keep anything worked out from the time in `petNow`. The cat's movement and idle chatter run inside `state`, so everything stops 5 s after the screen goes away. Never collect `state` inside the ViewModel: that keeps everything running in the background. The movement loop belongs to `BehaviorEngine`, which only runs while its `behavior` flow is collected; read `behaviorFlow` to see the cat without setting it in motion.
 2. `PetCareWorker` calls it via `PetRepository.runDecayTick()` every 30 min so background notifications are based on current state.
 
-Care actions (`feed`, `clean`, `pet`, `talk`) all flow through `PetRepository.mutate()`, which runs `StatDecay.tick` first to bring the pet up-to-date, then applies the action, then writes once. Don't bypass this — it's the only path that keeps `lastTickAt` consistent.
+Care actions (`feed`, `clean`, `pet`, `talk`) all flow through `PetRepository.mutate()`, which runs `StatDecay.tick` first to bring the pet up-to-date, then applies the action, then writes once and records the care event, all in one database transaction so the UI and the worker can't overwrite each other. Don't bypass this — it's the only path that keeps `lastTickAt` consistent.
 
 ### One pixel grid
 
@@ -64,7 +64,7 @@ The look is 16-bit: every sprite shares one art-pixel size. `pixelScaleFor` pick
 
 ### Active-pet exclusivity
 
-Exactly one row in `pets` has `isActive=1`. `PetDao.setActiveExclusive(id)` is `@Transaction` — a SQL `UPDATE pets SET isActive = 0` followed by a targeted update. The UI uses `observeActive(): Flow<Pet?>` everywhere; switching pets goes through `PetRepository.setActive(id)`.
+Exactly one row in `pets` has `isActive=1`. `PetDao.setActiveExclusive(id)` is `@Transaction` — a SQL `UPDATE pets SET isActive = 0` followed by a targeted update. Nothing else changes the flag: stat writes go through `PetDao.updateCare`, whose `PetCareUpdate` has no `isActive`. The UI uses `observeActive(): Flow<Pet?>` everywhere; switching pets goes through `PetRepository.setActive(id)`.
 
 ### Notifications: hysteresis, not edge-triggered
 

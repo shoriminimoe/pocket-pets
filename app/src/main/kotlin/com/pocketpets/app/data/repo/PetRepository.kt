@@ -1,10 +1,10 @@
 package com.pocketpets.app.data.repo
 
-import com.pocketpets.app.data.db.CareEventDao
+import androidx.room.withTransaction
+import com.pocketpets.app.data.db.AppDatabase
 import com.pocketpets.app.data.db.CareEventEntity
-import com.pocketpets.app.data.db.PetDao
+import com.pocketpets.app.data.db.PetCareUpdate
 import com.pocketpets.app.data.db.PetEntity
-import com.pocketpets.app.data.db.PetEnvironmentDao
 import com.pocketpets.app.data.db.PetEnvironmentEntity
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.Species
@@ -66,11 +66,12 @@ interface PetRepo {
 }
 
 class PetRepository(
-    private val petDao: PetDao,
-    private val careDao: CareEventDao,
-    private val envDao: PetEnvironmentDao,
+    private val db: AppDatabase,
     private val clock: Clock,
 ) : PetRepo {
+    private val petDao = db.petDao()
+    private val careDao = db.careEventDao()
+    private val envDao = db.petEnvironmentDao()
     private val petLimiter = RateLimiter(maxInWindow = 5, window = 10.minutes, clock = clock)
     private val groomLimiter = RateLimiter(maxInWindow = 3, window = 10.minutes, clock = clock)
 
@@ -140,16 +141,24 @@ class PetRepository(
         envDao.upsert(PetEnvironmentEntity.fromDomain(id, sanitised))
     }
 
+    /**
+     * The only way to change a pet's stats. It reads, changes and writes in one
+     * transaction, so the UI and the background worker can't overwrite each
+     * other. The time is read inside it too: read earlier, it could be older
+     * than the `lastTickAt` of a change that got in first.
+     */
     private suspend fun mutate(
         id: Long,
         kind: String,
         transform: (Pet) -> Pet,
     ) {
-        val raw = petDao.getById(id) ?: return
-        val ticked = StatDecay.tick(raw.toDomain(), clock.now())
-        val mutated = transform(ticked)
-        petDao.update(PetEntity.fromDomain(mutated))
-        careDao.insert(CareEventEntity(petId = id, kind = kind, at = clock.now()))
-        careDao.pruneToLast100(id)
+        db.withTransaction {
+            val raw = petDao.getById(id) ?: return@withTransaction
+            val ticked = StatDecay.tick(raw.toDomain(), clock.now())
+            val mutated = transform(ticked)
+            petDao.updateCare(PetCareUpdate.fromDomain(mutated))
+            careDao.insert(CareEventEntity(petId = id, kind = kind, at = clock.now()))
+            careDao.pruneToLast100(id)
+        }
     }
 }

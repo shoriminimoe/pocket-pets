@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.pocketpets.app.domain.Species
+import com.pocketpets.app.testing.update
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -76,5 +77,17 @@ class PetDaoTest {
             val pet = dao.getById(id)!!.copy(hunger = 42f)
             dao.update(pet)
             assertThat(dao.getById(id)!!.hunger).isWithin(0.01f).of(42f)
+        }
+
+    @Test fun `update with a stale pet does not make it active again`() =
+        runTest {
+            val a = dao.insert(newPet("A", active = true))
+            val b = dao.insert(newPet("B"))
+            val stale = dao.getById(a)!!
+            dao.setActiveExclusive(b)
+            dao.update(stale.copy(hunger = 42f))
+            assertThat(dao.getById(a)!!.hunger).isEqualTo(42f)
+            val active = dao.observeAll().first().filter { it.isActive }
+            assertThat(active.map { it.id }).containsExactly(b)
         }
 }
