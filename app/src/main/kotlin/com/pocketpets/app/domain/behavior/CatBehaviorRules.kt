@@ -120,9 +120,15 @@ object CatBehaviorRules {
         rng: Random,
         speedDpPerSec: Float = DEFAULT_SPEED_DP_PER_SEC,
         world: HabitatWorld = HabitatWorld(),
-    ): CatBehavior =
-        tickInternal(
-            b = snapIntoBounds(b, bounds),
+        hunter: Hunter = Hunter(),
+    ): CatBehavior {
+        val cat = snapIntoBounds(b, bounds)
+        if (dtSeconds <= 0f) return cat
+        val withMouse = if (cat.lure == null) cat else cat.copy(lure = LureRules.step(cat.lure, dtSeconds))
+        // The mouse comes before bed, yarn and bowl.
+        if (HuntRules.isHunting(withMouse)) return HuntRules.tick(withMouse, now, dtSeconds, bounds, hunter, rng)
+        return tickInternal(
+            b = withMouse,
             now = now,
             dtSeconds = dtSeconds,
             mood = mood,
@@ -132,6 +138,7 @@ object CatBehaviorRules {
             speedDpPerSec = speedDpPerSec,
             world = world,
         )
+    }
 
     /**
      * Snap [b]'s position into [bounds]. Bounds can shrink between ticks
@@ -160,8 +167,6 @@ object CatBehaviorRules {
         speedDpPerSec: Float,
         world: HabitatWorld,
     ): CatBehavior {
-        if (dtSeconds <= 0f) return b
-
         // Duration-bounded states stay put until stateUntil is reached, then
         // transition back to Idle and reschedule the wander timer. Side effects
         // (refill hunger, drop the toy) are handled by the ViewModel observing

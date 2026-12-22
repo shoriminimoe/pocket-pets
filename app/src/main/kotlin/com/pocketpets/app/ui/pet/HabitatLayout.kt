@@ -4,6 +4,8 @@ import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.behavior.Anchors
 import com.pocketpets.app.domain.behavior.HabitatBounds
+import com.pocketpets.app.domain.behavior.HuntRules
+import com.pocketpets.app.domain.behavior.Hunter
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.ui.inventory.DpRect
 import kotlin.math.roundToInt
@@ -60,6 +62,19 @@ class HabitatLayout(
             GrowthStage.BABY -> ArtPoint(37, 43)
             GrowthStage.JUVENILE -> ArtPoint(42, 43)
             GrowthStage.ADULT -> ArtPoint(46, 43)
+        }
+
+    /** The cat's build, for hunting. It holds the mouse where it holds the yarn. */
+    val hunter =
+        (toyInCell.x + YARN_SIZE / 2).let { pawX ->
+            val pawY = toyInCell.y + YARN_SIZE / 2
+            Hunter(
+                pawsEast = Position(dp(pawX), dp(pawY)),
+                pawsWest = Position(dp(CELL - pawX), dp(pawY)),
+                leapHeight = dp(FEET_Y - CatEffects.headTop(stage)),
+                leapRange = HuntRules.leapRange(stage),
+                runSpeed = HuntRules.runSpeed(stage),
+            )
         }
 
     /** Keeps the whole cat on screen and its feet on the floorboards. */
