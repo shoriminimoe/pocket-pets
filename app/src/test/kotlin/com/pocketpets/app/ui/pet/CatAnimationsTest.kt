@@ -2,76 +2,71 @@ package com.pocketpets.app.ui.pet
 
 import com.google.common.collect.Range
 import com.google.common.truth.Truth.assertThat
+import com.pocketpets.app.domain.GrowthStage
+import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.ui.sprite.Direction
 import com.pocketpets.app.ui.sprite.requireFacingFits
 import org.junit.Test
 
 class CatAnimationsTest {
+    private val adult = CatAnimations.forStage(GrowthStage.ADULT)
+
     @Test
-    fun `every state maps to a valid animation`() {
-        for (state in CatState.values()) {
-            val anim = CatAnimations.forState(state)
-            assertThat(anim.frameCount).isGreaterThan(0)
-            assertThat(anim.row).isAtLeast(0)
-            assertThat(anim.frameMs).isGreaterThan(0L)
-        }
+    fun `every stage has its own sheet`() {
+        val sheets = GrowthStage.entries.map { CatAnimations.forState(CatState.Idle, it).sheet.resId }
+        assertThat(sheets).containsNoDuplicates()
     }
 
     @Test
-    fun `walk uses the walk row and is multi-frame`() {
-        val a = CatAnimations.forState(CatState.Walking)
-        assertThat(a).isEqualTo(CatAnimations.walk)
-        assertThat(a.frameCount).isAtLeast(2)
+    fun `walk is multi-frame at a walking pace`() {
+        val a = CatAnimations.forState(CatState.Walking, GrowthStage.ADULT)
+        assertThat(a).isEqualTo(adult.walk)
+        assertThat(a.frameCount).isAtLeast(4)
         assertThat(a.frameMs).isIn(Range.closed(50L, 250L))
     }
 
     @Test
-    fun `idle uses sit and lying uses lay`() {
-        assertThat(CatAnimations.forState(CatState.Idle)).isEqualTo(CatAnimations.sit)
-        assertThat(CatAnimations.forState(CatState.Lying)).isEqualTo(CatAnimations.lay)
+    fun `each action has its own pose`() {
+        val poses = CatState.entries.map { CatAnimations.forState(it, GrowthStage.ADULT) }
+        assertThat(poses).containsNoDuplicates()
+        assertThat(poses).containsAtLeast(adult.sit, adult.lay, adult.eat, adult.play)
     }
 
     @Test
-    fun `facingFor coerces non-walking states to SOUTH`() {
-        for (facing in Direction.values()) {
-            assertThat(CatAnimations.facingFor(CatState.Idle, facing)).isEqualTo(Direction.SOUTH)
-            assertThat(CatAnimations.facingFor(CatState.Lying, facing)).isEqualTo(Direction.SOUTH)
-        }
+    fun `idle pose follows mood and petting wins`() {
+        fun idle(
+            mood: Mood,
+            loved: Boolean = false,
+        ) = CatAnimations.forState(CatState.Idle, GrowthStage.ADULT, mood, loved)
+        assertThat(idle(Mood.IDLE)).isEqualTo(adult.sit)
+        assertThat(idle(Mood.SAD)).isEqualTo(adult.sad)
+        assertThat(idle(Mood.HUNGRY)).isEqualTo(adult.hungry)
+        assertThat(idle(Mood.SAD, loved = true)).isEqualTo(adult.loved)
     }
 
     @Test
-    fun `facingFor preserves the behavior facing while walking`() {
-        for (facing in Direction.values()) {
-            assertThat(CatAnimations.facingFor(CatState.Walking, facing)).isEqualTo(facing)
-        }
-    }
-
-    @Test
-    fun `every state and behavior facing combination resolves to a renderable cell`() {
-        // Regression guard for the crash on non-south arrivals: any (state, facing)
-        // pair that PetScreen could feed into AnimatedSprite must pass the renderer's
-        // bounds check after going through facingFor.
-        for (state in CatState.values()) {
-            for (facing in Direction.values()) {
-                val anim = CatAnimations.forState(state)
-                val renderFacing = CatAnimations.facingFor(state, facing)
-                requireFacingFits(anim, renderFacing)
+    fun `facing is kept while walking and coerced to SOUTH otherwise`() {
+        for (facing in Direction.entries) {
+            for (state in CatState.entries) {
+                val expected = if (state == CatState.Walking) facing else Direction.SOUTH
+                assertThat(CatAnimations.facingFor(state, facing)).isEqualTo(expected)
             }
         }
     }
 
     @Test
-    fun `eating reuses sit and playing reuses walk`() {
-        assertThat(CatAnimations.forState(CatState.Eating)).isEqualTo(CatAnimations.sit)
-        assertThat(CatAnimations.forState(CatState.Playing)).isEqualTo(CatAnimations.walk)
-    }
-
-    @Test
-    fun `eating coerces facing to SOUTH and playing preserves it`() {
-        for (facing in Direction.values()) {
-            assertThat(CatAnimations.facingFor(CatState.Eating, facing)).isEqualTo(Direction.SOUTH)
-            assertThat(CatAnimations.facingFor(CatState.Playing, facing)).isEqualTo(facing)
+    fun `every combination resolves to a renderable cell`() {
+        // Regression guard for the crash on non-south arrivals: anything PetScreen
+        // can feed the renderer must pass its bounds check after facingFor.
+        for (stage in GrowthStage.entries) {
+            for (state in CatState.entries) {
+                for (mood in Mood.entries) {
+                    for (facing in Direction.entries) {
+                        requireFacingFits(CatAnimations.forState(state, stage, mood), CatAnimations.facingFor(state, facing))
+                    }
+                }
+            }
         }
     }
 }

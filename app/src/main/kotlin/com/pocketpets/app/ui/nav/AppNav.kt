@@ -2,9 +2,9 @@ package com.pocketpets.app.ui.nav
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -25,6 +25,7 @@ import com.pocketpets.app.ui.select.PetSelectorSheet
 import com.pocketpets.app.ui.select.PetSelectorViewModel
 import com.pocketpets.app.ui.settings.SettingsScreen
 import com.pocketpets.app.ui.settings.SettingsViewModel
+import kotlinx.coroutines.flow.first
 import kotlinx.datetime.TimeZone
 
 @Composable
@@ -33,14 +34,17 @@ fun AppNav() {
     val container = (context.applicationContext as PocketPetsApp).container
     val nav = rememberNavController()
 
-    val petsAtStart =
-        container.petRepository
-            .observeAll()
-            .collectAsState(initial = emptyList())
-            .value
-    val start = if (petsAtStart.isEmpty()) "adopt" else "pet"
+    // Decided once, when the first read lands. Until then the themed window
+    // background shows, rather than a flash of the adoption screen.
+    val start by produceState<String?>(initialValue = null, container) {
+        val pets =
+            container.petRepository
+                .observeAll()
+                .first()
+        value = if (pets.isEmpty()) "adopt" else "pet"
+    }
 
-    NavHost(navController = nav, startDestination = start) {
+    NavHost(navController = nav, startDestination = start ?: return) {
         composable("adopt") {
             val vm: AdoptViewModel =
                 viewModel(
@@ -80,7 +84,7 @@ fun AppNav() {
                 viewModel(
                     factory =
                         viewModelFactory {
-                            initializer { PetSelectorViewModel(container.petRepository) }
+                            initializer { PetSelectorViewModel(container.petRepository, container.clock) }
                         },
                 )
             PetScreen(
@@ -108,7 +112,7 @@ fun AppNav() {
                             initializer { SettingsViewModel(container.settings) }
                         },
                 )
-            SettingsScreen(vm)
+            SettingsScreen(vm, onBack = { nav.popBackStack() })
         }
     }
 }

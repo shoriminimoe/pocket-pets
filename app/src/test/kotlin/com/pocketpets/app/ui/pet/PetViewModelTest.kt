@@ -6,6 +6,10 @@ import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.PetStats
 import com.pocketpets.app.domain.Species
+import com.pocketpets.app.domain.behavior.Anchors
+import com.pocketpets.app.domain.behavior.CatState
+import com.pocketpets.app.domain.behavior.HabitatBounds
+import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.speech.CatSpeech
 import com.pocketpets.app.testing.FakeClock
 import kotlinx.coroutines.CoroutineScope
@@ -96,6 +100,37 @@ class PetViewModelTest {
             try {
                 val state = vm.state.first { it.pet != null }
                 assertThat(state.mood).isEqualTo(Mood.HUNGRY)
+            } finally {
+                testScope.cancel()
+            }
+        }
+
+    @Test fun `first setHabitat places the cat at home and later ones keep it in bounds`() =
+        runTest {
+            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val vm = newVm(FakeRepo(samplePet()), testScope)
+            try {
+                val anchors = Anchors(bed = Position(90f, 90f), bowl = Position(0f, 90f))
+                vm.setHabitat(HabitatBounds(0f, 0f, 200f, 200f), anchors, home = Position(150f, 60f))
+                assertThat(vm.behaviorFlow.value.position).isEqualTo(Position(150f, 60f))
+
+                vm.setHabitat(HabitatBounds(0f, 0f, 100f, 100f), anchors, home = Position(50f, 50f))
+                assertThat(vm.behaviorFlow.value.position).isEqualTo(Position(100f, 60f))
+            } finally {
+                testScope.cancel()
+            }
+        }
+
+    @Test fun `a sleeping cat moves with its bed when the room is resized`() =
+        runTest {
+            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val vm = newVm(FakeRepo(samplePet()), testScope)
+            try {
+                val bounds = HabitatBounds(0f, 0f, 200f, 200f)
+                vm.setHabitat(bounds, Anchors(Position(90f, 90f), Position(0f, 90f)), home = Position(50f, 50f))
+                vm.behaviorFlow.value = vm.behaviorFlow.value.copy(state = CatState.Lying, position = Position(90f, 90f))
+                vm.setHabitat(bounds, Anchors(Position(140f, 120f), Position(0f, 90f)), home = Position(50f, 50f))
+                assertThat(vm.behaviorFlow.value.position).isEqualTo(Position(140f, 120f))
             } finally {
                 testScope.cancel()
             }

@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.pocketpets.app.MainActivity
+import com.pocketpets.app.R
 import com.pocketpets.app.data.settings.NotificationSettings
 import com.pocketpets.app.data.settings.SettingsDataStore
 import com.pocketpets.app.domain.Pet
@@ -127,7 +128,8 @@ class NotificationHelper(
         val notif =
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.sym_def_app_icon)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setColor(ContextCompat.getColor(context, R.color.brand))
                 .setContentTitle("Pocket Pets")
                 .setContentText(message)
                 .setContentIntent(pi)

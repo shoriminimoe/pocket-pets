@@ -1,86 +1,93 @@
 package com.pocketpets.app.ui.pet
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.pocketpets.app.R
 import com.pocketpets.app.domain.GrowthStage
+import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.Pet
-import com.pocketpets.app.domain.behavior.Anchors
+import com.pocketpets.app.domain.behavior.CatBehavior
 import com.pocketpets.app.domain.behavior.CatState
-import com.pocketpets.app.domain.behavior.HabitatBounds
 import com.pocketpets.app.domain.behavior.Position
+import com.pocketpets.app.domain.speech.Phrase
 import com.pocketpets.app.ui.inventory.DpRect
 import com.pocketpets.app.ui.inventory.DragController
 import com.pocketpets.app.ui.inventory.DropTarget
 import com.pocketpets.app.ui.inventory.InventoryTray
 import com.pocketpets.app.ui.inventory.Item
 import com.pocketpets.app.ui.inventory.dropTargetAt
-import com.pocketpets.app.ui.sprite.AnimatedSprite
-import kotlin.random.Random
+import com.pocketpets.app.ui.inventory.icon
+import com.pocketpets.app.ui.pixel.PixelIconButton
+import com.pocketpets.app.ui.pixel.PixelImage
+import com.pocketpets.app.ui.pixel.artDp
+import com.pocketpets.app.ui.pixel.drawArt
+import com.pocketpets.app.ui.pixel.nineSlice
+import com.pocketpets.app.ui.pixel.rememberArt
+import com.pocketpets.app.ui.pixel.rememberPixelScale
+import com.pocketpets.app.ui.sprite.Direction
+import com.pocketpets.app.ui.sprite.rememberSpriteFrame
+import com.pocketpets.app.ui.sprite.srcOffsetFor
+import com.pocketpets.app.ui.theme.Gold
+import com.pocketpets.app.ui.theme.GoldLight
+import com.pocketpets.app.ui.theme.InkSoft
+import com.pocketpets.app.ui.theme.Orange
+import com.pocketpets.app.ui.theme.OrangeLight
+import com.pocketpets.app.ui.theme.Rose
+import com.pocketpets.app.ui.theme.RoseLight
+import com.pocketpets.app.ui.theme.Sky
+import com.pocketpets.app.ui.theme.SkyLight
+import kotlinx.coroutines.delay
 
-private fun poopRectFor(
-    i: Int,
-    offsets: List<Int>,
-    screenWidthDp: Float,
-    screenHeightDp: Float,
-): DpRect {
-    val sizeDp = 48f
-    val centerX = screenWidthDp / 2f + offsets[i] - sizeDp / 2f
-    val bottomMargin = (110 + i * 6).toFloat()
-    val top = screenHeightDp - bottomMargin - sizeDp
-    return DpRect(
-        left = centerX,
-        top = top,
-        right = centerX + sizeDp,
-        bottom = top + sizeDp,
-    )
-}
+/** How long the cat basks after being petted. */
+private const val LOVED_MS = 2600L
 
 @Composable
 fun PetScreen(
@@ -91,334 +98,373 @@ fun PetScreen(
 ) {
     val state by vm.state.collectAsState()
     val pet = state.pet
-
-    val density = LocalDensity.current
-    var habitatBoundsState by remember { mutableStateOf<HabitatBounds?>(null) }
-    var habitatAnchorsState by remember { mutableStateOf<Anchors?>(null) }
-    var screenWidthDp by remember { mutableFloatStateOf(0f) }
-    var screenHeightDp by remember { mutableFloatStateOf(0f) }
+    val frame = rememberAmbientFrame()
     val dragController = remember { DragController() }
-    val slotRects = remember { mutableStateMapOf<Item, DpRect>() }
 
-    Box(modifier = modifier.fillMaxSize().background(Color(0xFFE9C9B6))) {
-        // Background room art. onSizeChanged reports floor bounds + anchors
-        // so the ViewModel's behavior tick can keep the cat on the floor.
-        Image(
-            painter = painterResource(R.drawable.room_bg),
-            contentDescription = null,
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .onSizeChanged { sizePx ->
-                        with(density) {
-                            val widthDp = sizePx.width.toDp().value
-                            val heightDp = sizePx.height.toDp().value
-                            // Floor is the lower portion of the room. Numbers
-                            // keep the cat above the inventory tray.
-                            val floorTopDp = heightDp * 0.40f
-                            val floorBottomDp = heightDp * 0.85f
-                            val spriteDp = 64f
-                            val bounds =
-                                HabitatBounds(
-                                    minX = 0f,
-                                    minY = floorTopDp,
-                                    maxX = (widthDp - spriteDp).coerceAtLeast(1f),
-                                    maxY = (floorBottomDp - spriteDp).coerceAtLeast(floorTopDp + 1f),
-                                )
-                            val anchors =
-                                Anchors(
-                                    bed =
-                                        Position(
-                                            x = (widthDp - spriteDp - 24f).coerceAtLeast(0f),
-                                            y = (floorBottomDp - spriteDp - 16f).coerceAtLeast(floorTopDp),
-                                        ),
-                                    bowl =
-                                        Position(
-                                            x = 24f,
-                                            y = (floorBottomDp - spriteDp - 16f).coerceAtLeast(floorTopDp),
-                                        ),
-                                )
-                            screenWidthDp = widthDp
-                            screenHeightDp = heightDp
-                            habitatBoundsState = bounds
-                            habitatAnchorsState = anchors
-                            vm.setHabitat(bounds, anchors)
-                        }
-                    },
-            contentScale = ContentScale.FillBounds,
-        )
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val scale = rememberPixelScale()
+        val density = LocalDensity.current
+        val bottomInset = WindowInsets.safeDrawing.getBottom(density) / scale
+        val layout =
+            remember(constraints, scale, density, bottomInset, state.stage) {
+                HabitatLayout(
+                    // Round up so the art always reaches the screen edge.
+                    width = (constraints.maxWidth + scale - 1) / scale,
+                    height = (constraints.maxHeight + scale - 1) / scale,
+                    dpPerArt = scale / density.density,
+                    stage = state.stage,
+                    bottomInset = bottomInset,
+                )
+            }
+        LaunchedEffect(layout) { vm.setHabitat(layout.catBounds, layout.anchors, layout.home) }
 
-        // Top bar
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onOpenSelector) {
-                Icon(Icons.Default.Menu, contentDescription = "Switch pet")
-            }
-            Spacer(Modifier.width(8.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(pet?.name ?: "—")
-                if (pet != null) {
-                    Text(stageLabel(state.stage), color = Color(0xFF555555))
-                }
-            }
-            IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Default.Settings, contentDescription = "Settings")
-            }
+        var pettings by remember { mutableIntStateOf(0) }
+        var loved by remember { mutableStateOf(false) }
+        LaunchedEffect(pettings) {
+            if (pettings == 0) return@LaunchedEffect
+            loved = true
+            delay(LOVED_MS)
+            loved = false
         }
 
-        // Stat chips just under the top bar
-        if (pet != null) {
-            Row(
-                modifier =
-                    Modifier
-                        .padding(top = 60.dp, start = 8.dp, end = 8.dp)
-                        .fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                StatChip("🍗", pet.stats.hunger, Color(0xFFE6843D))
-                StatChip("🛁", pet.stats.cleanliness, Color(0xFF7AB7E8))
-                StatChip("💗", pet.stats.happiness, Color(0xFFE86A8D))
-                StatChip("⚡", pet.stats.energy, Color(0xFFE8C13D))
-            }
-        }
+        val poops = remember(layout, pet?.id) { pet?.let { layout.poopSpots(it.id) }.orEmpty() }.take(pet?.poopCount ?: 0)
+        Scene(state, layout, poops, dragController.inFlight?.item, loved, frame, scale)
 
-        // Pet sprite (offsetted by behavior.position) + speech bubble above it
         val behavior = state.behavior
         if (pet != null && behavior != null) {
-            val animation = CatAnimations.forState(behavior.state)
-            val spriteSize = stageSpriteSize(state.stage)
-            val breathingScale = rememberBreathingScale()
-            val applyBreathing = behavior.state != CatState.Walking
-
-            Box(
-                modifier =
-                    Modifier
-                        .offset(x = behavior.position.x.dp, y = behavior.position.y.dp)
-                        .size(spriteSize)
-                        .pointerInput(Unit) {
-                            detectTapGestures(onLongPress = { vm.onCatHeld() })
-                        },
-            ) {
-                AnimatedSprite(
-                    animation = animation,
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .let {
-                                if (applyBreathing) {
-                                    it.scale(scaleX = 1f, scaleY = breathingScale)
-                                } else {
-                                    it
-                                }
-                            },
-                    facing = CatAnimations.facingFor(behavior.state, behavior.facing),
-                )
-                MoodOverlay(
-                    mood = state.mood,
-                    modifier = Modifier.fillMaxSize(),
-                )
+            CatTouchTarget(pet, state.mood, behavior) {
+                vm.onCatHeld()
+                pettings++
             }
-            // Speech bubble appears above the cat at its current position.
-            Box(
-                modifier =
-                    Modifier
-                        .offset(x = behavior.position.x.dp, y = (behavior.position.y - 64f).dp),
-            ) {
-                SpeechBubble(
-                    phrase = state.activePhrase,
-                    onDismiss = vm::dismissPhrase,
-                )
-            }
+            CatSpeechBubble(state.activePhrase, vm::dismissPhrase, layout, behavior, scale)
         }
+
+        Hud(state, frame, onOpenSettings, onOpenSelector)
 
         if (pet != null) {
-            // Food bowl decor sits at the bottom-left. Switches to bowl_full when filled.
-            Image(
-                painter =
-                    painterResource(
-                        if (state.world.bowlFilled) R.drawable.bowl_full else R.drawable.bowl,
-                    ),
-                contentDescription = null,
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = 24.dp, bottom = 100.dp)
-                        .size(width = 64.dp, height = 32.dp),
+            DraggableTray(
+                layout = layout,
+                poops = poops,
+                controller = dragController,
+                onDrop = { target ->
+                    when (target) {
+                        DropTarget.Bowl -> vm.onFoodDroppedOnBowl()
+                        is DropTarget.Poop -> vm.onScoopDroppedOnPoop(target.index)
+                        is DropTarget.Floor -> vm.onToyDropped(layout.playSpot(target.position))
+                    }
+                },
+                modifier = Modifier.align(Alignment.BottomCenter).height(artDp(layout.trayHeight)),
             )
-
-            // Toy on the floor when present
-            state.world.toy?.let { toyPos ->
-                Image(
-                    painter = painterResource(R.drawable.toy),
-                    contentDescription = null,
-                    modifier =
-                        Modifier
-                            .offset(x = toyPos.x.dp, y = toyPos.y.dp)
-                            .size(48.dp),
-                )
-            }
-
-            // Poops on the floor — deterministic per pet id
-            val poopOffsets =
-                remember(pet.id) {
-                    val rng = Random(pet.id)
-                    List(Pet.MAX_POOPS) { rng.nextInt(-100, 100) }
-                }
-            repeat(pet.poopCount) { i ->
-                val xOffset = poopOffsets[i]
-                Image(
-                    painter = painterResource(R.drawable.poop),
-                    contentDescription = null,
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = (110 + i * 6).dp)
-                            .offset(x = xOffset.dp)
-                            .size(48.dp),
-                )
-            }
-
-            // Inventory tray with drag-gesture handler
-            var trayRootOffsetPx by remember { mutableStateOf(Offset.Zero) }
-            Box(
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .onGloballyPositioned { coords ->
-                            trayRootOffsetPx = coords.positionInRoot()
-                        }.pointerInput(pet.id) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = { localOffset ->
-                                    val rootPx =
-                                        Offset(
-                                            localOffset.x + trayRootOffsetPx.x,
-                                            localOffset.y + trayRootOffsetPx.y,
-                                        )
-                                    val startDp =
-                                        with(density) {
-                                            Position(
-                                                rootPx.x.toDp().value,
-                                                rootPx.y.toDp().value,
-                                            )
-                                        }
-                                    val pickedItem =
-                                        slotRects.entries
-                                            .firstOrNull { (_, r) -> r.contains(startDp) }
-                                            ?.key
-                                    if (pickedItem != null) dragController.start(pickedItem, startDp)
-                                },
-                                onDrag = { change, _ ->
-                                    change.consume()
-                                    val rootPx =
-                                        Offset(
-                                            change.position.x + trayRootOffsetPx.x,
-                                            change.position.y + trayRootOffsetPx.y,
-                                        )
-                                    val pos =
-                                        with(density) {
-                                            Position(
-                                                rootPx.x.toDp().value,
-                                                rootPx.y.toDp().value,
-                                            )
-                                        }
-                                    dragController.move(pos)
-                                },
-                                onDragEnd = {
-                                    val ended =
-                                        dragController.end() ?: return@detectDragGesturesAfterLongPress
-                                    val bounds =
-                                        habitatBoundsState ?: return@detectDragGesturesAfterLongPress
-                                    val poopRects =
-                                        (0 until pet.poopCount).map { i ->
-                                            poopRectFor(i, poopOffsets, screenWidthDp, screenHeightDp)
-                                        }
-                                    val bowlRect =
-                                        DpRect(
-                                            left = 24f,
-                                            top = screenHeightDp - 132f,
-                                            right = 24f + 64f,
-                                            bottom = screenHeightDp - 132f + 32f,
-                                        )
-                                    val target =
-                                        dropTargetAt(
-                                            position = ended.position,
-                                            item = ended.item,
-                                            bounds = bounds,
-                                            bowlRect = bowlRect,
-                                            poopRects = poopRects,
-                                        ) ?: return@detectDragGesturesAfterLongPress
-                                    when (target) {
-                                        DropTarget.Bowl -> vm.onFoodDroppedOnBowl()
-                                        is DropTarget.Poop -> vm.onScoopDroppedOnPoop(target.index)
-                                        is DropTarget.Floor -> vm.onToyDropped(target.position)
-                                    }
-                                },
-                                onDragCancel = { dragController.end() },
-                            )
-                        },
-            ) {
-                InventoryTray(
-                    onSlotPositionChange = { item, leftDp, topDp, sizeDp ->
-                        slotRects[item] = DpRect(leftDp, topDp, leftDp + sizeDp, topDp + sizeDp)
-                    },
-                )
-            }
         }
 
-        // Drag overlay — renders the in-flight item icon at the pointer position.
+        // The in-flight item, centred under the finger.
         dragController.inFlight?.let { drag ->
-            val drawableId =
-                when (drag.item) {
-                    Item.Food -> R.drawable.food
-                    Item.Scoop -> R.drawable.scoop
-                    Item.Toy -> R.drawable.toy
-                }
-            Image(
-                painter = painterResource(drawableId),
+            val half = artDp(16)
+            PixelImage(
+                drag.item.icon,
                 contentDescription = null,
-                modifier =
-                    Modifier
-                        .offset(x = (drag.position.x - 32f).dp, y = (drag.position.y - 32f).dp)
-                        .size(64.dp),
+                modifier = Modifier.offset(x = drag.position.x.dp - half, y = drag.position.y.dp - half),
             )
         }
     }
 }
 
-private fun stageLabel(s: GrowthStage): String =
-    when (s) {
+/** A sprite in the room; things with a higher [baseline] are nearer the viewer. */
+private class SceneSprite(
+    val baseline: Int,
+    val draw: DrawScope.() -> Unit,
+)
+
+/** The room and everything in it, drawn on one canvas in depth order. */
+@Composable
+private fun Scene(
+    state: PetUiState,
+    layout: HabitatLayout,
+    poops: List<ArtPoint>,
+    dragging: Item?,
+    loved: Boolean,
+    frame: Int,
+    scale: Int,
+) {
+    val room = rememberRoomArt(layout, state.timeOfDay)
+    val bedBack = rememberArt(R.drawable.bed_back)
+    val bedFront = rememberArt(R.drawable.bed_front)
+    val poop = rememberArt(R.drawable.poop)
+    val yarn = rememberArt(R.drawable.yarn)
+    val shadow = rememberArt(if (state.stage == GrowthStage.BABY) R.drawable.shadow_small else R.drawable.shadow)
+    val sparkle = rememberArt(R.drawable.fx_sparkle)
+
+    val behavior = state.behavior
+    val catState = behavior?.state ?: CatState.Idle
+    // The world empties the bowl as the meal starts; show food until it ends.
+    val foodInBowl = state.world.bowlFilled || catState == CatState.Eating
+    val bowl = rememberArt(if (foodInBowl) R.drawable.bowl_full else R.drawable.bowl)
+    val animation = CatAnimations.forState(catState, state.stage, state.mood, loved)
+    val catSheet = rememberArt(animation.sheet.resId)
+    val catFrame = rememberSpriteFrame(animation)
+    val facing = CatAnimations.facingFor(catState, behavior?.facing ?: Direction.SOUTH)
+    val particles =
+        CatEffects.particles(catState, state.mood, state.stage, loved, frame).map { it to rememberArt(it.resId) }
+
+    Canvas(Modifier.fillMaxSize()) {
+        drawRoom(room, frame, scale)
+
+        val sprites = mutableListOf<SceneSprite>()
+
+        fun add(
+            image: ImageBitmap,
+            at: ArtPoint,
+            baseline: Int,
+            srcOffset: IntOffset = IntOffset.Zero,
+            srcSize: IntSize = IntSize(image.width, image.height),
+        ) {
+            sprites += SceneSprite(baseline) { drawArt(image, at.x, at.y, scale, srcOffset, srcSize) }
+        }
+
+        add(bedBack, layout.bed, layout.bed.y + 14)
+        add(bedFront, layout.bed, layout.bed.y + 34)
+        add(bowl, layout.bowl, layout.bowl.y + 19)
+        poops.forEachIndexed { i, spot ->
+            val step = (frame / 3 + i) % 4
+            add(poop, spot, spot.y + 21, IntOffset(step * HabitatLayout.POOP_WIDTH, 0), IntSize(HabitatLayout.POOP_WIDTH, 22))
+        }
+        state.world.toy?.let { toy ->
+            val at = layout.toyAt(toy)
+            val roll = if (catState == CatState.Playing) frame / 2 % 4 else 0
+            val size = HabitatLayout.YARN_SIZE
+            add(yarn, at, at.y + size, IntOffset(roll * size, 0), IntSize(size, size))
+        }
+        if (state.pet != null && behavior != null) {
+            val at = layout.art(behavior.position)
+            sprites +=
+                SceneSprite(at.y + HabitatLayout.FEET_Y) {
+                    if (catState != CatState.Lying) drawArt(shadow, at.x + (HabitatLayout.CELL - shadow.width) / 2, at.y + 56, scale)
+                    drawArt(
+                        catSheet,
+                        at.x,
+                        at.y,
+                        scale,
+                        srcOffsetFor(catFrame, animation, facing),
+                        IntSize(HabitatLayout.CELL, HabitatLayout.CELL),
+                    )
+                }
+        }
+        sprites.sortBy { it.baseline }
+        sprites.forEach { it.draw(this) }
+
+        drawRoomLight(room, frame, scale)
+
+        // Feedback stays above the lighting so it reads at night too.
+        if (behavior != null && state.pet != null) {
+            val at = layout.art(behavior.position)
+            for ((p, image) in particles) drawArt(image, at.x + p.x, at.y + p.y, scale, alpha = p.alpha)
+        }
+        for (spot in dropHints(dragging, layout, poops)) {
+            repeat(3) { i ->
+                val x = spot.x + listOf(-2, 22, 10)[i]
+                val y = spot.y + listOf(2, 8, -5)[i]
+                drawArt(sparkle, x, y, scale, IntOffset((frame / 2 + i) % 4 * 7, 0), IntSize(7, 7))
+            }
+        }
+    }
+}
+
+/** Where to twinkle to show what the held item can be used on. */
+private fun dropHints(
+    dragging: Item?,
+    layout: HabitatLayout,
+    poops: List<ArtPoint>,
+): List<ArtPoint> =
+    when (dragging) {
+        Item.Food -> listOf(layout.bowl)
+        Item.Scoop -> poops
+        Item.Toy, null -> emptyList()
+    }
+
+@Composable
+private fun CatTouchTarget(
+    pet: Pet,
+    mood: Mood,
+    behavior: CatBehavior,
+    onHold: () -> Unit,
+) {
+    val haptics = LocalHapticFeedback.current
+    val currentOnHold by rememberUpdatedState(onHold)
+    Box(
+        Modifier
+            .offset(x = behavior.position.x.dp, y = behavior.position.y.dp)
+            .size(artDp(HabitatLayout.CELL))
+            .semantics {
+                contentDescription = "${pet.name}, ${moodLabel(mood)}"
+                onLongClick(label = "Pet") {
+                    currentOnHold()
+                    true
+                }
+            }.pointerInput(Unit) {
+                detectTapGestures(
+                    onLongPress = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        currentOnHold()
+                    },
+                )
+            },
+    )
+}
+
+/** Places the bubble over the cat's head, kept on screen, tail on the cat. */
+@Composable
+private fun CatSpeechBubble(
+    phrase: Phrase?,
+    onDismiss: () -> Unit,
+    layout: HabitatLayout,
+    behavior: CatBehavior,
+    scale: Int,
+) {
+    val cat = layout.art(behavior.position)
+    val catCentre = (cat.x + HabitatLayout.CELL / 2) * scale
+    var tailX by remember { mutableIntStateOf(0) }
+    SpeechBubble(
+        phrase = phrase,
+        onDismiss = onDismiss,
+        tailX = { tailX },
+        modifier =
+            Modifier.layout { measurable, constraints ->
+                val bubble = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                val margin = 4 * scale
+                val maxX = (constraints.maxWidth - bubble.width - margin).coerceAtLeast(margin)
+                val x = (catCentre - bubble.width / 2).coerceIn(margin, maxX)
+                val y = (cat.y + CatEffects.headTop(layout.stage)) * scale - bubble.height
+                tailX = (catCentre - x - 4 * scale).coerceIn(margin, (bubble.width - 13 * scale).coerceAtLeast(margin))
+                layout(constraints.maxWidth, constraints.maxHeight) { bubble.place(x, y.coerceAtLeast(margin)) }
+            },
+    )
+}
+
+@Composable
+private fun Hud(
+    state: PetUiState,
+    frame: Int,
+    onOpenSettings: () -> Unit,
+    onOpenSelector: () -> Unit,
+) {
+    val pet = state.pet
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .padding(horizontal = artDp(3), vertical = artDp(2))
+                .nineSlice(R.drawable.ui_panel)
+                .padding(artDp(7)),
+        verticalArrangement = Arrangement.spacedBy(artDp(3)),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PixelIconButton(R.drawable.ic_menu, contentDescription = "Switch pet", onClick = onOpenSelector)
+            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    pet?.name ?: "—",
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (pet != null) {
+                    Text(
+                        "${stageLabel(state.stage)} · ${moodLabel(state.mood)}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = InkSoft,
+                        maxLines = 1,
+                    )
+                }
+            }
+            PixelIconButton(R.drawable.ic_settings, contentDescription = "Settings", onClick = onOpenSettings)
+        }
+        if (pet != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(artDp(3))) {
+                val each = Modifier.weight(1f)
+                StatMeter(R.drawable.ic_hunger, "Food", pet.stats.hunger, Orange, OrangeLight, frame, each)
+                StatMeter(R.drawable.ic_clean, "Cleanliness", pet.stats.cleanliness, Sky, SkyLight, frame, each)
+                StatMeter(R.drawable.ic_happy, "Happiness", pet.stats.happiness, Rose, RoseLight, frame, each)
+                StatMeter(R.drawable.ic_energy, "Energy", pet.stats.energy, Gold, GoldLight, frame, each)
+            }
+        }
+    }
+}
+
+/** The tray plus the gesture that carries an item out of it. */
+@Composable
+private fun DraggableTray(
+    layout: HabitatLayout,
+    poops: List<ArtPoint>,
+    controller: DragController,
+    onDrop: (DropTarget) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val slotRects = remember { mutableStateMapOf<Item, DpRect>() }
+    var trayOrigin by remember { mutableStateOf(Offset.Zero) }
+    val haptics = LocalHapticFeedback.current
+    // The gesture outlives recompositions, so read what may change through state.
+    val currentLayout by rememberUpdatedState(layout)
+    val currentPoops by rememberUpdatedState(poops)
+    val currentOnDrop by rememberUpdatedState(onDrop)
+
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { trayOrigin = it.positionInRoot() }
+                .pointerInput(Unit) {
+                    fun toScreen(local: Offset) = Position((local.x + trayOrigin.x).toDp().value, (local.y + trayOrigin.y).toDp().value)
+
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { local ->
+                            val start = toScreen(local)
+                            slotRects.entries.firstOrNull { (_, rect) -> rect.contains(start) }?.let { (item, _) ->
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                controller.start(item, start)
+                            }
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            controller.move(toScreen(change.position))
+                        },
+                        onDragEnd = {
+                            controller.end()?.let { ended ->
+                                dropTargetAt(
+                                    position = ended.position,
+                                    item = ended.item,
+                                    bounds = currentLayout.floor,
+                                    bowlRect = currentLayout.bowlTarget,
+                                    poopRects = currentPoops.map(currentLayout::poopTarget),
+                                )?.let(currentOnDrop)
+                            }
+                        },
+                        onDragCancel = { controller.end() },
+                    )
+                },
+    ) {
+        InventoryTray(
+            onSlotPositionChange = { item, leftDp, topDp, sizeDp ->
+                slotRects[item] = DpRect(leftDp, topDp, leftDp + sizeDp, topDp + sizeDp)
+            },
+            modifier = Modifier.fillMaxSize(),
+            inHand = controller.inFlight?.item,
+        )
+    }
+}
+
+fun stageLabel(stage: GrowthStage): String =
+    when (stage) {
         GrowthStage.BABY -> "Baby"
         GrowthStage.JUVENILE -> "Juvenile"
         GrowthStage.ADULT -> "Adult"
     }
 
-private fun stageSpriteSize(stage: GrowthStage) =
-    when (stage) {
-        GrowthStage.BABY -> 192.dp
-        GrowthStage.JUVENILE -> 224.dp
-        GrowthStage.ADULT -> 256.dp
+private fun moodLabel(mood: Mood): String =
+    when (mood) {
+        Mood.IDLE -> "content"
+        Mood.HAPPY -> "happy"
+        Mood.HUNGRY -> "hungry"
+        Mood.GROSSED_OUT -> "grossed out"
+        Mood.SAD -> "sad"
+        Mood.SLEEPY -> "sleepy"
     }
-
-/**
- * Subtle horizontal-pulse "breathing" applied to the sprite. Since the
- * current cat asset is a single static frame, this Compose-layer micro-motion
- * is what keeps the cat from looking frozen.
- */
-@Composable
-private fun rememberBreathingScale(): Float {
-    val transition = rememberInfiniteTransition(label = "breathing")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(durationMillis = 2400, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-        label = "phase",
-    )
-    return 1f + 0.025f * phase
-}

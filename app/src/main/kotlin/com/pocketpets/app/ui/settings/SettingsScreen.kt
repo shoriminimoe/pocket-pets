@@ -1,15 +1,18 @@
 package com.pocketpets.app.ui.settings
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -18,44 +21,82 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.pocketpets.app.BuildConfig
+import com.pocketpets.app.R
+import com.pocketpets.app.ui.pixel.PixelIconButton
+import com.pocketpets.app.ui.pixel.PixelToggleRow
+import com.pocketpets.app.ui.pixel.artDp
+import com.pocketpets.app.ui.pixel.drawArt
+import com.pocketpets.app.ui.pixel.nineSlice
+import com.pocketpets.app.ui.pixel.rememberArt
+import com.pocketpets.app.ui.pixel.rememberPixelScale
+import com.pocketpets.app.ui.theme.InkSoft
 
 @Composable
 fun SettingsScreen(
     vm: SettingsViewModel,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val s by vm.settings.collectAsState()
     val accel by vm.timeAccel.collectAsState()
-    val current = s ?: return
-    Column(modifier = modifier.fillMaxSize().padding(16.dp)) {
-        Text("Notifications", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
-        ToggleRow("All notifications", current.masterOn) { vm.update(current.copy(masterOn = it)) }
-        ToggleRow("Hungry alerts", current.hungryOn) { vm.update(current.copy(hungryOn = it)) }
-        ToggleRow("Dirty alerts", current.dirtyOn) { vm.update(current.copy(dirtyOn = it)) }
-        ToggleRow("Sad alerts", current.sadOn) { vm.update(current.copy(sadOn = it)) }
-        Spacer(Modifier.height(8.dp))
-        Text("Quiet hours: ${current.quietStartHour}:00–${current.quietEndHour}:00")
-        if (BuildConfig.DEBUG_TIME) {
-            HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-            Text("Debug")
-            ToggleRow("Speed up time 100×", accel) { vm.setTimeAcceleration(it) }
+    Box(modifier.fillMaxSize()) {
+        WallpaperBackground()
+        val current = s ?: return@Box
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(artDp(3)),
+            verticalArrangement = Arrangement.spacedBy(artDp(3)),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().nineSlice(R.drawable.ui_panel).padding(artDp(7)),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PixelIconButton(R.drawable.ic_back, contentDescription = "Back", onClick = onBack)
+                Text("Settings", style = MaterialTheme.typography.titleLarge)
+            }
+            Section("Notifications") {
+                PixelToggleRow("All notifications", current.masterOn, { vm.update(current.copy(masterOn = it)) })
+                PixelToggleRow("Hungry alerts", current.hungryOn, { vm.update(current.copy(hungryOn = it)) })
+                PixelToggleRow("Dirty alerts", current.dirtyOn, { vm.update(current.copy(dirtyOn = it)) })
+                PixelToggleRow("Sad alerts", current.sadOn, { vm.update(current.copy(sadOn = it)) })
+                Text(
+                    "Quiet hours: ${current.quietStartHour}:00–${current.quietEndHour}:00",
+                    modifier = Modifier.padding(top = 8.dp),
+                    color = InkSoft,
+                )
+            }
+            if (BuildConfig.DEBUG_TIME) {
+                Section("Debug") {
+                    PixelToggleRow("Speed up time 100×", accel, vm::setTimeAcceleration)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun ToggleRow(
-    label: String,
-    value: Boolean,
-    onChange: (Boolean) -> Unit,
+private fun Section(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, modifier = Modifier.padding(end = 8.dp))
-        Spacer(Modifier.weight(1f))
-        Switch(checked = value, onCheckedChange = onChange)
+    Column(Modifier.fillMaxWidth().nineSlice(R.drawable.ui_panel).padding(artDp(9))) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        content()
+    }
+}
+
+@Composable
+private fun WallpaperBackground() {
+    val wall = rememberArt(R.drawable.wall)
+    val scale = rememberPixelScale()
+    Canvas(Modifier.fillMaxSize()) {
+        for (y in 0..size.height.toInt() / scale step wall.height) {
+            for (x in 0..size.width.toInt() / scale step wall.width) drawArt(wall, x, y, scale)
+        }
     }
 }

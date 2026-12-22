@@ -7,6 +7,7 @@ import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.StatDecay
+import com.pocketpets.app.domain.TimeOfDay
 import com.pocketpets.app.domain.behavior.Anchors
 import com.pocketpets.app.domain.behavior.CatBehavior
 import com.pocketpets.app.domain.behavior.CatBehaviorRules
@@ -39,6 +40,7 @@ data class PetUiState(
     val activePhrase: Phrase? = null,
     val behavior: CatBehavior? = null,
     val world: HabitatWorld = HabitatWorld(),
+    val timeOfDay: TimeOfDay = TimeOfDay.DAY,
 )
 
 class PetViewModel(
@@ -61,6 +63,8 @@ class PetViewModel(
     @Volatile private var habitatBounds: HabitatBounds = defaultBounds
 
     @Volatile private var habitatAnchors: Anchors = defaultAnchors
+
+    private var habitatReady = false
 
     @Volatile private var currentMood: Mood = Mood.IDLE
 
@@ -98,7 +102,7 @@ class PetViewModel(
             val ticked = rawPet?.let { StatDecay.tick(it, now) }
             val mood = ticked?.let { Mood.from(it, now, zone) } ?: Mood.IDLE
             val stage = ticked?.let { GrowthStage.fromAge(it.bornAt, now) } ?: GrowthStage.BABY
-            PetUiState(ticked, mood, stage, phrase, behavior, worldNow)
+            PetUiState(ticked, mood, stage, phrase, behavior, worldNow, TimeOfDay.from(now, zone))
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), PetUiState())
 
     init {
@@ -168,12 +172,30 @@ class PetViewModel(
         }
     }
 
+    /**
+     * Tells the behaviour tick how big the room is. The first call places the
+     * cat at [home]; later ones (rotation, growing up) keep it where it was,
+     * nudged inside the new bounds, or moved along with its bed or bowl.
+     */
     fun setHabitat(
         bounds: HabitatBounds,
         anchors: Anchors,
+        home: Position,
     ) {
         habitatBounds = bounds
         habitatAnchors = anchors
+        val first = !habitatReady
+        habitatReady = true
+        behaviorFlow.update { b ->
+            val position =
+                when {
+                    first -> home
+                    b.state == CatState.Lying -> anchors.bed
+                    b.state == CatState.Eating -> anchors.bowl
+                    else -> bounds.clamp(b.position)
+                }
+            b.copy(position = position, target = if (b.state == CatState.Walking) bounds.clamp(b.target) else position)
+        }
     }
 
     fun feed() = withActive { repo.feed(it) }

@@ -22,6 +22,13 @@ class SpriteMathTest {
     }
 
     @Test
+    fun `a cell sequence picks its column by step`() {
+        val a = SpriteAnimation(sheet, row = 0, cells = listOf(0, 0, 5), frameMs = 100)
+        assertThat(srcOffsetFor(frame = 2, animation = a, facing = Direction.SOUTH))
+            .isEqualTo(IntOffset(160, 0))
+    }
+
+    @Test
     fun `animation row contributes to y`() {
         val a = SpriteAnimation(sheet, row = 2, frameCount = 4)
         assertThat(srcOffsetFor(frame = 1, animation = a, facing = Direction.SOUTH))

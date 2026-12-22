@@ -2,10 +2,18 @@ package com.pocketpets.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Ink = Color(0xFF1A1A2E)
-val Cream = Color(0xFFFFF6E5)
-val Rose = Color(0xFFF26A8D)
-val Mint = Color(0xFF7AD7C5)
-val Butter = Color(0xFFFFD56B)
-val WallPaper = Color(0xFFE9C9B6)
-val Floor = Color(0xFF8B5A3C)
+// Mirrors the ramps in tools/pixelart.py so UI colours match the sprites.
+val Ink = Color(0xFF2B1A33)
+val InkSoft = Color(0xFF80493F)
+val Cream = Color(0xFFFFF3DA)
+val Rose = Color(0xFFD64A55)
+val RoseLight = Color(0xFFF0766A)
+val Mint = Color(0xFF6DB09A)
+val Butter = Color(0xFFFFD25C)
+val Orange = Color(0xFFE8883A)
+val OrangeLight = Color(0xFFFFCB7A)
+val Sky = Color(0xFF5583CF)
+val SkyLight = Color(0xFFB5DCF7)
+val Gold = Color(0xFFEAA93C)
+val GoldLight = Color(0xFFFFEB9C)
+val Wallpaper = Color(0xFF80BAAB)

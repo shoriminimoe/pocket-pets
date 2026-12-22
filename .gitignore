@@ -15,3 +15,5 @@ captures/
 
 .claude/worktrees/
 .worktrees/
+
+__pycache__/
