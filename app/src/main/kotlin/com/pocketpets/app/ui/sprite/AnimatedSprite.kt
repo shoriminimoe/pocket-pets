@@ -23,7 +23,7 @@ import kotlinx.coroutines.delay
 fun rememberSpriteFrame(animation: SpriteAnimation): Int {
     var frame by remember(animation) { mutableIntStateOf(0) }
     LaunchedEffect(animation) {
-        while ((animation.loop && animation.frameCount > 1) || frame < animation.frameCount - 1) {
+        while (animation.frameCount > 1) {
             delay(animation.frameMs)
             frame = (frame + 1) % animation.frameCount
         }

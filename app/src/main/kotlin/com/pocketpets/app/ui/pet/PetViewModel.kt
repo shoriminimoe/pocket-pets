@@ -9,8 +9,8 @@ import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.StatDecay
 import com.pocketpets.app.domain.TimeOfDay
 import com.pocketpets.app.domain.behavior.Anchors
+import com.pocketpets.app.domain.behavior.BehaviorEngine
 import com.pocketpets.app.domain.behavior.CatBehavior
-import com.pocketpets.app.domain.behavior.CatBehaviorRules
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.HabitatBounds
 import com.pocketpets.app.domain.behavior.HabitatWorld
@@ -18,10 +18,9 @@ import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.speech.Phrase
 import com.pocketpets.app.domain.speech.SpeechBank
-import com.pocketpets.app.ui.sprite.Direction
+import com.pocketpets.app.util.alongside
 import com.pocketpets.app.util.ticker
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,8 +29,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -39,7 +36,6 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlin.random.Random
 import kotlin.time.Clock
-import kotlin.time.Instant
 
 data class PetUiState(
     val pet: Pet? = null,
@@ -59,24 +55,34 @@ class PetViewModel(
     private val rng: Random = Random.Default,
     externalScope: CoroutineScope? = null,
 ) : ViewModel() {
+    /**
+     * [externalScope] exists only for tests. While [state] is collected its
+     * tickers never finish, so tests need a scope of their own to cancel.
+     */
     private val scope: CoroutineScope = externalScope ?: viewModelScope
 
     /** What the screen last told [setHabitat]. */
     private class Habitat(
-        val bounds: HabitatBounds,
-        val anchors: Anchors,
+        val room: BehaviorEngine.Room,
         val bowlBounds: HabitatBounds,
         val defaultBowlPosition: Position?,
-        val home: Position?,
     )
 
-    /** Null until the screen has measured itself; the cat stays put until then. */
-    @Volatile private var habitat: Habitat? = null
+    /** Null until the screen has measured itself. */
+    private var habitat: Habitat? = null
 
-    /** True while the active pet has no position of its own and belongs at home. */
-    private var needsHome = true
+    private val currentMood = MutableStateFlow(Mood.IDLE)
+    private val currentPhrase = MutableStateFlow<Phrase?>(null)
+    private val _world: MutableStateFlow<HabitatWorld> = MutableStateFlow(HabitatWorld())
+    val world: StateFlow<HabitatWorld> = _world.asStateFlow()
 
-    @Volatile private var currentMood: Mood = Mood.IDLE
+    private val engine = BehaviorEngine(currentMood, _world, clock, rng)
+
+    /**
+     * The cat's behaviour, without setting it in motion. `internal` and mutable
+     * so that tests can put the cat in a given state; the UI reads [state].
+     */
+    internal val behaviorFlow: MutableStateFlow<CatBehavior> get() = engine.current
 
     /**
      * Id of the pet whose environment is currently materialised in
@@ -85,29 +91,6 @@ class PetViewModel(
      * incoming pet's saved environment.
      */
     @Volatile private var lastActivePetId: Long? = null
-
-    /**
-     * The cat's behaviour state, advanced by the frame ticker via
-     * [CatBehaviorRules.tick]. Marked `internal` so unit tests can simulate
-     * specific state transitions without driving the wall-clock-dependent
-     * frame ticker. Not part of the public ViewModel API — UI consumers read
-     * [state] (which exposes a snapshot via [PetUiState.behavior]).
-     */
-    internal val behaviorFlow: MutableStateFlow<CatBehavior> =
-        MutableStateFlow(freshBehavior())
-
-    private fun freshBehavior(): CatBehavior =
-        CatBehavior(
-            state = CatState.Idle,
-            position = Position(120f, 100f),
-            target = Position(120f, 100f),
-            facing = Direction.SOUTH,
-            nextWanderAt = clock.now().plusSeconds(45),
-        )
-
-    private val currentPhrase = MutableStateFlow<Phrase?>(null)
-    private val _world: MutableStateFlow<HabitatWorld> = MutableStateFlow(HabitatWorld())
-    val world: StateFlow<HabitatWorld> = _world.asStateFlow()
 
     /**
      * The part of [state] that depends on the time: stats, mood, growth stage and
@@ -124,7 +107,7 @@ class PetViewModel(
                 stage = ticked?.let { GrowthStage.fromAge(it.bornAt, now) } ?: GrowthStage.BABY,
                 timeOfDay = TimeOfDay.from(now, zone),
             )
-        }.onEach { currentMood = it.mood }
+        }.onEach { currentMood.value = it.mood }
 
     /**
      * What the screen shows. Everything that only matters while someone is
@@ -133,11 +116,10 @@ class PetViewModel(
      * keep it all running in the background.
      */
     val state: StateFlow<PetUiState> =
-        combine(petNow, currentPhrase, behaviorFlow, _world) { pet, phrase, behavior, worldNow ->
+        combine(petNow, currentPhrase, engine.behavior, _world) { pet, phrase, behavior, worldNow ->
             pet.copy(activePhrase = phrase, behavior = behavior, world = worldNow)
         }.alongside {
             launch { chatterWhenIdle() }
-            launch { animateCat() }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), PetUiState())
 
     init {
@@ -162,9 +144,9 @@ class PetViewModel(
                 }
         }
         // Side-effect dispatch on state transitions. Observes behaviorFlow and
-        // fires repo calls / world mutations exactly once per transition. Stays
-        // out of the frame ticker so tests can drive transitions directly via
-        // behaviorFlow.value = newBehavior.
+        // fires repo calls / world mutations exactly once per transition. Reads
+        // behaviorFlow rather than engine.behavior, which would keep the cat
+        // moving with nobody watching.
         scope.launch {
             var prev: CatBehavior? = null
             behaviorFlow.collect { current ->
@@ -207,32 +189,6 @@ class PetViewModel(
         }
     }
 
-    /** Advances [behaviorFlow] at ~60 FPS. Time spent stopped doesn't count as movement. */
-    private suspend fun animateCat() {
-        var lastFrame = clock.now()
-        while (true) {
-            delay(16)
-            val now = clock.now()
-            val dtSec =
-                ((now.toEpochMilliseconds() - lastFrame.toEpochMilliseconds()) / 1000f)
-                    .coerceAtMost(0.1f)
-            lastFrame = now
-            val room = habitat ?: continue
-            behaviorFlow.update { b ->
-                CatBehaviorRules.tick(
-                    b = b,
-                    now = now,
-                    dtSeconds = dtSec,
-                    mood = currentMood,
-                    bounds = room.bounds,
-                    anchors = room.anchors,
-                    rng = rng,
-                    world = _world.value,
-                )
-            }
-        }
-    }
-
     private fun currentEnvironment(): PetEnvironment {
         val b = behaviorFlow.value
         val w = _world.value
@@ -251,25 +207,17 @@ class PetViewModel(
 
     private fun applyEnvironment(env: PetEnvironment?) {
         currentPhrase.value = null
-        needsHome = env == null
-        if (env == null) {
-            behaviorFlow.value = freshBehavior()
-            _world.value = HabitatWorld()
-        } else {
-            behaviorFlow.value =
-                freshBehavior().copy(
-                    state = env.catState,
-                    position = env.catPosition,
-                    target = env.catPosition,
-                    facing = env.catFacing,
-                )
-            _world.value =
+        engine.load(env)
+        _world.value =
+            if (env == null) {
+                HabitatWorld()
+            } else {
                 HabitatWorld(
                     bowlFilled = env.bowlFilled,
                     toy = env.toyPosition,
                     bowlPosition = env.bowlPosition,
                 )
-        }
+            }
         fitToHabitat()
     }
 
@@ -286,9 +234,9 @@ class PetViewModel(
     }
 
     /**
-     * Tells the behaviour tick how big the room is. A pet with no saved
-     * position starts at [home]; otherwise (rotation, growing up, a restored
-     * pet) the cat and bowl stay where they were, nudged inside the new bounds.
+     * Takes the room's size from the screen. A pet with no saved position
+     * starts at [home]; otherwise (rotation, growing up, a restored pet) the
+     * cat and bowl stay where they were, nudged inside the new bounds.
      */
     fun setHabitat(
         bounds: HabitatBounds,
@@ -297,7 +245,7 @@ class PetViewModel(
         defaultBowlPosition: Position? = null,
         home: Position? = null,
     ) {
-        habitat = Habitat(bounds, anchors, bowlBounds, defaultBowlPosition, home)
+        habitat = Habitat(BehaviorEngine.Room(bounds, anchors, home), bowlBounds, defaultBowlPosition)
         fitToHabitat()
     }
 
@@ -306,26 +254,16 @@ class PetViewModel(
      * measured and when a pet's environment loads, as either can come first.
      */
     private fun fitToHabitat() {
-        val room = habitat ?: return
-        val bowl = (_world.value.bowlPosition ?: room.defaultBowlPosition)?.let(room.bowlBounds::clamp)
+        val habitat = habitat ?: return
+        val bowl = (_world.value.bowlPosition ?: habitat.defaultBowlPosition)?.let(habitat.bowlBounds::clamp)
+        // The bowl first, because an eating cat is placed beside it.
         _world.value = _world.value.copy(bowlPosition = bowl)
-        val goHome = needsHome && room.home != null
-        if (goHome) needsHome = false
-        behaviorFlow.update { b ->
-            val position =
-                when {
-                    goHome -> room.home ?: b.position
-                    b.state == CatState.Lying -> room.anchors.bed
-                    b.state == CatState.Eating -> CatBehaviorRules.bowlAnchor(room.anchors, room.bounds, _world.value)
-                    else -> room.bounds.clamp(b.position)
-                }
-            b.copy(position = position, target = if (b.state == CatState.Walking) room.bounds.clamp(b.target) else position)
-        }
+        engine.placeIn(habitat.room)
     }
 
     /**
      * Records a bowl drag in the world state; a hungry cat follows it (see
-     * [CatBehaviorRules.bowlAnchor]).
+     * `CatBehaviorRules.bowlAnchor`).
      *
      * Deliberately does NOT persist: Compose's drag gesture fires this once
      * per pointer delta (tens of times per second). Persistence happens at
@@ -341,12 +279,6 @@ class PetViewModel(
     fun onBowlDragEnded() {
         persistEnvironment()
     }
-
-    fun feed() = withActive { repo.feed(it) }
-
-    fun clean() = withActive { repo.clean(it) }
-
-    fun pet() = withActive { repo.pet(it) }
 
     fun talk() =
         withActive { id ->
@@ -382,19 +314,4 @@ class PetViewModel(
         val id = state.value.pet?.id ?: return
         scope.launch { block(id) }
     }
-}
-
-/** Runs [work] for as long as this flow is being collected. */
-private fun <T> Flow<T>.alongside(work: CoroutineScope.() -> Unit): Flow<T> =
-    flow {
-        coroutineScope {
-            work()
-            emitAll(this@alongside)
-        }
-    }
-
-private fun Instant.plusSeconds(s: Long): Instant = Instant.fromEpochMilliseconds(toEpochMilliseconds() + s * 1000)
-
-private fun MutableStateFlow<CatBehavior>.update(transform: (CatBehavior) -> CatBehavior) {
-    value = transform(value)
 }

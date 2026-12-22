@@ -13,6 +13,4 @@ data class DpRect(
     val bottom: Float,
 ) {
     fun contains(p: Position): Boolean = p.x in left..right && p.y in top..bottom
-
-    fun center(): Pair<Float, Float> = ((left + right) / 2f) to ((top + bottom) / 2f)
 }

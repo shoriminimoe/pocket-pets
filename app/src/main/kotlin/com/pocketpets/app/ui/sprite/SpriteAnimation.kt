@@ -1,8 +1,8 @@
 package com.pocketpets.app.ui.sprite
 
 /**
- * One named animation on a sprite sheet: which row to use, how many steps,
- * how fast to advance them, and whether the animation loops.
+ * One named animation on a sprite sheet: which row to use, how many steps
+ * and how fast to advance them. Animations always loop.
  *
  * [cells] maps each step to a column on the sheet. By default the steps simply
  * walk along the row; passing an explicit list lets a short row of drawings
@@ -16,11 +16,10 @@ data class SpriteAnimation(
     val row: Int,
     val frameCount: Int,
     val frameMs: Long = 150L,
-    val loop: Boolean = true,
     val cells: List<Int> = List(frameCount.coerceAtLeast(0)) { it },
 ) {
     constructor(sheet: SpriteSheet, row: Int, cells: List<Int>, frameMs: Long) :
-        this(sheet, row, cells.size, frameMs, loop = true, cells = cells)
+        this(sheet, row, cells.size, frameMs, cells)
 
     init {
         require(row >= 0) { "row must be non-negative: $row" }

@@ -41,7 +41,7 @@ uv run tools/generate_sprites.py   # room, props, UI, particles, launcher icons
 The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-05-08-pocket-pets-design.md` for the product spec and `docs/superpowers/plans/2026-05-08-pocket-pets.md` for the original implementation plan and rationale on every numerical constant.
 
 ### Layering
-- `domain/` — pure Kotlin, no Android deps. `StatDecay`, `Mood`, `GrowthStage`, `CatSpeech`, `Pet`, `PetStats`. Heavily unit-tested.
+- `domain/` — pure Kotlin, no Android deps. `StatDecay`, `StatAdjustments` (what each care action does), `Mood`, `GrowthStage`, `CatSpeech`, `Pet`, `PetStats`. Heavily unit-tested.
 - `data/` — Room (`db/`), repository (`repo/PetRepository`), DataStore prefs (`settings/`).
 - `ui/` — Compose screens (`pet/`, `adopt/`, `select/`, `settings/`) + `nav/AppNav` single-NavHost.
 - `work/` — `PetCareWorker` (periodic), `NotificationHelper`, `WorkScheduler`, `BootReceiver`.
@@ -51,7 +51,7 @@ The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-0
 
 `StatDecay.tick(pet, now)` is the heart of the app. It's a pure function that takes a `Pet` and the current `Instant` and returns a fresh `Pet` with stats decayed for the elapsed time and at most one new poop spawned (poops fire 30 min after `lastFedAt`, then `lastFedAt` is consumed). It is called from **two** places, intentionally:
 
-1. `PetViewModel` calls it inside `petNow`, a `combine(repo.observeActive(), ticker(60s))` flow, so the UI shows always-current stats without writing to the DB on every UI tick (recompute-on-read). `state` then adds the phrase, cat behavior and world, which can change 60 times a second: keep anything worked out from the time in `petNow`. The cat's movement and idle chatter run inside `state`, so everything stops 5 s after the screen goes away. Never collect `state` inside the ViewModel: that keeps everything running in the background.
+1. `PetViewModel` calls it inside `petNow`, a `combine(repo.observeActive(), ticker(60s))` flow, so the UI shows always-current stats without writing to the DB on every UI tick (recompute-on-read). `state` then adds the phrase, cat behavior and world, which can change 60 times a second: keep anything worked out from the time in `petNow`. The cat's movement and idle chatter run inside `state`, so everything stops 5 s after the screen goes away. Never collect `state` inside the ViewModel: that keeps everything running in the background. The movement loop belongs to `BehaviorEngine`, which only runs while its `behavior` flow is collected; read `behaviorFlow` to see the cat without setting it in motion.
 2. `PetCareWorker` calls it via `PetRepository.runDecayTick()` every 30 min so background notifications are based on current state.
 
 Care actions (`feed`, `clean`, `pet`, `talk`) all flow through `PetRepository.mutate()`, which runs `StatDecay.tick` first to bring the pet up-to-date, then applies the action, then writes once. Don't bypass this — it's the only path that keeps `lastTickAt` consistent.
@@ -78,7 +78,7 @@ Exactly one row in `pets` has `isActive=1`. `PetDao.setActiveExclusive(id)` is `
 
 ## Testing gotchas
 
-- **`PetViewModelTest` does NOT use `TestScope`.** While `state` is collected, the ViewModel runs endless loops (cat movement, idle chatter, the 60 s ticker); if its scope shares a `TestScheduler` with `runTest`, they keep `runTest` alive forever. Tests instead pass `externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)` and cancel it in `finally`. The `externalScope` constructor parameter on `PetViewModel` exists *only* to support this — production code uses the default `viewModelScope`. Tests that need virtual time use `onStage`, which has a scheduler of its own.
+- **`PetViewModelTest` does NOT use `TestScope`.** While `state` is collected, endless loops run (cat movement, idle chatter, the 60 s ticker); if the ViewModel's scope shares a `TestScheduler` with `runTest`, they keep `runTest` alive forever. Tests instead pass `externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)` and cancel it in `finally`. The `externalScope` constructor parameter on `PetViewModel` exists *only* to support this — production code uses the default `viewModelScope`. Tests that need virtual time use `onStage`, which has a scheduler of its own. Test the cat's movement in `BehaviorEngineTest` instead where you can: it needs no such workaround, because it collects in `runTest`'s `backgroundScope`.
 - Room/DataStore/repository tests use `@RunWith(RobolectricTestRunner::class)` and `Room.inMemoryDatabaseBuilder`. `PetCareWorkerTest` uses `TestListenableWorkerBuilder` directly — do **not** call `WorkManagerTestInitHelper.initializeTestWorkManager`; it conflicts with the app's own `Configuration.Provider`.
 - Time is always injected via `kotlin.time.Clock`. Production wires `Clock.System`; tests use `app/src/test/.../testing/FakeClock.kt`.
 

@@ -184,45 +184,6 @@ class PetViewModelTest {
             }
         }
 
-    @Test fun `a saved cat position survives until the room is measured`() =
-        runTest {
-            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-            val repo = FakeRepo(samplePet(id = 1))
-            val saved = Position(300f, 500f)
-            repo.environments[1L] = PetEnvironment(saved, Direction.SOUTH, CatState.Idle, Position(200f, 600f), false, null)
-            val vm = newVm(repo, testScope)
-            testScope.launch { vm.state.collect {} }
-            try {
-                // Real time, because the frame ticker runs on it: long enough for a few frames.
-                Thread.sleep(100)
-                vm.setHabitat(
-                    HabitatBounds(0f, 0f, 400f, 700f),
-                    Anchors(bed = Position(90f, 90f), bowl = Position(0f, 90f)),
-                    defaultBowlPosition = Position(10f, 150f),
-                    home = Position(150f, 60f),
-                )
-                assertThat(vm.behaviorFlow.value.position).isEqualTo(saved)
-                assertThat(vm.world.value.bowlPosition).isEqualTo(Position(200f, 600f))
-            } finally {
-                testScope.cancel()
-            }
-        }
-
-    @Test fun `feed delegates to repo`() =
-        runTest {
-            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-            val repo = FakeRepo(samplePet())
-            val vm = newVm(repo, testScope)
-            try {
-                vm.state.first { it.pet != null }
-                vm.feed()
-                // Unconfined dispatcher: launched coroutines run inline, no scheduling needed.
-                assertThat(repo.calls).contains("feed:1")
-            } finally {
-                testScope.cancel()
-            }
-        }
-
     @Test fun `talk emits a phrase from current mood category`() =
         runTest {
             val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -755,6 +716,51 @@ class PetViewModelTest {
             stage.scope.cancel()
         }
     }
+
+    /** A room small enough to cross in a few seconds. */
+    private fun Stage.enterSmallRoom() =
+        vm.setHabitat(
+            HabitatBounds(0f, 0f, 200f, 100f),
+            Anchors(bed = Position(180f, 80f), bowl = Position(20f, 80f)),
+            defaultBowlPosition = Position(20f, 80f),
+            home = Position(100f, 50f),
+        )
+
+    @Test fun `a saved cat position survives until the room is measured`() {
+        val repo = FakeRepo(samplePet(id = 1))
+        val saved = Position(30f, 40f)
+        repo.environments[1L] = PetEnvironment(saved, Direction.SOUTH, CatState.Idle, Position(60f, 70f), false, null)
+        onStage(repo) {
+            show()
+            time.advanceTimeBy(100.milliseconds)
+            enterSmallRoom()
+            assertThat(catPosition).isEqualTo(saved)
+            assertThat(vm.world.value.bowlPosition).isEqualTo(Position(60f, 70f))
+        }
+    }
+
+    @Test fun `a hungry cat walks to a full bowl and is fed once`() =
+        onStage(FakeRepo(samplePet(hunger = 20f))) {
+            show()
+            enterSmallRoom()
+            vm.onFoodDroppedOnBowl()
+            time.advanceTimeBy(20.seconds)
+            assertThat(repo.calls).containsExactly("feed:1")
+            assertThat(vm.world.value.bowlFilled).isFalse()
+        }
+
+    @Test fun `a cat walks to a toy, is petted once and puts the toy away`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            vm.onToyDropped(Position(30f, 40f))
+            time.advanceTimeBy(5.seconds)
+            assertThat(vm.behaviorFlow.value.state).isEqualTo(CatState.Playing)
+            assertThat(vm.world.value.toy).isEqualTo(Position(30f, 40f))
+            time.advanceTimeBy(10.seconds)
+            assertThat(repo.calls).containsExactly("pet:1")
+            assertThat(vm.world.value.toy).isNull()
+        }
 
     @Test fun `a walking cat stops soon after the screen goes away`() =
         onStage {

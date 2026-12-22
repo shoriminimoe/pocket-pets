@@ -19,9 +19,6 @@ interface PetDao {
     @Query("SELECT * FROM pets WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): PetEntity?
 
-    @Query("SELECT * FROM pets")
-    suspend fun getAll(): List<PetEntity>
-
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(pet: PetEntity): Long
 
