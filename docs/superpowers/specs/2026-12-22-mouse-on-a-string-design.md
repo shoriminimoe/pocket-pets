@@ -35,8 +35,8 @@ The mouse has weight: it lags behind, swings past and settles.
 | Moment | What you see |
 |---|---|
 | Mouse appears | Ears up and a chirp. A sleeping cat wakes and gets up. |
-| Mouse is far away or moving fast | The cat runs after it, much faster than it walks. |
-| Mouse is close and slow | The cat creeps up, crouches and wiggles for 0.6 to 1.4 seconds. **This is your cue to whisk it away.** |
+| Mouse is far away or moving fast | The cat runs after it, much faster than it walks. After 3 seconds it leaps anyway, so waving the mouse about nonstop still gets pounces. |
+| Mouse is close and slow | The cat creeps up, crouches and wiggles for 0.6 to 1.4 seconds. **This is your cue to whisk it away.** Whisking it away mid-wiggle sets off the pounce, at the spot the mouse just left. |
 | Pounce | It leaps to where the mouse was when it took off. Move in time and it misses. |
 | Miss | It lands with a thump, looks around for half a second, and goes again. |
 | Catch | It hugs and bats the mouse for 1.5 seconds with the string pulled tight. The phone gives a short buzz. Then it lets go and play continues. |
@@ -45,7 +45,7 @@ The mouse has weight: it lags behind, swings past and settles.
 ### How a round ends
 
 - **You let go.** The mouse goes back to the tray and the cat says something about how it went: smug if it caught the mouse, outraged if it never did.
-- **The cat is worn out**, after 15 leaps or 90 seconds. It flops down on the spot, happy, for 10 seconds. Pick the mouse up again after that for another round.
+- **The cat is worn out**, after 15 leaps or 90 seconds. It has its say, then flops down on the spot, happy, for 10 seconds. Pick the mouse up again after that for another round.
 - **You leave the app or switch pets.** The round is saved as it stands, without the closing line.
 
 There is no timer on screen and no score (my call: a score would turn a cozy minute into a test). The closing line does that job.
@@ -98,7 +98,7 @@ Sounds for everything else are in #102. No background music.
 
 ## 5. Constraints for the builder
 
-- **Rules stay pure.** The cat's new behavior goes in `CatBehaviorRules`, and the mouse's swing is a pure function of the last position, the rod tip and the elapsed time. Speeds, times and distances are named constants in one place, because they will be tuned by playing.
+- **Rules stay pure.** The cat's new behavior goes in its own pure file next to `CatBehaviorRules`, which hands over to it, and the mouse's swing is a pure function of the last position, the rod tip and the elapsed time. Speeds, times and distances are named constants in one place, because they will be tuned by playing.
 - **Only while watched.** The swing and the chase run inside `BehaviorEngine`'s existing loop, so they stop when the screen goes away. Nothing in the ViewModel collects `state`.
 - **Count leaps and catches in the cat's own state.** A flow can skip values, so counting by watching for changes could miss some. A missed sound is harmless; a miscounted round isn't.
 - **One database write per round**, through `PetRepository.mutate()`, recorded as a `play` care event for the pet that played.
