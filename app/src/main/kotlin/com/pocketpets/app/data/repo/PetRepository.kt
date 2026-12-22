@@ -8,12 +8,15 @@ import com.pocketpets.app.data.db.PetEnvironmentDao
 import com.pocketpets.app.data.db.PetEnvironmentEntity
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.Species
+import com.pocketpets.app.domain.StatAdjustments
 import com.pocketpets.app.domain.StatDecay
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.PetEnvironment
+import com.pocketpets.app.util.RateLimiter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 
 interface PetRepo {
     fun observeActive(): Flow<Pet?>
@@ -68,6 +71,9 @@ class PetRepository(
     private val envDao: PetEnvironmentDao,
     private val clock: Clock,
 ) : PetRepo {
+    private val petLimiter = RateLimiter(maxInWindow = 5, window = 10.minutes, clock = clock)
+    private val groomLimiter = RateLimiter(maxInWindow = 3, window = 10.minutes, clock = clock)
+
     override fun observeAll(): Flow<List<Pet>> = petDao.observeAll().map { list -> list.map { it.toDomain() } }
 
     override fun observeActive(): Flow<Pet?> = petDao.observeActive().map { it?.toDomain() }
@@ -101,78 +107,18 @@ class PetRepository(
 
     override suspend fun setActive(id: Long) = petDao.setActiveExclusive(id)
 
-    override suspend fun feed(id: Long) {
-        mutate(id, "feed") { ticked ->
-            val newStats =
-                ticked.stats.copy(
-                    hunger = (ticked.stats.hunger + 40f).coerceAtMost(100f),
-                    happiness = (ticked.stats.happiness + 5f).coerceAtMost(100f),
-                )
-            ticked.copy(stats = newStats, lastFedAt = clock.now())
-        }
-    }
+    override suspend fun feed(id: Long) = mutate(id, "feed") { StatAdjustments.feed(it, clock.now()) }
 
-    override suspend fun clean(id: Long) {
-        mutate(id, "clean") { ticked ->
-            if (ticked.poopCount > 0) {
-                ticked.copy(poopCount = ticked.poopCount - 1)
-            } else {
-                val newStats =
-                    ticked.stats.copy(
-                        cleanliness = (ticked.stats.cleanliness + 10f).coerceAtMost(100f),
-                    )
-                ticked.copy(stats = newStats)
-            }
-        }
-    }
-
-    private val petTimestamps = mutableMapOf<Long, ArrayDeque<Long>>()
-    private val petWindowMs = 10L * 60 * 1000
-    private val petMaxInWindow = 5
+    override suspend fun clean(id: Long) = mutate(id, "clean", StatAdjustments::clean)
 
     override suspend fun pet(id: Long) {
-        val now = clock.now().toEpochMilliseconds()
-        val window = petTimestamps.getOrPut(id) { ArrayDeque() }
-        while (window.isNotEmpty() && now - window.first() > petWindowMs) window.removeFirst()
-        if (window.size >= petMaxInWindow) return
-        window.addLast(now)
-        mutate(id, "pet") { ticked ->
-            val newStats =
-                ticked.stats.copy(
-                    happiness = (ticked.stats.happiness + 5f).coerceAtMost(100f),
-                )
-            ticked.copy(stats = newStats)
-        }
+        if (petLimiter.tryAcquire(id)) mutate(id, "pet", StatAdjustments::pet)
     }
 
-    override suspend fun talk(id: Long) {
-        mutate(id, "talk") { ticked ->
-            val newStats =
-                ticked.stats.copy(
-                    happiness = (ticked.stats.happiness + 2f).coerceAtMost(100f),
-                )
-            ticked.copy(stats = newStats)
-        }
-    }
-
-    private val groomTimestamps = mutableMapOf<Long, ArrayDeque<Long>>()
-    private val groomWindowMs = 10L * 60 * 1000
-    private val groomMaxInWindow = 3
+    override suspend fun talk(id: Long) = mutate(id, "talk", StatAdjustments::talk)
 
     override suspend fun groom(id: Long) {
-        val now = clock.now().toEpochMilliseconds()
-        val window = groomTimestamps.getOrPut(id) { ArrayDeque() }
-        while (window.isNotEmpty() && now - window.first() > groomWindowMs) window.removeFirst()
-        if (window.size >= groomMaxInWindow) return
-        window.addLast(now)
-        mutate(id, "groom") { ticked ->
-            val newStats =
-                ticked.stats.copy(
-                    cleanliness = (ticked.stats.cleanliness + 25f).coerceAtMost(100f),
-                    happiness = (ticked.stats.happiness + 2f).coerceAtMost(100f),
-                )
-            ticked.copy(stats = newStats)
-        }
+        if (groomLimiter.tryAcquire(id)) mutate(id, "groom", StatAdjustments::groom)
     }
 
     override suspend fun runDecayTick(id: Long) {
