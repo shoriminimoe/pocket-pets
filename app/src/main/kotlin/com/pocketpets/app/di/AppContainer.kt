@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.pocketpets.app.data.db.AppDatabase
 import com.pocketpets.app.data.repo.PetRepository
 import com.pocketpets.app.data.settings.SettingsDataStore
+import kotlinx.datetime.TimeZone
 import kotlin.time.Clock
 
 class AppContainer(
@@ -23,7 +24,7 @@ class AppContainer(
     }
 
     val petRepository: PetRepository by lazy {
-        PetRepository(database, clock)
+        PetRepository(database, clock, TimeZone.currentSystemDefault())
     }
 
     val settings: SettingsDataStore by lazy {

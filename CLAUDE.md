@@ -49,7 +49,7 @@ The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-0
 
 ### The single load-bearing pattern: pure-function decay
 
-`StatDecay.tick(pet, now)` is the heart of the app. It's a pure function that takes a `Pet` and the current `Instant` and returns a fresh `Pet` with stats decayed for the elapsed time and at most one new poop spawned (poops fire 30 min after `lastFedAt`, then `lastFedAt` is consumed). It is called from **two** places, intentionally:
+`StatDecay.tick(pet, now, zone)` is the heart of the app. It's a pure function that takes a `Pet`, the current `Instant` and the local time zone (energy recharges overnight) and returns a fresh `Pet` with stats decayed for the elapsed time and at most one new poop spawned (poops fire 30 min after `lastFedAt`, then `lastFedAt` is consumed). It is called from **two** places, intentionally:
 
 1. `PetViewModel` calls it inside `petNow`, a `combine(repo.observeActive(), ticker(60s))` flow, so the UI shows always-current stats without writing to the DB on every UI tick (recompute-on-read). `state` then adds the phrase, cat behavior and world, which can change 60 times a second: keep anything worked out from the time in `petNow`. The cat's movement and idle chatter run inside `state`, so everything stops 5 s after the screen goes away. Never collect `state` inside the ViewModel: that keeps everything running in the background. The movement loop belongs to `BehaviorEngine`, which only runs while its `behavior` flow is collected; read `behaviorFlow` to see the cat without setting it in motion.
 2. `PetCareWorker` calls it via `PetRepository.runDecayTick()` every 30 min so background notifications are based on current state.

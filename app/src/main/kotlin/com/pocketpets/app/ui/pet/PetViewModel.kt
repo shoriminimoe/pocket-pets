@@ -100,7 +100,7 @@ class PetViewModel(
     private val petNow: Flow<PetUiState> =
         combine(repo.observeActive(), ticker(60_000L)) { rawPet, _ ->
             val now = clock.now()
-            val ticked = rawPet?.let { StatDecay.tick(it, now) }
+            val ticked = rawPet?.let { StatDecay.tick(it, now, zone) }
             PetUiState(
                 pet = ticked,
                 mood = ticked?.let { Mood.from(it, now, zone) } ?: Mood.IDLE,
