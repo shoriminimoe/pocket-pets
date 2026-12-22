@@ -1,6 +1,6 @@
 package com.pocketpets.app.domain
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 data class Pet(
     val id: Long,

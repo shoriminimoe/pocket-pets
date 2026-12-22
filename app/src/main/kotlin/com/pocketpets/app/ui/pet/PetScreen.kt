@@ -169,9 +169,18 @@ fun PetScreen(
                 controller = dragController,
                 onDrop = { target ->
                     when (target) {
-                        DropTarget.Bowl -> vm.onFoodDroppedOnBowl()
-                        is DropTarget.Poop -> vm.onScoopDroppedOnPoop(target.index)
-                        is DropTarget.Floor -> vm.onToyDropped(layout.playSpot(target.position))
+                        DropTarget.Bowl -> {
+                            vm.onFoodDroppedOnBowl()
+                        }
+
+                        is DropTarget.Poop -> {
+                            vm.onScoopDroppedOnPoop(target.index)
+                        }
+
+                        is DropTarget.Floor -> {
+                            vm.onToyDropped(layout.playSpot(target.position))
+                        }
+
                         DropTarget.Cat -> {
                             vm.onBrushDroppedOnCat()
                             pettings++

@@ -13,12 +13,12 @@ import com.pocketpets.app.data.settings.SettingsDataStore
 import com.pocketpets.app.domain.Species
 import com.pocketpets.app.testing.FakeClock
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.Instant
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import kotlin.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
 class PetCareWorkerTest {

@@ -1,8 +1,8 @@
 package com.pocketpets.app.domain
 
-import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 
 object StatDecay {
     private const val HUNGER_PER_HOUR = 8f

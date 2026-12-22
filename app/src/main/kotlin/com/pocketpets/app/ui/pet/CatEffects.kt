@@ -41,14 +41,26 @@ object CatEffects {
         top: Int,
     ): List<Particle> =
         when (mood) {
-            Mood.HAPPY -> listOf(rising(R.drawable.fx_heart, frame, 0, 36, 44, top + 4))
-            Mood.SLEEPY -> List(2) { i -> rising(R.drawable.fx_zzz, frame, i * 17, 34, 40 + i * 6, top + 2) }
+            Mood.HAPPY -> {
+                listOf(rising(R.drawable.fx_heart, frame, 0, 36, 44, top + 4))
+            }
+
+            Mood.SLEEPY -> {
+                List(2) { i -> rising(R.drawable.fx_zzz, frame, i * 17, 34, 40 + i * 6, top + 2) }
+            }
+
             Mood.SAD -> {
                 val life = frame % 22
                 listOf(Particle(R.drawable.fx_tear, 20, top + 18 + life, if (life < 16) 1f else 0f))
             }
-            Mood.GROSSED_OUT -> listOf(Particle(R.drawable.fx_yuck, 44 + frame / 4 % 2, top - 4 - frame / 6 % 2))
-            Mood.IDLE, Mood.HUNGRY -> emptyList()
+
+            Mood.GROSSED_OUT -> {
+                listOf(Particle(R.drawable.fx_yuck, 44 + frame / 4 % 2, top - 4 - frame / 6 % 2))
+            }
+
+            Mood.IDLE, Mood.HUNGRY -> {
+                emptyList()
+            }
         }
 
     /** Drifts up 18 pixels with a slight sway, fading over the last third. */

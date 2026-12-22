@@ -53,7 +53,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -66,6 +65,7 @@ import java.io.File
 import java.time.Duration
 import kotlin.math.roundToInt
 import kotlin.random.Random
+import kotlin.time.Instant
 
 /** Paces frames by looper time, so endless animations advance only as far as we idle. */
 private object LooperFrameClock : MonotonicFrameClock {

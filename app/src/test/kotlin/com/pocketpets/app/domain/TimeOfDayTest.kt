@@ -1,9 +1,9 @@
 package com.pocketpets.app.domain
 
 import com.google.common.truth.Truth.assertThat
-import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import org.junit.Test
+import kotlin.time.Instant
 
 class TimeOfDayTest {
     private fun at(

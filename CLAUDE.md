@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build, test, run
 
-Single-module Android (Kotlin 2.2 + Jetpack Compose), Gradle 8.11.1, JDK 17, AGP 8.9.3, compileSdk 36, minSdk 24.
+Single-module Android (Kotlin 2.5 + Jetpack Compose), Gradle 9.6.0, JDK 17, AGP 9.5.3, compileSdk 37.2, minSdk 24.
 
 | Task | Command |
 |---|---|
@@ -17,7 +17,7 @@ Single-module Android (Kotlin 2.2 + Jetpack Compose), Gradle 8.11.1, JDK 17, AGP
 | Auto-fix Kotlin style | `./gradlew ktlintFormat` |
 | Android Lint | `./gradlew :app:lintDebug` |
 
-`JAVA_HOME` must point at a JDK 17 install and `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) at an SDK with `platforms/android-36` + `build-tools/36.0.0`.
+`JAVA_HOME` must point at a JDK 17 install and `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) at an SDK with `platforms/android-37.2` + `build-tools/36.0.0`.
 
 The unit-test suite uses Robolectric (`sdk=33` pinned via `app/src/test/resources/robolectric.properties`) so all tests run on the JVM — there is no `androidTest/` source set.
 
@@ -72,15 +72,15 @@ Exactly one row in `pets` has `isActive=1`. `PetDao.setActiveExclusive(id)` is `
 
 ## Linting
 
-- **ktlint** runs via the JLLeitschuh Gradle plugin with the default `ktlint_official` style. The Compose-aware ruleset (`io.nlopez.compose.rules:ktlint`) is added so `@Composable` PascalCase coexists with the `function-naming` rule, and `LocalDeepLinkPetId` is on the `compose_allowed_composition_locals` allowlist in `.editorconfig` — add new CompositionLocals there sparingly. ktlint version is pinned to 1.5.0 in `build.gradle.kts` (the latest plugin-bundled version compatible with compose-rules 0.4.22).
-- **Android Lint** runs against `:app:lintDebug` with `abortOnError = true` and `warningsAsErrors = true`, no baseline. The single check that's disabled is `AndroidGradlePluginVersion` — bumping past AGP 8.9.x is a major Gradle/Kotlin/Compose ecosystem migration that needs its own dedicated PR, not a "fix lint" patch.
+- **ktlint** runs via the JLLeitschuh Gradle plugin with the default `ktlint_official` style. The Compose-aware ruleset (`io.nlopez.compose.rules:ktlint`) is added so `@Composable` PascalCase coexists with the `function-naming` rule, and `LocalDeepLinkPetId` is on the `compose_allowed_composition_locals` allowlist in `.editorconfig` — add new CompositionLocals there sparingly. ktlint version is pinned to 1.8.0 in `build.gradle.kts` (compatible with compose-rules 0.7.0).
+- **Android Lint** runs against `:app:lintDebug` with `abortOnError = true` and `warningsAsErrors = true`, no baseline. The single check that's disabled is `AndroidGradlePluginVersion` — an AGP bump can pull Gradle, Kotlin and the SDK along with it, so it gets its own dedicated PR, not a "fix lint" patch. Kotlin support is built into AGP 9, so there is no `kotlin-android` plugin.
 - WorkManager's `androidx.startup` content provider is explicitly removed from the manifest (see the `tools:node="remove"` block) because we self-initialise via `Configuration.Provider`; don't put it back.
 
 ## Testing gotchas
 
 - **`PetViewModelTest` does NOT use `TestScope`.** The ViewModel launches an infinite idle-chatter ticker on its scope; if the scope shares a `TestScheduler` with `runTest`, that ticker keeps `runTest` alive forever. Tests instead pass `externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)` and cancel it in `finally`. The `externalScope` constructor parameter on `PetViewModel` exists *only* to support this — production code uses the default `viewModelScope`.
 - Room/DataStore/repository tests use `@RunWith(RobolectricTestRunner::class)` and `Room.inMemoryDatabaseBuilder`. `PetCareWorkerTest` uses `TestListenableWorkerBuilder` directly — do **not** call `WorkManagerTestInitHelper.initializeTestWorkManager`; it conflicts with the app's own `Configuration.Provider`.
-- Time is always injected via `kotlinx.datetime.Clock`. Production wires `Clock.System`; tests use `app/src/test/.../testing/FakeClock.kt`.
+- Time is always injected via `kotlin.time.Clock`. Production wires `Clock.System`; tests use `app/src/test/.../testing/FakeClock.kt`.
 
 ## Test-driven development
 

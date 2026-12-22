@@ -1,25 +1,25 @@
 [versions]
-agp = "8.9.3"
-kotlin = "2.2.0"
-ksp = "2.2.0-2.0.2"
-coreKtx = "1.18.0"
-lifecycle = "2.10.0"
-activityCompose = "1.13.0"
-composeBom = "2026.05.00"
-navigationCompose = "2.9.8"
-room = "2.8.4"
-datastore = "1.2.1"
-workManager = "2.11.2"
-kotlinxDatetime = "0.6.1"
-kotlinxCoroutines = "1.9.0"
+agp = "9.5.3"
+kotlin = "2.5.0"
+ksp = "2.3.16"
+coreKtx = "1.20.0"
+lifecycle = "2.11.1"
+activityCompose = "1.13.1"
+composeBom = "2026.12.00"
+navigationCompose = "2.10.2"
+room = "2.8.5"
+datastore = "1.3.0"
+workManager = "2.12.0"
+kotlinxDatetime = "0.9.1"
+kotlinxCoroutines = "1.11.0"
 junit = "4.13.2"
-truth = "1.4.4"
-robolectric = "4.13"
+truth = "1.4.5"
+robolectric = "4.18.1"
 androidxTestCore = "1.7.0"
 androidxJunit = "1.3.0"
-workTesting = "2.11.2"
-ktlint = "12.3.0"
-composeKtlintRules = "0.4.22"
+workTesting = "2.12.0"
+ktlint = "15.0.1"
+composeKtlintRules = "0.7.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -52,7 +52,6 @@ compose-ktlint-rules = { group = "io.nlopez.compose.rules", name = "ktlint", ver
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint" }

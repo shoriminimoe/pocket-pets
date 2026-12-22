@@ -61,17 +61,30 @@ object CatAnimations {
     ): SpriteAnimation {
         val set = forStage(stage)
         return when (state) {
-            CatState.Walking -> set.walk
-            CatState.Lying -> set.lay
-            CatState.Eating -> set.eat
-            CatState.Playing -> set.play
-            CatState.Idle ->
+            CatState.Walking -> {
+                set.walk
+            }
+
+            CatState.Lying -> {
+                set.lay
+            }
+
+            CatState.Eating -> {
+                set.eat
+            }
+
+            CatState.Playing -> {
+                set.play
+            }
+
+            CatState.Idle -> {
                 when {
                     loved -> set.loved
                     mood == Mood.SAD -> set.sad
                     mood == Mood.HUNGRY -> set.hungry
                     else -> set.sit
                 }
+            }
         }
     }
 

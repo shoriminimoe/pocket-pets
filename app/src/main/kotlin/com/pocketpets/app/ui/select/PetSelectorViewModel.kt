@@ -7,7 +7,7 @@ import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Pet
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 class PetSelectorViewModel(
     private val repo: PetRepo,

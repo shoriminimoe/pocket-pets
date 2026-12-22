@@ -31,10 +31,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import kotlin.random.Random
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 data class PetUiState(
     val pet: Pet? = null,
@@ -195,9 +195,11 @@ class PetViewModel(
                             withActive { repo.feed(it) }
                             persistEnvironment()
                         }
+
                         current.state == CatState.Playing -> {
                             withActive { repo.pet(it) }
                         }
+
                         before.state == CatState.Playing && current.state == CatState.Idle -> {
                             _world.value = _world.value.copy(toy = null)
                             persistEnvironment()

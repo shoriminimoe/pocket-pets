@@ -16,9 +16,9 @@ import com.pocketpets.app.R
 import com.pocketpets.app.data.settings.NotificationSettings
 import com.pocketpets.app.data.settings.SettingsDataStore
 import com.pocketpets.app.domain.Pet
-import kotlinx.datetime.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
 
 class NotificationHelper(
     private val context: Context,

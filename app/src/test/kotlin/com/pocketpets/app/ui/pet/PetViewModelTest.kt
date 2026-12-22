@@ -23,10 +23,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
 import org.junit.Test
 import kotlin.random.Random
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PetViewModelTest {
@@ -441,7 +441,7 @@ class PetViewModelTest {
                     before.copy(
                         state = com.pocketpets.app.domain.behavior.CatState.Eating,
                         stateUntil =
-                            kotlinx.datetime.Instant.fromEpochMilliseconds(
+                            kotlin.time.Instant.fromEpochMilliseconds(
                                 clock.now().toEpochMilliseconds() + 5000L,
                             ),
                     )
@@ -485,7 +485,7 @@ class PetViewModelTest {
                         position = toyPos,
                         target = toyPos,
                         stateUntil =
-                            kotlinx.datetime.Instant.fromEpochMilliseconds(
+                            kotlin.time.Instant.fromEpochMilliseconds(
                                 clock.now().toEpochMilliseconds() + 10000L,
                             ),
                     )
@@ -690,7 +690,7 @@ class PetViewModelTest {
                     before.copy(
                         state = com.pocketpets.app.domain.behavior.CatState.Eating,
                         stateUntil =
-                            kotlinx.datetime.Instant.fromEpochMilliseconds(
+                            kotlin.time.Instant.fromEpochMilliseconds(
                                 clock.now().toEpochMilliseconds() + 5000L,
                             ),
                     )
