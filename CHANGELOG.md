@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.1](https://github.com/shoriminimoe/pocket-pets/compare/v0.6.0...v0.6.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* stop the pet screen's work when nobody is looking at it ([bc04735](https://github.com/shoriminimoe/pocket-pets/commit/bc04735f0d622047ec2484668ad18acc609325b1)), closes [#53](https://github.com/shoriminimoe/pocket-pets/issues/53)
+* stop the pet screen's work when nobody is looking at it ([#89](https://github.com/shoriminimoe/pocket-pets/issues/89)) ([236209b](https://github.com/shoriminimoe/pocket-pets/commit/236209bb266b0b08f38f1a8d756b5643bc6fb561))
+
 ## [0.6.0](https://github.com/shoriminimoe/pocket-pets/compare/v0.5.0...v0.6.0) (2026-12-22)
 
 
