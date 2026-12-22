@@ -55,6 +55,7 @@ internal fun foodHitZoneFor(
  *    can be placed anywhere the user can see floor, even if the cat's top-left wouldn't
  *    fit there. The behavior tick clamps the cat's target separately.
  *  - [Item.Brush]: the cat sprite rect → [DropTarget.Cat]; otherwise null.
+ *  - [Item.Mouse]: always null. It is played with while held, and goes back in the tray.
  */
 fun dropTargetAt(
     position: Position,
@@ -80,5 +81,9 @@ fun dropTargetAt(
 
         Item.Brush -> {
             if (catRect.contains(position)) DropTarget.Cat else null
+        }
+
+        Item.Mouse -> {
+            null
         }
     }

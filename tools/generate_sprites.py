@@ -540,6 +540,43 @@ def toy():
     s.save("yarn")
 
 
+def toy_mouse(c, x, y, lean):
+    """A mouse hanging by its tail from (x, y), its nose [lean] pixels to the side."""
+
+    def at(down, side=0.0):
+        return x + lean * (down / 18) ** 1.3 + side, y + down
+
+    c.fill(c.tube([at(0), at(3), at(7)], 0.5), [PINK[2]])
+    body = c.tube([at(7.6), at(12)], 3.4, 4.2)
+    c.fill(body, GREY[1:4], bias=0.1)
+    for side in (-1, 1):
+        ex, ey = at(11.6, side * 4.2)
+        c.fill(c.ellipse(ex, ey, 2.4, 2.4), GREY[1:4], line=OUTLINE)
+        c.fill(c.ellipse(ex, ey, 1.3, 1.3), [PINK[3]])
+    c.fill(c.tube([at(12.6), at(16.2)], 3.7, 1.9), GREY[3:6], bias=0.1, line=OUTLINE)
+    for side in (-2, 2):
+        ex, ey = at(13.6, side)
+        c.dot(ex, ey, INK)
+    c.dot(*at(17.4), PINK[1])
+
+
+def mouse():
+    """The toy mouse on a string: three 20x20 frames (out to the left, hanging, out to the right) and the tray icon."""
+    s = Canvas(60, 20)
+    for i, lean in enumerate((-4, 0, 4)):
+        f = Canvas(20, 20)
+        toy_mouse(f, 10.5, 0.5, lean)
+        f.outline()
+        s.paste(f, i * 20, 0)
+    s.save("mouse")
+    c = Canvas(32, 32)
+    c.fill(c.tube(bezier((4, 29), (3, 14), (10, 4), (22, 3)), 1.3), BROWN[2:6])
+    toy_mouse(c, 22.5, 11, 0)
+    c.outline()
+    c.fill(c.tube([(22.5, 4), (22.5, 11)], 0.5), [CREAM[3]])
+    c.save("mouse_toy")
+
+
 def poop():
     """Four frames of 20x22, with wafting stink."""
     s = Canvas(80, 22)
@@ -764,7 +801,7 @@ def launcher():
 
 
 def main():
-    for draw in (wall, floor, skies, window, plant, cat_tree, wall_decor, night_light, glow, rug, bed, bowls, food, scoop, toy, brush, poop,
+    for draw in (wall, floor, skies, window, plant, cat_tree, wall_decor, night_light, glow, rug, bed, bowls, food, scoop, toy, brush, mouse, poop,
                  adoption_box, ui, icons, particles, launcher):  # fmt: skip
         draw()
     print(f"Wrote sprites to {RES}")
