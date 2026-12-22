@@ -135,6 +135,11 @@ class ScreenRenderTest {
 
         override suspend fun talk(id: Long) = Unit
 
+        override suspend fun play(
+            id: Long,
+            leaps: Int,
+        ) = Unit
+
         override suspend fun groom(id: Long) {
             groomed++
         }

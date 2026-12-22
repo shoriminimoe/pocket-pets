@@ -43,6 +43,12 @@ interface PetRepo {
 
     suspend fun groom(id: Long)
 
+    /** Records a round with the mouse on a string in which the cat pounced [leaps] times. */
+    suspend fun play(
+        id: Long,
+        leaps: Int,
+    )
+
     suspend fun runDecayTick(id: Long)
 
     /**
@@ -56,8 +62,8 @@ interface PetRepo {
     /**
      * Upserts the per-pet habitat snapshot for [id]. [CatState.momentary]
      * states are duration-bounded by a `stateUntil` timer that isn't part of the
-     * snapshot, so the writer collapses them to [CatState.Idle] before storage — that's the only sanitisation; all other
-     * fields are stored as-is.
+     * snapshot, so the writer collapses them to [CatState.Idle] before storage —
+     * that's the only sanitisation; all other fields are stored as-is.
      */
     suspend fun saveEnvironment(
         id: Long,
@@ -122,6 +128,11 @@ class PetRepository(
     override suspend fun groom(id: Long) {
         if (groomLimiter.tryAcquire(id)) mutate(id, "groom", StatAdjustments::groom)
     }
+
+    override suspend fun play(
+        id: Long,
+        leaps: Int,
+    ) = mutate(id, "play") { StatAdjustments.play(it, leaps) }
 
     override suspend fun runDecayTick(id: Long) {
         mutate(id, "auto_tick") { it }

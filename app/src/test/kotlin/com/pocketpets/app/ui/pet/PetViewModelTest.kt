@@ -9,6 +9,8 @@ import com.pocketpets.app.domain.Species
 import com.pocketpets.app.domain.behavior.Anchors
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.HabitatBounds
+import com.pocketpets.app.domain.behavior.Hunt
+import com.pocketpets.app.domain.behavior.LureRules
 import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.speech.CatSpeech
@@ -97,6 +99,13 @@ class PetViewModelTest {
 
         override suspend fun groom(id: Long) {
             calls += "groom:$id"
+        }
+
+        override suspend fun play(
+            id: Long,
+            leaps: Int,
+        ) {
+            calls += "play:$id:$leaps"
         }
 
         override suspend fun runDecayTick(id: Long) {
@@ -930,4 +939,126 @@ class PetViewModelTest {
             assertThat(catPosition).isEqualTo(next.catPosition)
         }
     }
+
+    /** Where to hold the rod for the mouse to hang still in the small room. */
+    private val rod = Position(150f, 50f - LureRules.STRING_DP)
+
+    /** Dangles the mouse until the cat has pounced on it at least once, and returns the leaps so far. */
+    private fun Stage.playForAWhile(): Int {
+        show()
+        enterSmallRoom()
+        vm.onMousePickedUp(rod)
+        time.advanceTimeBy(4.seconds)
+        val hunt = checkNotNull(vm.behaviorFlow.value.hunt)
+        assertThat(hunt.catches).isAtLeast(1)
+        assertThat(repo.calls).isEmpty()
+        return hunt.leaps
+    }
+
+    @Test fun `letting go saves the round and the cat comments on it`() =
+        onStage {
+            val leaps = playForAWhile()
+            vm.onMouseReleased(cancelled = false)
+            assertThat(repo.calls).containsExactly("play:1:$leaps")
+            assertThat(CatSpeech.afterPlay(caught = true)).contains(vm.state.value.activePhrase)
+        }
+
+    @Test fun `a cat that caught nothing complains`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            vm.onMousePickedUp(rod)
+            vm.behaviorFlow.value = vm.behaviorFlow.value.copy(hunt = Hunt(clock.now(), leaps = 3, catches = 0))
+            vm.onMouseReleased(cancelled = false)
+            assertThat(repo.calls).containsExactly("play:1:3")
+            assertThat(CatSpeech.afterPlay(caught = false)).contains(vm.state.value.activePhrase)
+        }
+
+    @Test fun `a worn out cat comments while the mouse is still out`() =
+        onStage {
+            playForAWhile()
+            time.advanceTimeBy(90.seconds)
+            assertThat(repo.calls).hasSize(1)
+            assertThat(repo.calls.single()).startsWith("play:1:")
+            assertThat(CatSpeech.afterPlay(caught = true)).contains(vm.state.value.activePhrase)
+        }
+
+    @Test fun `a cancelled drag saves the round without a comment`() =
+        onStage {
+            val leaps = playForAWhile()
+            vm.onMouseReleased(cancelled = true)
+            assertThat(repo.calls).containsExactly("play:1:$leaps")
+            assertThat(vm.state.value.activePhrase).isNull()
+        }
+
+    @Test fun `switching pets mid-round credits the first pet`() {
+        for (loadTime in listOf(Duration.ZERO, 50.milliseconds)) {
+            onStage(FakeRepo(samplePet(id = 1), loadTime)) {
+                time.advanceTimeBy(100.milliseconds)
+                playForAWhile()
+                repo.activeFlow.value = samplePet(id = 2)
+                time.advanceTimeBy(100.milliseconds)
+                vm.onMouseMoved(rod)
+                time.advanceTimeBy(5.seconds)
+                vm.onMouseReleased(cancelled = false)
+
+                assertThat(repo.calls).hasSize(1)
+                assertThat(repo.calls.single()).startsWith("play:1:")
+                assertThat(vm.behaviorFlow.value.petId).isEqualTo(2L)
+                assertThat(vm.behaviorFlow.value.lure).isNull()
+                assertThat(vm.state.value.activePhrase).isNull()
+            }
+        }
+    }
+
+    @Test fun `the new pet doesn't comment on a round the last one played`() =
+        onStage(FakeRepo(samplePet(id = 1), loadTime = 50.milliseconds)) {
+            time.advanceTimeBy(100.milliseconds)
+            val leaps = playForAWhile()
+            repo.activeFlow.value = samplePet(id = 2)
+            // The new pet is still loading when the mouse is let go.
+            vm.onMouseReleased(cancelled = false)
+            assertThat(repo.calls).containsExactly("play:1:$leaps")
+            assertThat(vm.state.value.activePhrase).isNull()
+        }
+
+    @Test fun `tapping the mouse again and again changes nothing`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            repeat(10) {
+                vm.onMousePickedUp(rod)
+                time.advanceTimeBy(80.milliseconds)
+                vm.onMouseReleased(cancelled = false)
+                time.advanceTimeBy(80.milliseconds)
+            }
+            time.advanceTimeBy(1.seconds)
+            assertThat(repo.calls).isEmpty()
+            assertThat(vm.state.value.activePhrase).isNull()
+            assertThat(vm.behaviorFlow.value.state).isEqualTo(CatState.Idle)
+        }
+
+    @Test fun `picking up the mouse closes the speech bubble`() =
+        onStage {
+            show()
+            vm.talk()
+            assertThat(vm.state.value.activePhrase).isNotNull()
+            vm.onMousePickedUp(rod)
+            assertThat(vm.state.value.activePhrase).isNull()
+        }
+
+    @Test fun `the cat doesn't chatter or react to petting while the mouse is out`() =
+        onStage {
+            show()
+            // The room isn't measured, so the cat stays put and there is no round to comment on.
+            vm.onMousePickedUp(rod)
+            vm.onCatHeld()
+            time.advanceTimeBy(125.seconds)
+            assertThat(vm.state.value.activePhrase).isNull()
+            assertThat(repo.calls).isEmpty()
+
+            vm.onMouseReleased(cancelled = false)
+            vm.onCatHeld()
+            assertThat(repo.calls).containsExactly("pet:1")
+        }
 }

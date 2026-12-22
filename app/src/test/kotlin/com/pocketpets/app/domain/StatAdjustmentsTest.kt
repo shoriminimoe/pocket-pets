@@ -74,4 +74,35 @@ class StatAdjustmentsTest {
         assertThat(StatAdjustments.groom(pet(level = 99f)).stats)
             .isEqualTo(PetStats(hunger = 99f, cleanliness = 100f, happiness = 100f, energy = 99f))
     }
+
+    private fun afterPlay(
+        leaps: Int,
+        happiness: Float = 50f,
+        energy: Float = 80f,
+    ): PetStats {
+        val before = pet().copy(stats = PetStats(hunger = 40f, cleanliness = 40f, happiness = happiness, energy = energy))
+        val after = StatAdjustments.play(before, leaps)
+        assertThat(after.copy(stats = before.stats)).isEqualTo(before)
+        return after.stats
+    }
+
+    @Test fun `each leap adds 2 happiness and costs 1 energy`() {
+        assertThat(afterPlay(leaps = 5)).isEqualTo(PetStats(hunger = 40f, cleanliness = 40f, happiness = 60f, energy = 75f))
+    }
+
+    @Test fun `a round adds at most 20 happiness and costs at most 10 energy`() {
+        assertThat(afterPlay(leaps = 15)).isEqualTo(PetStats(hunger = 40f, cleanliness = 40f, happiness = 70f, energy = 70f))
+    }
+
+    @Test fun `playing caps happiness at 100`() {
+        assertThat(afterPlay(leaps = 10, happiness = 95f).happiness).isEqualTo(100f)
+    }
+
+    @Test fun `playing never takes energy below 30`() {
+        assertThat(afterPlay(leaps = 10, energy = 33f).energy).isEqualTo(30f)
+    }
+
+    @Test fun `a cat already below 30 loses no energy`() {
+        assertThat(afterPlay(leaps = 10, energy = 20f).energy).isEqualTo(20f)
+    }
 }

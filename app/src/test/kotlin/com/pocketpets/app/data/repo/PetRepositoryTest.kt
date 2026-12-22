@@ -203,6 +203,18 @@ class PetRepositoryTest {
                 .inOrder()
         }
 
+    @Test fun `a round is one care event`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT)
+            val dao = db.petDao()
+            dao.update(dao.getById(id)!!.copy(happiness = 50f, energy = 80f))
+            repo.play(id, leaps = 5)
+            assertThat(careEventKinds(id)).containsExactly("play")
+            val stats = repo.getById(id)!!.stats
+            assertThat(stats.happiness).isEqualTo(60f)
+            assertThat(stats.energy).isEqualTo(75f)
+        }
+
     private fun careEventKinds(petId: Long): List<String> =
         db.query("SELECT kind FROM care_events WHERE petId = ? ORDER BY id", arrayOf(petId)).use { cursor ->
             buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
