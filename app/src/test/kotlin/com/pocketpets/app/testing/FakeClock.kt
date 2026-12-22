@@ -1,7 +1,7 @@
 package com.pocketpets.app.testing
 
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 class FakeClock(
     initial: Instant,

@@ -2,10 +2,10 @@ package com.pocketpets.app.domain.behavior
 
 import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.ui.sprite.Direction
-import kotlinx.datetime.Instant
 import kotlin.math.abs
 import kotlin.math.sqrt
 import kotlin.random.Random
+import kotlin.time.Instant
 
 /**
  * Pure transitions for the cat behaviour state machine. All public functions
@@ -66,8 +66,11 @@ object CatBehaviorRules {
         world: HabitatWorld = HabitatWorld(),
     ): Position =
         when (mood) {
-            Mood.SLEEPY -> anchors.bed
-            Mood.HUNGRY ->
+            Mood.SLEEPY -> {
+                anchors.bed
+            }
+
+            Mood.HUNGRY -> {
                 if (world.bowlFilled) {
                     bowlAnchor(anchors, bounds, world)
                 } else {
@@ -76,11 +79,14 @@ object CatBehaviorRules {
                         y = rng.nextFloatInRange(bounds.minY, bounds.maxY),
                     )
                 }
-            else ->
+            }
+
+            else -> {
                 Position(
                     x = rng.nextFloatInRange(bounds.minX, bounds.maxX),
                     y = rng.nextFloatInRange(bounds.minY, bounds.maxY),
                 )
+            }
         }
 
     /**
@@ -211,13 +217,20 @@ object CatBehaviorRules {
         // Idle cat: start moving if mood demands it, or the wander timer fired.
         if (b.state == CatState.Idle) {
             return when {
-                targetOverride != null && targetOverride != b.position -> walkingToward(b, targetOverride)
-                now >= b.nextWanderAt ->
+                targetOverride != null && targetOverride != b.position -> {
+                    walkingToward(b, targetOverride)
+                }
+
+                now >= b.nextWanderAt -> {
                     walkingToward(
                         b,
                         pickTarget(mood, bounds, anchors, rng, world),
                     )
-                else -> b
+                }
+
+                else -> {
+                    b
+                }
             }
         }
 
@@ -226,13 +239,15 @@ object CatBehaviorRules {
         val advanced = advance(b.position, effectiveTarget, speedDpPerSec, dtSeconds)
         val arrived = isArrived(advanced, effectiveTarget)
         return when {
-            !arrived ->
+            !arrived -> {
                 b.copy(
                     position = advanced,
                     target = effectiveTarget,
                     facing = directionOf(b.position, effectiveTarget),
                 )
-            effectiveTarget == bAnchor && world.bowlFilled ->
+            }
+
+            effectiveTarget == bAnchor && world.bowlFilled -> {
                 b.copy(
                     state = CatState.Eating,
                     position = effectiveTarget,
@@ -243,7 +258,9 @@ object CatBehaviorRules {
                             now.toEpochMilliseconds() + EATING_DURATION_SECONDS * 1000L,
                         ),
                 )
-            playAnchor != null && effectiveTarget == playAnchor ->
+            }
+
+            playAnchor != null && effectiveTarget == playAnchor -> {
                 b.copy(
                     state = CatState.Playing,
                     position = effectiveTarget,
@@ -254,14 +271,18 @@ object CatBehaviorRules {
                             now.toEpochMilliseconds() + PLAYING_DURATION_SECONDS * 1000L,
                         ),
                 )
-            effectiveTarget == anchors.bed ->
+            }
+
+            effectiveTarget == anchors.bed -> {
                 b.copy(
                     state = CatState.Lying,
                     position = effectiveTarget,
                     target = effectiveTarget,
                     facing = directionOf(b.position, effectiveTarget),
                 )
-            else ->
+            }
+
+            else -> {
                 b.copy(
                     state = CatState.Idle,
                     position = effectiveTarget,
@@ -269,6 +290,7 @@ object CatBehaviorRules {
                     facing = directionOf(b.position, effectiveTarget),
                     nextWanderAt = nextWanderInstant(now, rng),
                 )
+            }
         }
     }
 

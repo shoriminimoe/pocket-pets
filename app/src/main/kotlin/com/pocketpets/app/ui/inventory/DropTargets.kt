@@ -65,11 +65,20 @@ fun dropTargetAt(
     catRect: DpRect,
 ): DropTarget? =
     when (item) {
-        Item.Food -> if (foodHitZoneFor(bowlRect, playAreaRect).contains(position)) DropTarget.Bowl else null
+        Item.Food -> {
+            if (foodHitZoneFor(bowlRect, playAreaRect).contains(position)) DropTarget.Bowl else null
+        }
+
         Item.Scoop -> {
             val idx = poopRects.indexOfFirst { it.contains(position) }
             if (idx >= 0) DropTarget.Poop(idx) else null
         }
-        Item.Toy -> if (playAreaRect.contains(position)) DropTarget.Floor(position) else null
-        Item.Brush -> if (catRect.contains(position)) DropTarget.Cat else null
+
+        Item.Toy -> {
+            if (playAreaRect.contains(position)) DropTarget.Floor(position) else null
+        }
+
+        Item.Brush -> {
+            if (catRect.contains(position)) DropTarget.Cat else null
+        }
     }

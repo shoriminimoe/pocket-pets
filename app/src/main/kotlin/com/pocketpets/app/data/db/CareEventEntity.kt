@@ -2,7 +2,7 @@ package com.pocketpets.app.data.db
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 @Entity(tableName = "care_events")
 data class CareEventEntity(

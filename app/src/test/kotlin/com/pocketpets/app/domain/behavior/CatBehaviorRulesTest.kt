@@ -5,9 +5,9 @@ import com.google.common.truth.Truth.assertThat
 import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.behavior.HabitatWorld
 import com.pocketpets.app.ui.sprite.Direction
-import kotlinx.datetime.Instant
 import org.junit.Test
 import kotlin.random.Random
+import kotlin.time.Instant
 
 class CatBehaviorRulesTest {
     private val bounds = HabitatBounds(0f, 0f, 200f, 100f)
