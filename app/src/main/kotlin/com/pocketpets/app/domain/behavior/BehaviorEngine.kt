@@ -50,10 +50,13 @@ class BehaviorEngine(
      */
     val behavior: Flow<CatBehavior> = current.alongside { launch { animate() } }
 
-    /** Swaps in a cat as it was [saved], or a new one. Follow with [placeIn] to fit it to the room. */
-    fun load(saved: PetEnvironment?) {
+    /** Swaps in [petId]'s cat as it was [saved], or a new one. Follow with [placeIn] to fit it to the room. */
+    fun load(
+        petId: Long?,
+        saved: PetEnvironment?,
+    ) {
         needsHome = saved == null
-        val fresh = freshBehavior()
+        val fresh = freshBehavior().copy(petId = petId)
         current.value =
             if (saved == null) {
                 fresh

@@ -139,19 +139,21 @@ class PetViewModel(
                         repo.saveEnvironment(oldId, currentEnvironment())
                     }
                     val saved = if (newId != null) repo.getEnvironment(newId) else null
-                    applyEnvironment(saved)
+                    applyEnvironment(newId, saved)
                     lastActivePetId = newId
                 }
         }
         // Side-effect dispatch on state transitions. Observes behaviorFlow and
-        // fires repo calls / world mutations exactly once per transition. Reads
+        // fires repo calls / world mutations exactly once per transition. A pet
+        // switch also changes the state, but no cat did anything, and it can be
+        // seen here before the switch has finished, so it must not count. Reads
         // behaviorFlow rather than engine.behavior, which would keep the cat
         // moving with nobody watching.
         scope.launch {
             var prev: CatBehavior? = null
             behaviorFlow.collect { current ->
                 val before = prev
-                if (before != null && before.state != current.state) {
+                if (before != null && before.petId == current.petId && before.state != current.state) {
                     when {
                         current.state == CatState.Eating -> {
                             _world.value = _world.value.copy(bowlFilled = false)
@@ -205,9 +207,12 @@ class PetViewModel(
         )
     }
 
-    private fun applyEnvironment(env: PetEnvironment?) {
+    private fun applyEnvironment(
+        petId: Long?,
+        env: PetEnvironment?,
+    ) {
         currentPhrase.value = null
-        engine.load(env)
+        engine.load(petId, env)
         _world.value =
             if (env == null) {
                 HabitatWorld()

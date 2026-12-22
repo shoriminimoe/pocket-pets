@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -30,6 +31,7 @@ import kotlinx.datetime.TimeZone
 import org.junit.Test
 import kotlin.random.Random
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
@@ -58,6 +60,7 @@ class PetViewModelTest {
 
     private class FakeRepo(
         initial: Pet?,
+        private val loadTime: Duration = Duration.ZERO,
     ) : PetRepo {
         val activeFlow = MutableStateFlow(initial)
         val calls = mutableListOf<String>()
@@ -100,7 +103,10 @@ class PetViewModelTest {
             calls += "tick:$id"
         }
 
-        override suspend fun getEnvironment(id: Long): PetEnvironment? = environments[id]
+        override suspend fun getEnvironment(id: Long): PetEnvironment? {
+            delay(loadTime)
+            return environments[id]
+        }
 
         override suspend fun saveEnvironment(
             id: Long,
@@ -893,4 +899,35 @@ class PetViewModelTest {
             repo.activeFlow.value = samplePet(id = 1)
             assertThat(vm.world.value.toy).isEqualTo(Position(30f, 0f))
         }
+
+    @Test fun `switching away from a playing cat leaves both pets as they were`() = switchAwayFromPlayingCat(FakeRepo(samplePet(id = 1)))
+
+    /**
+     * As above, but the next pet takes a moment to load, as it does on a device.
+     * The switch then resumes from the dispatcher, so whatever watches the cat
+     * sees the new one while the rest of the switch is still to come.
+     */
+    @Test fun `switching away from a playing cat leaves both pets as they were when loading takes time`() =
+        switchAwayFromPlayingCat(FakeRepo(samplePet(id = 1), loadTime = 50.milliseconds))
+
+    private fun switchAwayFromPlayingCat(repo: FakeRepo) {
+        val toy = Position(5f, 5f)
+        val next = PetEnvironment(Position(30f, 40f), Direction.SOUTH, CatState.Idle, Position(60f, 70f), true, Position(9f, 9f))
+        repo.environments[2L] = next
+        onStage(repo) {
+            show()
+            time.advanceTimeBy(100.milliseconds)
+            vm.onToyDropped(toy)
+            vm.behaviorFlow.value = vm.behaviorFlow.value.copy(state = CatState.Playing, position = toy, target = toy)
+
+            repo.activeFlow.value = samplePet(id = 2)
+            time.advanceTimeBy(100.milliseconds)
+
+            assertThat(repo.environments[1L]?.toyPosition).isEqualTo(toy)
+            assertThat(repo.environments[1L]?.catPosition).isEqualTo(toy)
+            assertThat(repo.environments[2L]).isEqualTo(next)
+            assertThat(vm.world.value.toy).isEqualTo(next.toyPosition)
+            assertThat(catPosition).isEqualTo(next.catPosition)
+        }
+    }
 }
