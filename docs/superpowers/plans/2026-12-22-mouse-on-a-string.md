@@ -13,7 +13,8 @@
 ## Global Constraints
 
 - Work in `.worktrees/mouse-on-a-string`. Don't touch the main checkout; other sessions use it.
-- Every Gradle command needs `JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 ANDROID_HOME=$HOME/Android/Sdk`. Keep the same `JAVA_HOME` throughout, so one daemon serves every run.
+- Every Gradle command needs `JAVA_HOME=/opt/android-studio-quail3/jbr ANDROID_HOME=$HOME/Android/Sdk`. The JDK in `/usr/lib/jvm` has no compiler. Keep the same `JAVA_HOME` throughout, so one daemon serves every run.
+- Add `--configuration-cache`, which lets lint and tests run side by side. Put everything a step needs in one Gradle call.
 - Per task, run only the named test classes plus `ktlintCheck`. The full suite runs in Task 9.
 - Stop your own Gradle and Kotlin daemons by PID when done. Never use `./gradlew --stop`.
 - `domain/` has no Android imports. Time comes from `Clock`. Nothing in the ViewModel collects `state`.
@@ -62,7 +63,7 @@ Its own branch, `fix/energy-local-time`, from `origin/main`, and its own pull re
 - [ ] **Step 1: Write the failing tests** in `StatDecayTest` (existing tests pass `TimeZone.UTC`):
 
 ```kotlin
-private val chicago = TimeZone.of("America/Chicago") // UTC-6 in January
+private val chicago = TimeZoneContext.System.get("America/Chicago") // UTC-6 in January
 
 @Test fun `energy recovers during the local night`() {
     val elevenPm = Instant.parse("2026-01-02T05:00:00Z")
@@ -435,7 +436,7 @@ Voices play at 1.35 for a baby, 1.15 for a juvenile and 1.0 for an adult. The ot
 **Files:** Modify `CLAUDE.md`, and the constants in `HuntRules` and `LureRules` as tuning requires.
 
 - [ ] **Step 1: Update `CLAUDE.md`:** the sounds script next to the sprite scripts, `HuntRules` / `Lure` / rounds under Architecture, and the fact that `CatBehavior.lure` is never saved.
-- [ ] **Step 2: Run everything in one call:** `./gradlew test ktlintCheck :app:lintDebug :app:assembleDebug`. Expected: `BUILD SUCCESSFUL`.
+- [ ] **Step 2: Run everything in one call:** `./gradlew test ktlintCheck :app:lintDebug :app:assembleDebug --configuration-cache`. Expected: `BUILD SUCCESSFUL`.
 - [ ] **Step 3: Give Sam the APK** (`app/build/outputs/apk/debug/`) with the `adb install -r` command, and ask: does the cat feel like a cat, is the pounce avoidable but not too easy, is a round the right length, do the sounds fit? **Stop until Sam has played it.**
 - [ ] **Step 4: Tune the constants** to what Sam says, updating the spec where its numbers change, and repeat Step 3 until Sam is happy.
 - [ ] **Step 5: Run Step 2's command again**, get the final code review, fix what it finds, then push and open a pull request that closes #100.
