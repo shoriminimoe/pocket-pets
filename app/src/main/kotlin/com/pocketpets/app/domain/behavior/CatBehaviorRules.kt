@@ -107,8 +107,8 @@ object CatBehaviorRules {
 
     /**
      * Pure forward step. Given the current [b]ehavior, produces the next one.
-     * The function is the only mutator of [CatBehavior] in the codebase; the
-     * ViewModel calls it on a frame ticker and stores the result in a flow.
+     * This is the only thing that advances [CatBehavior]; [BehaviorEngine]
+     * calls it on a frame ticker and stores the result in a flow.
      */
     fun tick(
         b: CatBehavior,
