@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.2](https://github.com/shoriminimoe/pocket-pets/compare/v0.6.1...v0.6.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* keep both pets' toys when switching away from a playing cat ([7aab19a](https://github.com/shoriminimoe/pocket-pets/commit/7aab19ac27d4cff6ab7556f7c9947be62264c021)), closes [#93](https://github.com/shoriminimoe/pocket-pets/issues/93)
+* keep both pets' toys when switching away from a playing cat ([#96](https://github.com/shoriminimoe/pocket-pets/issues/96)) ([6b684ff](https://github.com/shoriminimoe/pocket-pets/commit/6b684ffcf5b7bdf1738efd551a21b43d04176dda))
+* make pet updates atomic so concurrent changes aren't lost ([cd5b870](https://github.com/shoriminimoe/pocket-pets/commit/cd5b870bf712a8d4ae5e7cc02c859e05219945b7)), closes [#88](https://github.com/shoriminimoe/pocket-pets/issues/88)
+* make pet updates atomic so concurrent changes aren't lost ([#95](https://github.com/shoriminimoe/pocket-pets/issues/95)) ([8d2584f](https://github.com/shoriminimoe/pocket-pets/commit/8d2584f76437353afec2c00d5396163544c260f0))
+* stop recomputing stats on every frame the cat walks ([bbebf65](https://github.com/shoriminimoe/pocket-pets/commit/bbebf6541b2cebb894521abc65913115cd69c38f)), closes [#54](https://github.com/shoriminimoe/pocket-pets/issues/54)
+* stop recomputing stats on every frame the cat walks ([#91](https://github.com/shoriminimoe/pocket-pets/issues/91)) ([c4439bd](https://github.com/shoriminimoe/pocket-pets/commit/c4439bd4db698f187947cb04034ba29f1067db89))
+
 ## [0.6.1](https://github.com/shoriminimoe/pocket-pets/compare/v0.6.0...v0.6.1) (2026-12-22)
 
 
