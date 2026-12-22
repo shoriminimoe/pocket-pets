@@ -12,8 +12,4 @@ data class PetStats(
         require(happiness in 0f..100f) { "happiness out of range: $happiness" }
         require(energy in 0f..100f) { "energy out of range: $energy" }
     }
-
-    companion object {
-        val FULL = PetStats(100f, 100f, 100f, 100f)
-    }
 }

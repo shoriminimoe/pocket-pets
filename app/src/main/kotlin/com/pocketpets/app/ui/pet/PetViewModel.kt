@@ -280,12 +280,6 @@ class PetViewModel(
         persistEnvironment()
     }
 
-    fun feed() = withActive { repo.feed(it) }
-
-    fun clean() = withActive { repo.clean(it) }
-
-    fun pet() = withActive { repo.pet(it) }
-
     fun talk() =
         withActive { id ->
             val mood = state.value.mood

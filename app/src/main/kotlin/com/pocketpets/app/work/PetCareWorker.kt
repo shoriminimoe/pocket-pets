@@ -29,7 +29,7 @@ class PetCareWorker(
 
     override suspend fun doWork(): Result {
         val pets = repo.observeAll().first()
-        val ns = settings.snapshot.first().notificationSettings
+        val ns = settings.notificationSettings.first()
         for (pet in pets) {
             repo.runDecayTick(pet.id)
             val refreshed = repo.getById(pet.id) ?: continue

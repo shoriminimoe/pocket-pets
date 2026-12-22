@@ -14,24 +14,15 @@ class SettingsViewModel(
 ) : ViewModel() {
     private val _settings = MutableStateFlow<NotificationSettings?>(null)
     val settings: StateFlow<NotificationSettings?> = _settings
-    private val _timeAccel = MutableStateFlow(false)
-    val timeAccel: StateFlow<Boolean> = _timeAccel
 
     init {
         viewModelScope.launch {
-            val snap = store.snapshot.first()
-            _settings.value = snap.notificationSettings
-            _timeAccel.value = snap.timeAccelerationEnabled
+            _settings.value = store.notificationSettings.first()
         }
     }
 
     fun update(s: NotificationSettings) {
         _settings.value = s
         viewModelScope.launch { store.setNotificationSettings(s) }
-    }
-
-    fun setTimeAcceleration(on: Boolean) {
-        _timeAccel.value = on
-        viewModelScope.launch { store.setTimeAcceleration(on) }
     }
 }

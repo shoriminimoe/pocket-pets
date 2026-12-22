@@ -184,21 +184,6 @@ class PetViewModelTest {
             }
         }
 
-    @Test fun `feed delegates to repo`() =
-        runTest {
-            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-            val repo = FakeRepo(samplePet())
-            val vm = newVm(repo, testScope)
-            try {
-                vm.state.first { it.pet != null }
-                vm.feed()
-                // Unconfined dispatcher: launched coroutines run inline, no scheduling needed.
-                assertThat(repo.calls).contains("feed:1")
-            } finally {
-                testScope.cancel()
-            }
-        }
-
     @Test fun `talk emits a phrase from current mood category`() =
         runTest {
             val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)

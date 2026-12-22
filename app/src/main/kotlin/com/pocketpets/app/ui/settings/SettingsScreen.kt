@@ -38,7 +38,6 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val s by vm.settings.collectAsState()
-    val accel by vm.timeAccel.collectAsState()
     Box(modifier.fillMaxSize()) {
         WallpaperBackground()
         val current = s ?: return@Box
@@ -69,11 +68,6 @@ fun SettingsScreen(
                     modifier = Modifier.padding(top = 8.dp),
                     color = InkSoft,
                 )
-            }
-            if (BuildConfig.DEBUG_TIME) {
-                Section("Debug") {
-                    PixelToggleRow("Speed up time 100×", accel, vm::setTimeAcceleration)
-                }
             }
             Section("About") {
                 Text("Version ${BuildConfig.VERSION_NAME}", color = InkSoft)

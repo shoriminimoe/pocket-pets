@@ -24,6 +24,8 @@ class DropTargetsTest {
         y: Float,
     ) = dropTargetAt(Position(x, y), item, playAreaRect, bowlRect, poopRects, catRect)
 
+    private fun DpRect.center() = (left + right) / 2f to (top + bottom) / 2f
+
     @Test
     fun `food on the bowl resolves to Bowl`() {
         assertThat(resolve(Item.Food, bowlRect.left + 10f, bowlRect.top + 10f))

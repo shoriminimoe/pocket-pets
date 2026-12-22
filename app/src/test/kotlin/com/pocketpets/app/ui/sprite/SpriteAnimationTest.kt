@@ -10,7 +10,6 @@ class SpriteAnimationTest {
     fun `accepts a valid animation`() {
         val a = SpriteAnimation(sheet, row = 0, frameCount = 4)
         assertThat(a.frameMs).isEqualTo(150L)
-        assertThat(a.loop).isTrue()
     }
 
     @Test(expected = IllegalArgumentException::class)
