@@ -5,9 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.pocketpets.app.domain.behavior.Position
 
-/** Rendered side length of the in-flight drag preview, in dp. */
-const val DRAG_PREVIEW_SIZE_DP = 96f
-
 /**
  * Distance, in dp, that the preview icon's centre is lifted above the finger
  * so the user can see what they are dragging. Used by both the overlay

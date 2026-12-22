@@ -33,6 +33,17 @@ class SpriteAnimationTest {
         SpriteAnimation(sheet, row = 0, frameCount = 7)
     }
 
+    @Test
+    fun `cells can replay a short row as a longer sequence`() {
+        val a = SpriteAnimation(sheet, row = 0, cells = listOf(0, 1, 0, 5, 5, 0, 1), frameMs = 100)
+        assertThat(a.frameCount).isEqualTo(7)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects a cell past sheet cols`() {
+        SpriteAnimation(sheet, row = 0, cells = listOf(0, 6), frameMs = 100)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `rejects zero frameMs`() {
         SpriteAnimation(sheet, row = 0, frameCount = 4, frameMs = 0)

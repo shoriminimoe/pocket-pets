@@ -7,6 +7,7 @@ import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.StatDecay
+import com.pocketpets.app.domain.TimeOfDay
 import com.pocketpets.app.domain.behavior.Anchors
 import com.pocketpets.app.domain.behavior.CatBehavior
 import com.pocketpets.app.domain.behavior.CatBehaviorRules
@@ -42,6 +43,7 @@ data class PetUiState(
     val activePhrase: Phrase? = null,
     val behavior: CatBehavior? = null,
     val world: HabitatWorld = HabitatWorld(),
+    val timeOfDay: TimeOfDay = TimeOfDay.DAY,
 )
 
 class PetViewModel(
@@ -54,26 +56,20 @@ class PetViewModel(
 ) : ViewModel() {
     private val scope: CoroutineScope = externalScope ?: viewModelScope
 
-    private val defaultBounds = HabitatBounds(0f, 0f, 240f, 200f)
-    private val defaultAnchors =
-        Anchors(
-            bed = Position(180f, 160f),
-            bowl = Position(40f, 160f),
-        )
-    private val defaultBowlBounds = HabitatBounds(0f, 0f, 176f, 168f)
+    /** What the screen last told [setHabitat]. */
+    private class Habitat(
+        val bounds: HabitatBounds,
+        val anchors: Anchors,
+        val bowlBounds: HabitatBounds,
+        val defaultBowlPosition: Position?,
+        val home: Position?,
+    )
 
-    @Volatile private var habitatBounds: HabitatBounds = defaultBounds
+    /** Null until the screen has measured itself; the cat stays put until then. */
+    @Volatile private var habitat: Habitat? = null
 
-    /**
-     * Snapshot of the habitat's static anchors (bed; bowl floor-y reference).
-     * The bowl's live x comes from [_world]'s `bowlPosition`, so this cache
-     * supplies `bowl.y` as the unconditional floor-line reference the cat plants
-     * its feet on, and the whole `bowl` Position as the pre-measurement fallback
-     * that [CatBehaviorRules.bowlAnchor] consults when `world.bowlPosition` is null.
-     */
-    @Volatile private var habitatAnchors: Anchors = defaultAnchors
-
-    @Volatile private var bowlClampBounds: HabitatBounds = defaultBowlBounds
+    /** True while the active pet has no position of its own and belongs at home. */
+    private var needsHome = true
 
     @Volatile private var currentMood: Mood = Mood.IDLE
 
@@ -120,7 +116,7 @@ class PetViewModel(
             val ticked = rawPet?.let { StatDecay.tick(it, now) }
             val mood = ticked?.let { Mood.from(it, now, zone) } ?: Mood.IDLE
             val stage = ticked?.let { GrowthStage.fromAge(it.bornAt, now) } ?: GrowthStage.BABY
-            PetUiState(ticked, mood, stage, phrase, behavior, worldNow)
+            PetUiState(ticked, mood, stage, phrase, behavior, worldNow, TimeOfDay.from(now, zone))
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), PetUiState())
 
     init {
@@ -149,14 +145,15 @@ class PetViewModel(
                     ((now.toEpochMilliseconds() - lastFrame.toEpochMilliseconds()) / 1000f)
                         .coerceAtMost(0.1f)
                 lastFrame = now
+                val room = habitat ?: continue
                 behaviorFlow.update { b ->
                     CatBehaviorRules.tick(
                         b = b,
                         now = now,
                         dtSeconds = dtSec,
                         mood = currentMood,
-                        bounds = habitatBounds,
-                        anchors = habitatAnchors,
+                        bounds = room.bounds,
+                        anchors = room.anchors,
                         rng = rng,
                         world = _world.value,
                     )
@@ -167,10 +164,7 @@ class PetViewModel(
         // changes. The ViewModel is scoped to the navigation entry, not the
         // pet, so without this hook the previous pet's bowl/toy/cat-position
         // would either carry over (silent shared state) or be wiped to defaults
-        // (the user's complaint that motivated this loader). habitatAnchors is
-        // also rewound to defaults; PetScreen's LaunchedEffect, which is keyed
-        // on pet?.id, will call setHabitat again and re-derive the anchor from
-        // the freshly-loaded bowlPosition for the new pet.
+        // (the user's complaint that motivated this loader).
         scope.launch {
             repo
                 .observeActive()
@@ -235,7 +229,7 @@ class PetViewModel(
 
     private fun applyEnvironment(env: PetEnvironment?) {
         currentPhrase.value = null
-        habitatAnchors = defaultAnchors
+        needsHome = env == null
         if (env == null) {
             behaviorFlow.value = freshBehavior()
             _world.value = HabitatWorld()
@@ -254,6 +248,7 @@ class PetViewModel(
                     bowlPosition = env.bowlPosition,
                 )
         }
+        fitToHabitat()
     }
 
     /**
@@ -268,36 +263,47 @@ class PetViewModel(
         scope.launch { repo.saveEnvironment(id, env) }
     }
 
+    /**
+     * Tells the behaviour tick how big the room is. A pet with no saved
+     * position starts at [home]; otherwise (rotation, growing up, a restored
+     * pet) the cat and bowl stay where they were, nudged inside the new bounds.
+     */
     fun setHabitat(
         bounds: HabitatBounds,
         anchors: Anchors,
         bowlBounds: HabitatBounds = bounds,
         defaultBowlPosition: Position? = null,
+        home: Position? = null,
     ) {
-        habitatBounds = bounds
-        bowlClampBounds = bowlBounds
-        // Initialise the bowl on first measurement; on later habitat changes
-        // re-clamp it so a freshly-rotated screen can't leave the bowl off-area.
-        val current = _world.value
-        val bowlPos =
-            (current.bowlPosition ?: defaultBowlPosition)?.let { bowlBounds.clamp(it) }
-        habitatAnchors =
-            if (bowlPos != null) {
-                anchors.copy(bowl = bowlAnchorFor(bowlPos, bounds, anchors.bowl))
-            } else {
-                anchors
-            }
-        if (bowlPos != null && bowlPos != current.bowlPosition) {
-            _world.value = current.copy(bowlPosition = bowlPos)
+        habitat = Habitat(bounds, anchors, bowlBounds, defaultBowlPosition, home)
+        fitToHabitat()
+    }
+
+    /**
+     * Places the bowl and cat in the current room. Runs both when the room is
+     * measured and when a pet's environment loads, as either can come first.
+     */
+    private fun fitToHabitat() {
+        val room = habitat ?: return
+        val bowl = (_world.value.bowlPosition ?: room.defaultBowlPosition)?.let(room.bowlBounds::clamp)
+        _world.value = _world.value.copy(bowlPosition = bowl)
+        val goHome = needsHome && room.home != null
+        if (goHome) needsHome = false
+        behaviorFlow.update { b ->
+            val position =
+                when {
+                    goHome -> room.home ?: b.position
+                    b.state == CatState.Lying -> room.anchors.bed
+                    b.state == CatState.Eating -> CatBehaviorRules.bowlAnchor(room.anchors, room.bounds, _world.value)
+                    else -> room.bounds.clamp(b.position)
+                }
+            b.copy(position = position, target = if (b.state == CatState.Walking) room.bounds.clamp(b.target) else position)
         }
     }
 
     /**
-     * Records a bowl drag in the world state. The cat's hungry target follows
-     * `world.bowlPosition.x` (see [CatBehaviorRules.bowlAnchor]) so the cached
-     * `habitatAnchors.bowl.x` is intentionally not updated here — only the
-     * `bowl.y` floor reference (set by [setHabitat]) participates in cat
-     * targeting after first measurement.
+     * Records a bowl drag in the world state; a hungry cat follows it (see
+     * [CatBehaviorRules.bowlAnchor]).
      *
      * Deliberately does NOT persist: Compose's drag gesture fires this once
      * per pointer delta (tens of times per second). Persistence happens at
@@ -305,7 +311,7 @@ class PetViewModel(
      * switch / world-mutating action.
      */
     fun onBowlMoved(position: Position) {
-        val clamped = bowlClampBounds.clamp(position)
+        val clamped = habitat?.bowlBounds?.clamp(position) ?: position
         _world.value = _world.value.copy(bowlPosition = clamped)
     }
 

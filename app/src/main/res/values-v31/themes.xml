@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.PocketPets" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/wallpaper</item>
+        <item name="android:windowSplashScreenBackground">@color/wallpaper</item>
+    </style>
+</resources>

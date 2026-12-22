@@ -6,9 +6,14 @@ import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.PetStats
 import com.pocketpets.app.domain.Species
+import com.pocketpets.app.domain.behavior.Anchors
+import com.pocketpets.app.domain.behavior.CatState
+import com.pocketpets.app.domain.behavior.HabitatBounds
 import com.pocketpets.app.domain.behavior.PetEnvironment
+import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.speech.CatSpeech
 import com.pocketpets.app.testing.FakeClock
+import com.pocketpets.app.ui.sprite.Direction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -111,6 +116,84 @@ class PetViewModelTest {
             try {
                 val state = vm.state.first { it.pet != null }
                 assertThat(state.mood).isEqualTo(Mood.HUNGRY)
+            } finally {
+                testScope.cancel()
+            }
+        }
+
+    @Test fun `first setHabitat places the cat at home and later ones keep it in bounds`() =
+        runTest {
+            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val vm = newVm(FakeRepo(samplePet()), testScope)
+            try {
+                val anchors = Anchors(bed = Position(90f, 90f), bowl = Position(0f, 90f))
+                vm.setHabitat(HabitatBounds(0f, 0f, 200f, 200f), anchors, home = Position(150f, 60f))
+                assertThat(vm.behaviorFlow.value.position).isEqualTo(Position(150f, 60f))
+
+                vm.setHabitat(HabitatBounds(0f, 0f, 100f, 100f), anchors, home = Position(50f, 50f))
+                assertThat(vm.behaviorFlow.value.position).isEqualTo(Position(100f, 60f))
+            } finally {
+                testScope.cancel()
+            }
+        }
+
+    @Test fun `a sleeping cat moves with its bed when the room is resized`() =
+        runTest {
+            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val vm = newVm(FakeRepo(samplePet()), testScope)
+            try {
+                val bounds = HabitatBounds(0f, 0f, 200f, 200f)
+                vm.setHabitat(bounds, Anchors(Position(90f, 90f), Position(0f, 90f)), home = Position(50f, 50f))
+                vm.behaviorFlow.value = vm.behaviorFlow.value.copy(state = CatState.Lying, position = Position(90f, 90f))
+                vm.setHabitat(bounds, Anchors(Position(140f, 120f), Position(0f, 90f)), home = Position(50f, 50f))
+                assertThat(vm.behaviorFlow.value.position).isEqualTo(Position(140f, 120f))
+            } finally {
+                testScope.cancel()
+            }
+        }
+
+    @Test fun `switching to a new pet sets up its room without another setHabitat`() =
+        runTest {
+            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val repo = FakeRepo(samplePet(id = 1))
+            val vm = newVm(repo, testScope)
+            try {
+                vm.setHabitat(
+                    HabitatBounds(0f, 0f, 200f, 200f),
+                    Anchors(bed = Position(90f, 90f), bowl = Position(0f, 90f)),
+                    defaultBowlPosition = Position(10f, 150f),
+                    home = Position(150f, 60f),
+                )
+                vm.onBowlMoved(Position(80f, 80f))
+                vm.behaviorFlow.value = vm.behaviorFlow.value.copy(position = Position(5f, 5f), target = Position(5f, 5f))
+
+                repo.activeFlow.value = samplePet(id = 2)
+
+                assertThat(vm.world.value.bowlPosition).isEqualTo(Position(10f, 150f))
+                assertThat(vm.behaviorFlow.value.position).isEqualTo(Position(150f, 60f))
+            } finally {
+                testScope.cancel()
+            }
+        }
+
+    @Test fun `a saved cat position survives until the room is measured`() =
+        runTest {
+            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val repo = FakeRepo(samplePet(id = 1))
+            val saved = Position(300f, 500f)
+            repo.environments[1L] = PetEnvironment(saved, Direction.SOUTH, CatState.Idle, Position(200f, 600f), false, null)
+            val vm = newVm(repo, testScope)
+            try {
+                // Real time, because the frame ticker runs on it: long enough for a few frames.
+                Thread.sleep(100)
+                vm.setHabitat(
+                    HabitatBounds(0f, 0f, 400f, 700f),
+                    Anchors(bed = Position(90f, 90f), bowl = Position(0f, 90f)),
+                    defaultBowlPosition = Position(10f, 150f),
+                    home = Position(150f, 60f),
+                )
+                assertThat(vm.behaviorFlow.value.position).isEqualTo(saved)
+                assertThat(vm.world.value.bowlPosition).isEqualTo(Position(200f, 600f))
             } finally {
                 testScope.cancel()
             }

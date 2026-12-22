@@ -92,23 +92,17 @@ object CatBehaviorRules {
     /**
      * Where the cat stands to eat. [world]'s `bowlPosition` is the source of
      * truth for the bowl's location, so the cat follows the bowl as the user
-     * drags it. Falls back to [anchors] `bowl` while no world position is set
-     * (i.e., before the screen has measured). The y is taken from `anchors.bowl`
-     * so the cat's feet remain on the floor anchor line regardless of the
-     * bowl's rendered y.
-     *
-     * Mirrors `com.pocketpets.app.ui.pet.bowlAnchorFor` in the ui layer. The
-     * two helpers are intentionally duplicated because the domain layer is
-     * pure Kotlin and cannot depend on ui-layer helpers (see CLAUDE.md
-     * layering). Keep both in sync when the clamp/fallback shape changes.
+     * drags it around the floor, keeping `anchors.bowlReach` from it. Falls
+     * back to [anchors] `bowl` while no world position is set (i.e., before
+     * the screen has measured).
      */
     fun bowlAnchor(
         anchors: Anchors,
         bounds: HabitatBounds,
         world: HabitatWorld,
     ): Position =
-        world.bowlPosition?.let { bp ->
-            Position(x = bp.x.coerceIn(bounds.minX, bounds.maxX), y = anchors.bowl.y)
+        world.bowlPosition?.let { bowl ->
+            bounds.clamp(Position(bowl.x + anchors.bowlReach.x, bowl.y + anchors.bowlReach.y))
         } ?: anchors.bowl
 
     /**
@@ -335,16 +329,11 @@ private fun Random.nextFloatInRange(
 ): Float = min + nextFloat() * (max - min)
 
 /**
- * Cat destination derived from a toy's raw drop position. Complements
- * [com.pocketpets.app.ui.pet.bowlAnchorFor]: the toy's render position is left
- * alone, but the cat's target is clamped into the cat-walkable [bounds] so a
- * toy dropped past the edge of the play area still has a reachable destination
- * inside the habitat. Unlike `bowlAnchorFor` — which clamps only x and pins y
- * to a floor-anchor fallback — this clamps both axes via [HabitatBounds.clamp]
- * because a toy can land anywhere in the play area, not just on the floor line.
- * Without this, [CatBehaviorRules.tick]'s `snapIntoBounds` would pull the cat
- * back inside bounds while leaving the target outside, producing endless
- * walk/snap oscillation and a never-arrived Playing state.
+ * Cat destination derived from a toy's position: the nearest spot inside the
+ * cat-walkable [bounds]. The toy itself is left alone. Without this,
+ * [CatBehaviorRules.tick]'s `snapIntoBounds` would pull the cat back inside
+ * bounds while leaving the target outside, producing endless walk/snap
+ * oscillation and a never-arrived Playing state.
  */
 fun playAnchorFor(
     toyPosition: Position,

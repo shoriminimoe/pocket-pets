@@ -23,17 +23,18 @@ The unit-test suite uses Robolectric (`sdk=33` pinned via `app/src/test/resource
 
 ### Regenerating sprites
 
-Two scripts produce art under `app/src/main/res/drawable-nodpi/`. Both are PEP-723 inline-deps Python scripts runnable directly via `uv` — no manual venv needed:
-
-- **`tools/fetch_cat_sprites.py`** — verifier for `cat.png`. The cat sheet is an in-tree, original AI-generated 256×384 RGBA PNG laid out as a 4-col × 6-row LPC-style grid (walk S/N/W/E rows 0-3, sit row 4 col 0, lay row 5 col 0). The script asserts dimensions, pixel mode and SHA256 match pinned values; on mismatch it prints the new digest and exits non-zero. To replace the sheet, drop the new PNG at the canonical path, run the script, and update `PINNED_SHA` to the printed digest in the same commit.
-- **`tools/generate_sprites.py`** — deterministic Pillow procedural script for **decor only** (`poop.png`, `room_bg.png`, `bowl.png`). Cat code was removed when the real cat asset shipped.
+All art is drawn by code. The scripts are PEP-723 inline-deps Python with pinned versions, runnable directly via `uv`; output is deterministic:
 
 ```bash
-uv run tools/fetch_cat_sprites.py    # cat.png
-uv run tools/generate_sprites.py     # decor PNGs
+uv run tools/generate_cat.py       # cat_baby.png, cat_juvenile.png, cat_adult.png
+uv run tools/generate_sprites.py   # room, props, UI, particles, launcher icons
 ```
 
-The committed PNGs are the runtime source of truth; the scripts just regenerate them.
+- **`tools/pixelart.py`** holds the shared palette ramps and the shape/shading/outline helpers. `ui/theme/Color.kt` mirrors those ramps; change them together.
+- **`tools/generate_cat.py`** is a small rig: every pose is built from the same parts and the stages differ only by the proportions in `STAGES`. The sheet's row layout is documented there and mirrored in `CatAnimations.kt`.
+- The committed PNGs are the runtime source of truth; edit the scripts and re-run rather than editing PNGs.
+
+`ScreenRenderTest` draws every screen with real graphics on the JVM and saves the pictures to `app/build/screenshots/`. Look at them after any visual change.
 
 ## Architecture
 
@@ -54,6 +55,12 @@ The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-0
 2. `PetCareWorker` calls it via `PetRepository.runDecayTick()` every 30 min so background notifications are based on current state.
 
 Care actions (`feed`, `clean`, `pet`, `talk`) all flow through `PetRepository.mutate()`, which runs `StatDecay.tick` first to bring the pet up-to-date, then applies the action, then writes once. Don't bypass this — it's the only path that keeps `lastTickAt` consistent.
+
+### One pixel grid
+
+The look is 16-bit: every sprite shares one art-pixel size. `pixelScaleFor` picks a whole number of device pixels per art pixel (about 180 art pixels across a phone), and everything draws through `drawArt` / `PixelImage` / `Modifier.nineSlice` with filtering off. Never scale a sprite individually or use `painterResource` for pixel art, which blurs it.
+
+`HabitatLayout` is the single source for where things are in the room: drawing, the cat's bounds and anchors, and drop targets all come from it. It works in art pixels and converts to dp for the domain. A cat's `Position` is the top-left of its 64x64 cell, feet at y=60. `PetScreen`'s `Scene` draws the room as one cached bitmap, then sprites sorted by baseline, then the `TimeOfDay` lighting.
 
 ### Active-pet exclusivity
 

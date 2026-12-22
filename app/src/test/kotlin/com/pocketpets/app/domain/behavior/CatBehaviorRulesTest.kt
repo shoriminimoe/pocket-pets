@@ -640,9 +640,20 @@ class CatBehaviorRulesTest {
                 world = world,
             )
         assertThat(out.state).isEqualTo(CatState.Walking)
-        assertThat(out.target.x).isEqualTo(150f)
-        // Floor-y from anchors.bowl is preserved so the cat stands on the floor.
-        assertThat(out.target.y).isEqualTo(anchors.bowl.y)
+        assertThat(out.target).isEqualTo(Position(150f, 60f))
+    }
+
+    @Test
+    fun `bowlAnchor stands the cat at its reach from the bowl, up or down the floor`() {
+        val reaching = anchors.copy(bowlReach = Position(-5f, -20f))
+        val world = HabitatWorld(bowlFilled = true, bowlPosition = Position(150f, 60f))
+        assertThat(CatBehaviorRules.bowlAnchor(reaching, bounds, world)).isEqualTo(Position(145f, 40f))
+    }
+
+    @Test
+    fun `bowlAnchor never leaves the bounds`() {
+        val world = HabitatWorld(bowlFilled = true, bowlPosition = Position(bounds.maxX + 50f, bounds.maxY + 50f))
+        assertThat(CatBehaviorRules.bowlAnchor(anchors, bounds, world)).isEqualTo(Position(bounds.maxX, bounds.maxY))
     }
 
     @Test
@@ -671,7 +682,7 @@ class CatBehaviorRulesTest {
     fun `cat arriving at world bowlPosition transitions to Eating`() {
         val world = HabitatWorld(bowlFilled = true, bowlPosition = Position(150f, 60f))
         val targetX = 150f
-        val targetY = anchors.bowl.y
+        val targetY = 60f
         val b =
             behavior(
                 state = CatState.Walking,

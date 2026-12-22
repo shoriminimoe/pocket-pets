@@ -1,6 +1,5 @@
 package com.pocketpets.app.ui.sprite
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -9,76 +8,54 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.pocketpets.app.ui.pixel.drawArt
+import com.pocketpets.app.ui.pixel.rememberArt
 import kotlinx.coroutines.delay
 
 /**
- * Renders one frame of [animation] at a time, advancing every [SpriteAnimation.frameMs]
- * on a `LaunchedEffect`. The bitmap is decoded once per `animation.sheet.resId` and
- * cached via `remember` so swapping animations on the same sheet is free.
+ * Current step of [animation], advancing every [SpriteAnimation.frameMs] and
+ * restarting from zero whenever the animation changes. Single-frame animations
+ * don't start a ticker.
+ */
+@Composable
+fun rememberSpriteFrame(animation: SpriteAnimation): Int {
+    var frame by remember(animation) { mutableIntStateOf(0) }
+    LaunchedEffect(animation) {
+        while ((animation.loop && animation.frameCount > 1) || frame < animation.frameCount - 1) {
+            delay(animation.frameMs)
+            frame = (frame + 1) % animation.frameCount
+        }
+    }
+    return frame
+}
+
+/**
+ * Plays [animation] at [scale] device pixels per art pixel, from the top-left
+ * of its bounds.
  *
  * [facing] picks a row offset for sheets that pack 4-direction animations into 4
  * consecutive rows. Out-of-bounds combinations of `animation.row + facing offset`
  * are caught by [requireFacingFits], which fails fast rather than reading garbage.
  *
- * [flipHorizontal] mirrors the rendered frame around its vertical axis.
- *
- * For single-frame animations (`frameCount == 1`) the ticker is skipped entirely.
+ * [cropOffset] and [cropSize] select part of the cell, in art pixels; the
+ * default is all of it.
  */
 @Composable
 fun AnimatedSprite(
     animation: SpriteAnimation,
+    scale: Int,
     modifier: Modifier = Modifier,
     facing: Direction = Direction.SOUTH,
-    flipHorizontal: Boolean = false,
+    cropOffset: IntOffset = IntOffset.Zero,
+    cropSize: IntSize = IntSize(animation.sheet.frameWidth, animation.sheet.frameHeight),
 ) {
     requireFacingFits(animation, facing)
-    val resources = LocalResources.current
-    val bitmap =
-        remember(animation.sheet.resId, resources) {
-            BitmapFactory.decodeResource(
-                resources,
-                animation.sheet.resId,
-                BitmapFactory.Options().apply { inScaled = false },
-            )
-        }
-    val image = remember(bitmap) { bitmap.asImageBitmap() }
-
-    var frame by remember(animation) { mutableIntStateOf(0) }
-    LaunchedEffect(animation) {
-        if (animation.frameCount <= 1) return@LaunchedEffect
-        if (animation.loop) {
-            while (true) {
-                delay(animation.frameMs)
-                frame = (frame + 1) % animation.frameCount
-            }
-        } else {
-            // Advance through the remaining frames once and stop on the last.
-            while (frame < animation.frameCount - 1) {
-                delay(animation.frameMs)
-                frame++
-            }
-        }
-    }
-
+    val image = rememberArt(animation.sheet.resId)
+    val frame = rememberSpriteFrame(animation)
     Canvas(modifier = modifier) {
-        val scaleX = if (flipHorizontal) -1f else 1f
-        scale(scaleX = scaleX, scaleY = 1f) {
-            val srcOffset = srcOffsetFor(frame, animation, facing)
-            drawImage(
-                image = image,
-                srcOffset = srcOffset,
-                srcSize = IntSize(animation.sheet.frameWidth, animation.sheet.frameHeight),
-                dstOffset = IntOffset(0, 0),
-                dstSize = IntSize(size.width.toInt(), size.height.toInt()),
-                filterQuality = FilterQuality.None,
-            )
-        }
+        drawArt(image, 0, 0, scale, srcOffsetFor(frame, animation, facing) + cropOffset, cropSize)
     }
 }
 
@@ -94,7 +71,7 @@ internal fun srcOffsetFor(
 ): IntOffset {
     val row = animation.row + facingRowOffset(facing)
     return IntOffset(
-        x = frame * animation.sheet.frameWidth,
+        x = animation.cells[frame] * animation.sheet.frameWidth,
         y = row * animation.sheet.frameHeight,
     )
 }
