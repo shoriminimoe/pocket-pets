@@ -1,7 +1,7 @@
 # Mouse on a string
 
 **Date:** 2026-12-22
-**Status:** Draft, waiting for approval
+**Status:** Approved 2026-12-22
 **Issue:** #100 (part of #98). Needs #99 (energy clock) and PR #96 merged first.
 **Goal:** The first real game with the cat: dangle a toy mouse, and the cat stalks, chases and pounces on it. It also brings the game its first sounds.
 
