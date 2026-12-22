@@ -9,6 +9,10 @@ import kotlin.time.Instant
  *
  * [stateUntil] is non-null only for duration-bounded states (Eating, Playing);
  * `tick` returns a state-exit transition when `now >= stateUntil`.
+ *
+ * [petId] is the pet this cat belongs to, null when there is none. Two
+ * behaviours with different ids are different cats, so going from one to the
+ * other is a pet switch, not something either cat did.
  */
 data class CatBehavior(
     val state: CatState,
@@ -17,4 +21,5 @@ data class CatBehavior(
     val facing: Direction,
     val nextWanderAt: Instant,
     val stateUntil: Instant? = null,
+    val petId: Long? = null,
 )

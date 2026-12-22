@@ -79,7 +79,7 @@ class BehaviorEngineTest {
 
     @Test fun `a sleeping cat moves with its bed`() =
         engineTest { s ->
-            s.engine.load(saved(bed, CatState.Lying))
+            s.engine.load(1L, saved(bed, CatState.Lying))
             s.engine.placeIn(BehaviorEngine.Room(room.bounds, Anchors(bed = Position(140f, 90f), bowl = bowl), home))
             assertThat(s.cat.position).isEqualTo(Position(140f, 90f))
         }
@@ -95,7 +95,7 @@ class BehaviorEngineTest {
 
     @Test fun `a saved cat comes back where it was, facing the same way`() =
         engineTest { s ->
-            s.engine.load(saved(Position(30f, 40f)))
+            s.engine.load(1L, saved(Position(30f, 40f)))
             s.engine.placeIn(room)
             assertThat(s.cat.position).isEqualTo(Position(30f, 40f))
             assertThat(s.cat.facing).isEqualTo(Direction.WEST)
@@ -103,9 +103,9 @@ class BehaviorEngineTest {
 
     @Test fun `loading a cat with nothing saved sends it home`() =
         engineTest { s ->
-            s.engine.load(saved(Position(30f, 40f)))
+            s.engine.load(1L, saved(Position(30f, 40f)))
             s.engine.placeIn(room)
-            s.engine.load(null)
+            s.engine.load(1L, null)
             s.engine.placeIn(room)
             assertThat(s.cat.position).isEqualTo(home)
         }
