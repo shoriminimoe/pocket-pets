@@ -4,9 +4,13 @@ import com.pocketpets.app.data.db.CareEventDao
 import com.pocketpets.app.data.db.CareEventEntity
 import com.pocketpets.app.data.db.PetDao
 import com.pocketpets.app.data.db.PetEntity
+import com.pocketpets.app.data.db.PetEnvironmentDao
+import com.pocketpets.app.data.db.PetEnvironmentEntity
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.Species
 import com.pocketpets.app.domain.StatDecay
+import com.pocketpets.app.domain.behavior.CatState
+import com.pocketpets.app.domain.behavior.PetEnvironment
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.Clock
@@ -33,12 +37,35 @@ interface PetRepo {
 
     suspend fun talk(id: Long)
 
+    suspend fun groom(id: Long)
+
     suspend fun runDecayTick(id: Long)
+
+    /**
+     * Latest persisted habitat snapshot for [id], or `null` if none has been
+     * saved yet. Mirrors what [saveEnvironment] wrote, with transient
+     * [CatState.Eating]/[CatState.Playing] never appearing because the writer
+     * collapses them to [CatState.Idle].
+     */
+    suspend fun getEnvironment(id: Long): PetEnvironment?
+
+    /**
+     * Upserts the per-pet habitat snapshot for [id]. [CatState.Eating] and
+     * [CatState.Playing] are duration-bounded by a `stateUntil` timer that
+     * isn't part of the snapshot, so the writer collapses them to
+     * [CatState.Idle] before storage — that's the only sanitisation; all other
+     * fields are stored as-is.
+     */
+    suspend fun saveEnvironment(
+        id: Long,
+        env: PetEnvironment,
+    )
 }
 
 class PetRepository(
     private val petDao: PetDao,
     private val careDao: CareEventDao,
+    private val envDao: PetEnvironmentDao,
     private val clock: Clock,
 ) : PetRepo {
     override fun observeAll(): Flow<List<Pet>> = petDao.observeAll().map { list -> list.map { it.toDomain() } }
@@ -128,8 +155,43 @@ class PetRepository(
         }
     }
 
+    private val groomTimestamps = mutableMapOf<Long, ArrayDeque<Long>>()
+    private val groomWindowMs = 10L * 60 * 1000
+    private val groomMaxInWindow = 3
+
+    override suspend fun groom(id: Long) {
+        val now = clock.now().toEpochMilliseconds()
+        val window = groomTimestamps.getOrPut(id) { ArrayDeque() }
+        while (window.isNotEmpty() && now - window.first() > groomWindowMs) window.removeFirst()
+        if (window.size >= groomMaxInWindow) return
+        window.addLast(now)
+        mutate(id, "groom") { ticked ->
+            val newStats =
+                ticked.stats.copy(
+                    cleanliness = (ticked.stats.cleanliness + 25f).coerceAtMost(100f),
+                    happiness = (ticked.stats.happiness + 2f).coerceAtMost(100f),
+                )
+            ticked.copy(stats = newStats)
+        }
+    }
+
     override suspend fun runDecayTick(id: Long) {
         mutate(id, "auto_tick") { it }
+    }
+
+    override suspend fun getEnvironment(id: Long): PetEnvironment? = envDao.getByPetId(id)?.toDomain()
+
+    override suspend fun saveEnvironment(
+        id: Long,
+        env: PetEnvironment,
+    ) {
+        val sanitised =
+            if (env.catState == CatState.Eating || env.catState == CatState.Playing) {
+                env.copy(catState = CatState.Idle)
+            } else {
+                env
+            }
+        envDao.upsert(PetEnvironmentEntity.fromDomain(id, sanitised))
     }
 
     private suspend fun mutate(

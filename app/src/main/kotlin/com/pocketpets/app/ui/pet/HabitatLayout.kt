@@ -42,7 +42,9 @@ class HabitatLayout(
     val nightLight = ArtPoint(width / 2 + 24, floorTop - 15)
     val rug = ArtPoint((width - 120) / 2, floorTop + (floorBottom - floorTop) * 3 / 10)
     val bed = ArtPoint(width - 64, floorBottom - 80)
-    val bowl = ArtPoint(10, floorBottom - 42)
+
+    /** Where the bowl is until someone drags it. */
+    val defaultBowl = ArtPoint(10, floorBottom - 42)
 
     /** Cell column of the cat's mouth while eating, per stage. */
     private val mouthX =
@@ -69,24 +71,41 @@ class HabitatLayout(
             maxY = dp(floorBottom - 2 - FEET_Y),
         )
 
+    /** From the bowl's corner to the cat's, with its mouth over the food. */
+    private val bowlReach = ArtPoint(BOWL_WIDTH / 2 - mouthX, 14 - FEET_Y)
+
     val anchors =
         Anchors(
             bed = catBounds.clamp(Position(dp(bed.x - 3), dp(bed.y + 25 - FEET_Y))),
-            bowl = catBounds.clamp(Position(dp(bowl.x + 16 - mouthX), dp(bowl.y + 14 - FEET_Y))),
+            bowl = catBounds.clamp(Position(dp(defaultBowl.x + bowlReach.x), dp(defaultBowl.y + bowlReach.y))),
+            bowlReach = Position(dp(bowlReach.x), dp(bowlReach.y)),
         )
 
     /** On the rug: where the cat is when the screen first opens. */
     val home = catBounds.clamp(Position(dp((width - CELL) / 2), dp(rug.y + 30 - FEET_Y)))
 
     /** The visible floor, where a toy may be dropped. */
-    val floor = HabitatBounds(0f, dp(floorTop), dp(width), dp(floorBottom))
+    val floor = DpRect(0f, dp(floorTop), dp(width), dp(floorBottom))
 
-    val bowlTarget = target(bowl, 32, 20)
+    /** Where the bowl may be dragged: on the floor, and only where the cat can reach to eat. */
+    val bowlBounds =
+        HabitatBounds(
+            minX = dp((-bowlReach.x).coerceAtLeast(0)),
+            minY = dp(floorTop),
+            maxX = dp(width - CELL - bowlReach.x),
+            maxY = dp(floorBottom - BOWL_HEIGHT),
+        )
+
+    val defaultBowlPosition = Position(dp(defaultBowl.x), dp(defaultBowl.y))
+
+    fun bowlRect(bowl: ArtPoint): DpRect = DpRect(dp(bowl.x), dp(bowl.y), dp(bowl.x + BOWL_WIDTH), dp(bowl.y + BOWL_HEIGHT))
+
+    fun catRect(cat: Position): DpRect = DpRect(cat.x, cat.y, cat.x + dp(CELL), cat.y + dp(CELL))
 
     /** One spot per possible poop, stable for a given pet and clear of the bed and bowl. */
     fun poopSpots(petId: Long): List<ArtPoint> {
         val rng = Random(petId)
-        val left = bowl.x + 34
+        val left = defaultBowl.x + 34
         val column = (width - left - 4) / Pet.MAX_POOPS
         return List(Pet.MAX_POOPS) { i ->
             ArtPoint(
@@ -102,8 +121,8 @@ class HabitatLayout(
     fun playSpot(drop: Position): Position =
         catBounds.clamp(Position(drop.x - dp(toyInCell.x + YARN_SIZE / 2), drop.y - dp(toyInCell.y + YARN_SIZE / 2)))
 
-    /** Where to draw the yarn for a cat position returned by [playSpot]. */
-    fun toyAt(playSpot: Position): ArtPoint = art(playSpot).let { ArtPoint(it.x + toyInCell.x, it.y + toyInCell.y) }
+    /** Where to draw the yarn for a [playSpot], even one saved when the room was another size. */
+    fun toyAt(playSpot: Position): ArtPoint = art(catBounds.clamp(playSpot)).let { ArtPoint(it.x + toyInCell.x, it.y + toyInCell.y) }
 
     /** Snaps a dp position to the pixel grid. */
     fun art(p: Position): ArtPoint = ArtPoint((p.x / dpPerArt).roundToInt(), (p.y / dpPerArt).roundToInt())
@@ -121,6 +140,11 @@ class HabitatLayout(
         const val CELL = 64
         const val FEET_Y = 60
         const val TRAY_HEIGHT = 52
+        const val BOWL_WIDTH = 32
+        const val BOWL_HEIGHT = 20
+
+        /** Row of the bowl that touches the floor, for depth sorting. */
+        const val BOWL_BASELINE = 19
         const val POOP_WIDTH = 20
         const val YARN_SIZE = 18
         private const val SLOP = 5

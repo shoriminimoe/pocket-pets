@@ -26,12 +26,13 @@ val Item.icon: Int
             Item.Food -> R.drawable.food
             Item.Scoop -> R.drawable.scoop
             Item.Toy -> R.drawable.toy
+            Item.Brush -> R.drawable.brush
         }
 
 /**
- * Bottom-of-screen wooden tray with three layout-only slots: Food, Scoop, Toy.
+ * Bottom-of-screen wooden tray with one layout-only slot per [Item].
  * Each slot reports its screen-relative rect (in dp) via [onSlotPositionChange]
- * so the parent screen can resolve a long-press start back to the picked-up
+ * so the parent screen can resolve a touch-down back to the picked-up
  * item without owning the gesture handler itself. The slot of the item [inHand]
  * is shown empty.
  */

@@ -9,9 +9,11 @@ import com.pocketpets.app.domain.Species
 import com.pocketpets.app.domain.behavior.Anchors
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.HabitatBounds
+import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.speech.CatSpeech
 import com.pocketpets.app.testing.FakeClock
+import com.pocketpets.app.ui.sprite.Direction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,6 +53,7 @@ class PetViewModelTest {
     ) : PetRepo {
         val activeFlow = MutableStateFlow(initial)
         val calls = mutableListOf<String>()
+        val environments = mutableMapOf<Long, PetEnvironment>()
 
         override fun observeActive(): Flow<Pet?> = activeFlow
 
@@ -81,8 +84,21 @@ class PetViewModelTest {
             calls += "talk:$id"
         }
 
+        override suspend fun groom(id: Long) {
+            calls += "groom:$id"
+        }
+
         override suspend fun runDecayTick(id: Long) {
             calls += "tick:$id"
+        }
+
+        override suspend fun getEnvironment(id: Long): PetEnvironment? = environments[id]
+
+        override suspend fun saveEnvironment(
+            id: Long,
+            env: PetEnvironment,
+        ) {
+            environments[id] = env
         }
     }
 
@@ -131,6 +147,53 @@ class PetViewModelTest {
                 vm.behaviorFlow.value = vm.behaviorFlow.value.copy(state = CatState.Lying, position = Position(90f, 90f))
                 vm.setHabitat(bounds, Anchors(Position(140f, 120f), Position(0f, 90f)), home = Position(50f, 50f))
                 assertThat(vm.behaviorFlow.value.position).isEqualTo(Position(140f, 120f))
+            } finally {
+                testScope.cancel()
+            }
+        }
+
+    @Test fun `switching to a new pet sets up its room without another setHabitat`() =
+        runTest {
+            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val repo = FakeRepo(samplePet(id = 1))
+            val vm = newVm(repo, testScope)
+            try {
+                vm.setHabitat(
+                    HabitatBounds(0f, 0f, 200f, 200f),
+                    Anchors(bed = Position(90f, 90f), bowl = Position(0f, 90f)),
+                    defaultBowlPosition = Position(10f, 150f),
+                    home = Position(150f, 60f),
+                )
+                vm.onBowlMoved(Position(80f, 80f))
+                vm.behaviorFlow.value = vm.behaviorFlow.value.copy(position = Position(5f, 5f), target = Position(5f, 5f))
+
+                repo.activeFlow.value = samplePet(id = 2)
+
+                assertThat(vm.world.value.bowlPosition).isEqualTo(Position(10f, 150f))
+                assertThat(vm.behaviorFlow.value.position).isEqualTo(Position(150f, 60f))
+            } finally {
+                testScope.cancel()
+            }
+        }
+
+    @Test fun `a saved cat position survives until the room is measured`() =
+        runTest {
+            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val repo = FakeRepo(samplePet(id = 1))
+            val saved = Position(300f, 500f)
+            repo.environments[1L] = PetEnvironment(saved, Direction.SOUTH, CatState.Idle, Position(200f, 600f), false, null)
+            val vm = newVm(repo, testScope)
+            try {
+                // Real time, because the frame ticker runs on it: long enough for a few frames.
+                Thread.sleep(100)
+                vm.setHabitat(
+                    HabitatBounds(0f, 0f, 400f, 700f),
+                    Anchors(bed = Position(90f, 90f), bowl = Position(0f, 90f)),
+                    defaultBowlPosition = Position(10f, 150f),
+                    home = Position(150f, 60f),
+                )
+                assertThat(vm.behaviorFlow.value.position).isEqualTo(saved)
+                assertThat(vm.world.value.bowlPosition).isEqualTo(Position(200f, 600f))
             } finally {
                 testScope.cancel()
             }
@@ -228,6 +291,116 @@ class PetViewModelTest {
                         com.pocketpets.app.domain.behavior
                             .Position(50f, 60f),
                     )
+            } finally {
+                testScope.cancel()
+            }
+        }
+
+    @Test fun `onBowlMoved updates world bowlPosition clamped to bowl bounds`() =
+        runTest {
+            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val repo = FakeRepo(samplePet())
+            val vm = newVm(repo, testScope)
+            try {
+                vm.state.first { it.pet != null }
+                vm.setHabitat(
+                    bounds =
+                        com.pocketpets.app.domain.behavior
+                            .HabitatBounds(0f, 0f, 240f, 200f),
+                    anchors =
+                        com.pocketpets.app.domain.behavior.Anchors(
+                            bed =
+                                com.pocketpets.app.domain.behavior
+                                    .Position(180f, 160f),
+                            bowl =
+                                com.pocketpets.app.domain.behavior
+                                    .Position(40f, 160f),
+                        ),
+                    bowlBounds =
+                        com.pocketpets.app.domain.behavior
+                            .HabitatBounds(0f, 0f, 336f, 268f),
+                )
+                vm.onBowlMoved(
+                    com.pocketpets.app.domain.behavior
+                        .Position(100f, 120f),
+                )
+                val state = vm.state.first { it.world.bowlPosition != null }
+                assertThat(state.world.bowlPosition)
+                    .isEqualTo(
+                        com.pocketpets.app.domain.behavior
+                            .Position(100f, 120f),
+                    )
+            } finally {
+                testScope.cancel()
+            }
+        }
+
+    @Test fun `onBowlMoved past bowl bounds snaps to edge`() =
+        runTest {
+            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val repo = FakeRepo(samplePet())
+            val vm = newVm(repo, testScope)
+            try {
+                vm.state.first { it.pet != null }
+                vm.setHabitat(
+                    bounds =
+                        com.pocketpets.app.domain.behavior
+                            .HabitatBounds(0f, 0f, 240f, 200f),
+                    anchors =
+                        com.pocketpets.app.domain.behavior.Anchors(
+                            bed =
+                                com.pocketpets.app.domain.behavior
+                                    .Position(180f, 160f),
+                            bowl =
+                                com.pocketpets.app.domain.behavior
+                                    .Position(40f, 160f),
+                        ),
+                    bowlBounds =
+                        com.pocketpets.app.domain.behavior
+                            .HabitatBounds(0f, 0f, 336f, 268f),
+                )
+                vm.onBowlMoved(
+                    com.pocketpets.app.domain.behavior
+                        .Position(9999f, 9999f),
+                )
+                val state = vm.state.first { it.world.bowlPosition != null }
+                assertThat(state.world.bowlPosition?.x).isEqualTo(336f)
+                assertThat(state.world.bowlPosition?.y).isEqualTo(268f)
+            } finally {
+                testScope.cancel()
+            }
+        }
+
+    @Test fun `setHabitat materialises default bowl position once`() =
+        runTest {
+            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val repo = FakeRepo(samplePet())
+            val vm = newVm(repo, testScope)
+            try {
+                vm.state.first { it.pet != null }
+                val defaultPos =
+                    com.pocketpets.app.domain.behavior
+                        .Position(24f, 468f)
+                vm.setHabitat(
+                    bounds =
+                        com.pocketpets.app.domain.behavior
+                            .HabitatBounds(0f, 0f, 240f, 200f),
+                    anchors =
+                        com.pocketpets.app.domain.behavior.Anchors(
+                            bed =
+                                com.pocketpets.app.domain.behavior
+                                    .Position(180f, 160f),
+                            bowl =
+                                com.pocketpets.app.domain.behavior
+                                    .Position(40f, 160f),
+                        ),
+                    bowlBounds =
+                        com.pocketpets.app.domain.behavior
+                            .HabitatBounds(0f, 0f, 336f, 568f),
+                    defaultBowlPosition = defaultPos,
+                )
+                val state = vm.state.first { it.world.bowlPosition != null }
+                assertThat(state.world.bowlPosition).isEqualTo(defaultPos)
             } finally {
                 testScope.cancel()
             }
@@ -334,6 +507,171 @@ class PetViewModelTest {
                         .first()
                         .world.toy,
                 ).isNull()
+            } finally {
+                testScope.cancel()
+            }
+        }
+
+    @Test fun `switching active pet preserves each pet's environment state`() =
+        runTest {
+            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val repo = FakeRepo(samplePet(id = 1))
+            val vm = newVm(repo, testScope, seed = 7)
+            try {
+                vm.state.first { it.pet != null }
+
+                // Dirty pet 1's environment.
+                vm.setHabitat(
+                    bounds =
+                        com.pocketpets.app.domain.behavior
+                            .HabitatBounds(0f, 0f, 240f, 200f),
+                    anchors =
+                        com.pocketpets.app.domain.behavior.Anchors(
+                            bed =
+                                com.pocketpets.app.domain.behavior
+                                    .Position(180f, 160f),
+                            bowl =
+                                com.pocketpets.app.domain.behavior
+                                    .Position(40f, 160f),
+                        ),
+                    bowlBounds =
+                        com.pocketpets.app.domain.behavior
+                            .HabitatBounds(0f, 0f, 336f, 268f),
+                )
+                vm.onFoodDroppedOnBowl()
+                val pet1Toy =
+                    com.pocketpets.app.domain.behavior
+                        .Position(50f, 60f)
+                vm.onToyDropped(pet1Toy)
+                val pet1Bowl =
+                    com.pocketpets.app.domain.behavior
+                        .Position(100f, 120f)
+                vm.onBowlMoved(pet1Bowl)
+                val pet1CatPos =
+                    com.pocketpets.app.domain.behavior
+                        .Position(200f, 175f)
+                vm.behaviorFlow.value =
+                    vm.behaviorFlow.value.copy(
+                        position = pet1CatPos,
+                        target = pet1CatPos,
+                    )
+                vm.state.first {
+                    it.world.bowlFilled &&
+                        it.world.toy == pet1Toy &&
+                        it.world.bowlPosition == pet1Bowl &&
+                        it.behavior?.position == pet1CatPos
+                }
+
+                // Switch to pet 2 — fresh slate (no saved environment yet).
+                repo.activeFlow.value = samplePet(id = 2)
+                val pet2State =
+                    vm.state.first {
+                        it.pet?.id == 2L &&
+                            !it.world.bowlFilled &&
+                            it.world.toy == null &&
+                            it.world.bowlPosition == null
+                    }
+                assertThat(pet2State.behavior?.state)
+                    .isEqualTo(com.pocketpets.app.domain.behavior.CatState.Idle)
+
+                // Dirty pet 2's environment differently.
+                val pet2Toy =
+                    com.pocketpets.app.domain.behavior
+                        .Position(10f, 20f)
+                vm.onToyDropped(pet2Toy)
+                vm.state.first { it.world.toy == pet2Toy }
+
+                // Switch back to pet 1 — pet 1's saved environment should restore.
+                repo.activeFlow.value = samplePet(id = 1)
+                val pet1Restored =
+                    vm.state.first {
+                        it.pet?.id == 1L &&
+                            it.world.bowlFilled &&
+                            it.world.toy == pet1Toy &&
+                            it.world.bowlPosition == pet1Bowl
+                    }
+                assertThat(pet1Restored.behavior?.position).isEqualTo(pet1CatPos)
+
+                // Switch to pet 2 again — pet 2's saved environment should restore.
+                repo.activeFlow.value = samplePet(id = 2)
+                val pet2Restored =
+                    vm.state.first {
+                        it.pet?.id == 2L && it.world.toy == pet2Toy
+                    }
+                assertThat(pet2Restored.world.bowlFilled).isFalse()
+                assertThat(pet2Restored.world.bowlPosition).isNull()
+            } finally {
+                testScope.cancel()
+            }
+        }
+
+    @Test fun `clearing the active pet saves its environment under the old id`() =
+        runTest {
+            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val repo = FakeRepo(samplePet(id = 1))
+            val vm = newVm(repo, testScope)
+            try {
+                vm.state.first { it.pet != null }
+                val toyPos =
+                    com.pocketpets.app.domain.behavior
+                        .Position(70f, 80f)
+                vm.onToyDropped(toyPos)
+                vm.state.first { it.world.toy == toyPos }
+
+                // No active pet — the collector should still save pet 1's
+                // current state before applying defaults.
+                repo.activeFlow.value = null
+                vm.state.first { it.pet == null }
+                assertThat(repo.environments[1L]?.toyPosition).isEqualTo(toyPos)
+
+                // Re-activating pet 1 should restore the saved state.
+                repo.activeFlow.value = samplePet(id = 1)
+                val restored = vm.state.first { it.pet?.id == 1L && it.world.toy == toyPos }
+                assertThat(restored.world.toy).isEqualTo(toyPos)
+            } finally {
+                testScope.cancel()
+            }
+        }
+
+    @Test fun `onBowlMoved does not persist on each delta, only onBowlDragEnded does`() =
+        runTest {
+            val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+            val repo = FakeRepo(samplePet(id = 1))
+            val vm = newVm(repo, testScope)
+            try {
+                vm.state.first { it.pet != null }
+                vm.setHabitat(
+                    bounds =
+                        com.pocketpets.app.domain.behavior
+                            .HabitatBounds(0f, 0f, 240f, 200f),
+                    anchors =
+                        com.pocketpets.app.domain.behavior.Anchors(
+                            bed =
+                                com.pocketpets.app.domain.behavior
+                                    .Position(180f, 160f),
+                            bowl =
+                                com.pocketpets.app.domain.behavior
+                                    .Position(40f, 160f),
+                        ),
+                    bowlBounds =
+                        com.pocketpets.app.domain.behavior
+                            .HabitatBounds(0f, 0f, 336f, 268f),
+                )
+                // Many drag-delta events — none should reach the repo.
+                repeat(20) { i ->
+                    vm.onBowlMoved(
+                        com.pocketpets.app.domain.behavior
+                            .Position(10f + i, 20f + i),
+                    )
+                }
+                assertThat(repo.environments[1L]).isNull()
+
+                // Drag-end fires one save with the final position.
+                vm.onBowlDragEnded()
+                val finalPos =
+                    com.pocketpets.app.domain.behavior
+                        .Position(29f, 39f)
+                assertThat(repo.environments[1L]?.bowlPosition).isEqualTo(finalPos)
             } finally {
                 testScope.cancel()
             }

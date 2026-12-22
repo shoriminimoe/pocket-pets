@@ -498,6 +498,19 @@ def scoop():
     c.save("scoop")
 
 
+def brush():
+    """Grooming brush seen from the side, handle at bottom left."""
+    c = Canvas(32, 32)
+    for i in range(6):
+        x, y = 13.5 + i * 2.5, 19.5 - i * 2.5
+        c.fill(c.tube([(x, y), (x + 5, y + 5)], 0.8), [CREAM[3] if i % 2 else CREAM[1]])
+    c.fill(c.tube([(4.5, 27.5), (12, 20)], 2.3), BLUE[1:5])
+    c.fill(c.tube([(12, 19), (25, 6)], 3.2), BLUE[1:5])
+    c.dot(4, 28, BLUE[0])
+    c.outline()
+    c.save("brush")
+
+
 def yarn(c, cx, cy, r, spin):
     c.fill(c.ellipse(cx, cy, r, r), RED[1:5], bias=0.05)
     inside = c.ellipse(cx, cy, r - 0.6, r - 0.6)[0]
@@ -751,7 +764,7 @@ def launcher():
 
 
 def main():
-    for draw in (wall, floor, skies, window, plant, cat_tree, wall_decor, night_light, glow, rug, bed, bowls, food, scoop, toy, poop,
+    for draw in (wall, floor, skies, window, plant, cat_tree, wall_decor, night_light, glow, rug, bed, bowls, food, scoop, toy, brush, poop,
                  adoption_box, ui, icons, particles, launcher):  # fmt: skip
         draw()
     print(f"Wrote sprites to {RES}")

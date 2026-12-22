@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,11 +27,16 @@ import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.PetStats
 import com.pocketpets.app.domain.Species
+import com.pocketpets.app.domain.behavior.CatBehaviorRules
 import com.pocketpets.app.domain.behavior.CatState
+import com.pocketpets.app.domain.behavior.PetEnvironment
+import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.speech.CatSpeech
 import com.pocketpets.app.testing.FakeClock
 import com.pocketpets.app.ui.adopt.AdoptPetScreen
 import com.pocketpets.app.ui.adopt.AdoptViewModel
+import com.pocketpets.app.ui.inventory.DRAG_PREVIEW_LIFT_DP
+import com.pocketpets.app.ui.pet.ArtPoint
 import com.pocketpets.app.ui.pet.HabitatLayout
 import com.pocketpets.app.ui.pet.PetScreen
 import com.pocketpets.app.ui.pet.PetViewModel
@@ -58,6 +64,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.Duration
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /** Paces frames by looper time, so endless animations advance only as far as we idle. */
@@ -102,6 +109,8 @@ class ScreenRenderTest {
     private class FakeRepo(
         private val pet: Pet,
     ) : PetRepo {
+        var groomed = 0
+
         override fun observeActive(): Flow<Pet?> = flowOf(pet)
 
         override fun observeAll(): Flow<List<Pet>> = flowOf(listOf(pet))
@@ -123,8 +132,21 @@ class ScreenRenderTest {
 
         override suspend fun talk(id: Long) = Unit
 
+        override suspend fun groom(id: Long) {
+            groomed++
+        }
+
         override suspend fun runDecayTick(id: Long) = Unit
+
+        override suspend fun getEnvironment(id: Long): PetEnvironment? = null
+
+        override suspend fun saveEnvironment(
+            id: Long,
+            env: PetEnvironment,
+        ) = Unit
     }
+
+    private lateinit var activity: ComponentActivity
 
     private fun render(
         name: String,
@@ -140,6 +162,7 @@ class ScreenRenderTest {
         CoroutineScope(context).launch { recomposer.runRecomposeAndApplyChanges() }
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
+        this.activity = activity
         activity.setContent(recomposer) { PocketPetsTheme { Surface(Modifier.fillMaxSize(), content = content) } }
         val looper = shadowOf(Looper.getMainLooper())
         looper.idleFor(Duration.ofMillis(400))
@@ -162,11 +185,12 @@ class ScreenRenderTest {
         name: String,
         pet: Pet,
         now: Instant = noon,
+        repo: FakeRepo = FakeRepo(pet),
         afterStart: (PetViewModel) -> Unit = {},
     ) {
         // Cancelled by hand: nothing clears a ViewModel built outside a store.
         val scope = CoroutineScope(SupervisorJob() + Handler(Looper.getMainLooper()).asCoroutineDispatcher())
-        val vm = PetViewModel(FakeRepo(pet), FakeClock(now), TimeZone.UTC, CatSpeech, Random(4), scope)
+        val vm = PetViewModel(repo, FakeClock(now), TimeZone.UTC, CatSpeech, Random(4), scope)
         try {
             render(name, afterStart = { afterStart(vm) }, check = { assertCatDrawn(vm, it) }) {
                 PetScreen(vm, onOpenSettings = {}, onOpenSelector = {})
@@ -192,6 +216,16 @@ class ScreenRenderTest {
         }
 
     @Test
+    fun `adult eating where the bowl was dragged`() =
+        renderPet("pet_adult_bowl_moved", pet(days = 30)) { vm ->
+            val layout = phone(GrowthStage.ADULT)
+            vm.onFoodDroppedOnBowl()
+            vm.onBowlMoved(Position(200f, 560f))
+            val at = CatBehaviorRules.bowlAnchor(layout.anchors, layout.catBounds, vm.world.value)
+            vm.behaviorFlow.value = vm.behaviorFlow.value.copy(state = CatState.Eating, position = at)
+        }
+
+    @Test
     fun `adult asleep at night`() =
         renderPet("pet_adult_night", pet(30, night), night) { vm ->
             vm.behaviorFlow.value =
@@ -209,6 +243,82 @@ class ScreenRenderTest {
     @Test
     @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
     fun `landscape phone`() = renderPet("pet_landscape", pet(days = 30))
+
+    @Test
+    fun `food carried from the tray fills the bowl`() =
+        renderPet("pet_fed", pet(days = 30)) { vm ->
+            val bowl = phone(GrowthStage.ADULT).defaultBowl
+            drag(from = traySlot(0), to = underPreview(bowl.x + 16, bowl.y + 10))
+            assertThat(vm.world.value.bowlFilled).isTrue()
+        }
+
+    @Test
+    fun `yarn carried to the floor is left there`() =
+        renderPet("pet_toy_dropped", pet(days = 30)) { vm ->
+            drag(from = traySlot(2), to = underPreview(100, 330))
+            val toy = phone(GrowthStage.ADULT).toyAt(vm.world.value.toy!!)
+            assertThat(toy.x + HabitatLayout.YARN_SIZE / 2 - 100).isIn(-1..1)
+            assertThat(toy.y + HabitatLayout.YARN_SIZE / 2 - 330).isIn(-1..1)
+        }
+
+    @Test
+    fun `brush carried to the cat grooms it`() {
+        val repo = FakeRepo(pet(days = 30))
+        renderPet("pet_brushed", pet(days = 30), repo = repo) { vm ->
+            val cat =
+                phone(GrowthStage.ADULT).art(
+                    vm.state.value.behavior!!
+                        .position,
+                )
+            drag(from = traySlot(3), to = underPreview(cat.x + 32, cat.y + 40))
+        }
+        assertThat(repo.groomed).isEqualTo(1)
+    }
+
+    @Test
+    fun `bowl can be held and dragged across the floor`() =
+        renderPet("pet_bowl_dragged", pet(days = 30)) { vm ->
+            val layout = phone(GrowthStage.ADULT)
+            val from = layout.defaultBowl.let { ArtPoint(it.x + 16, it.y + 10) }
+            drag(from, ArtPoint(from.x + 40, from.y - 20), holdMs = 700)
+            val moved = layout.art(vm.world.value.bowlPosition!!)
+            assertThat(moved.x - layout.defaultBowl.x).isIn(38..42)
+            assertThat(moved.y - layout.defaultBowl.y).isIn(-22..-18)
+        }
+
+    private fun traySlot(index: Int) = ArtPoint(24 + index * 44, 400 - HabitatLayout.TRAY_HEIGHT + 26)
+
+    /** Where the finger must be for the lifted preview to be centred on this spot. */
+    private fun underPreview(
+        x: Int,
+        y: Int,
+    ) = ArtPoint(x, y + (DRAG_PREVIEW_LIFT_DP / phone(GrowthStage.ADULT).dpPerArt).roundToInt())
+
+    /** One finger down, held, moved in steps and lifted. Points are in art pixels. */
+    private fun drag(
+        from: ArtPoint,
+        to: ArtPoint,
+        holdMs: Long = 0,
+    ) {
+        val looper = shadowOf(Looper.getMainLooper())
+        val downAt = SystemClock.uptimeMillis()
+
+        fun send(
+            action: Int,
+            step: Int,
+        ) {
+            val x = (from.x + (to.x - from.x) * step / 10f) * 6
+            val y = (from.y + (to.y - from.y) * step / 10f) * 6
+            val event = MotionEvent.obtain(downAt, SystemClock.uptimeMillis(), action, x, y, 0)
+            activity.dispatchTouchEvent(event)
+            event.recycle()
+            looper.idleFor(Duration.ofMillis(20))
+        }
+        send(MotionEvent.ACTION_DOWN, 0)
+        looper.idleFor(Duration.ofMillis(holdMs))
+        for (step in 1..10) send(MotionEvent.ACTION_MOVE, step)
+        send(MotionEvent.ACTION_UP, 10)
+    }
 
     @Test
     fun adopt() {

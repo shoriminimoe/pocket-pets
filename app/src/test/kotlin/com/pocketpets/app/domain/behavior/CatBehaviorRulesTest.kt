@@ -495,6 +495,217 @@ class CatBehaviorRulesTest {
     }
 
     @Test
+    fun `tick clamps a position above bounds back inside bounds`() {
+        // Initial position above the floor (e.g., screen layout shrank the floor
+        // upward). The cat must snap back into bounds rather than render above
+        // the play area while it lerps toward an in-bounds target.
+        val b = behavior(state = CatState.Idle, x = 100f, y = bounds.minY - 50f)
+        val out = CatBehaviorRules.tick(b, t0, 0.016f, Mood.IDLE, bounds, anchors, Random(0))
+        assertThat(out.position.y).isAtLeast(bounds.minY)
+        assertThat(out.position.y).isAtMost(bounds.maxY)
+        assertThat(out.position.x).isAtLeast(bounds.minX)
+        assertThat(out.position.x).isAtMost(bounds.maxX)
+    }
+
+    @Test
+    fun `tick clamps a position right of bounds back inside bounds`() {
+        // Bounds shrunk (e.g., growth stage bumped the sprite size, reducing
+        // the playable rectangle). The cat must snap left into bounds.
+        val b = behavior(state = CatState.Idle, x = bounds.maxX + 80f, y = 50f)
+        val out = CatBehaviorRules.tick(b, t0, 0.016f, Mood.IDLE, bounds, anchors, Random(0))
+        assertThat(out.position.x).isAtMost(bounds.maxX)
+    }
+
+    // ----- toy clamping (issue #28) ----------------------------------------
+
+    @Test
+    fun `toy dropped past right edge clamps cat target to bounds, toy world position untouched`() {
+        // Toy dropped where the cat sprite top-left could not fit (right of maxX).
+        val rawToy = Position(bounds.maxX + 80f, 50f)
+        val world = HabitatWorld(toy = rawToy)
+        val b = behavior(state = CatState.Idle, x = 10f, y = 10f, targetX = 10f, targetY = 10f)
+        val out =
+            CatBehaviorRules.tick(
+                b,
+                t0,
+                0.016f,
+                Mood.IDLE,
+                bounds,
+                anchors,
+                Random(0),
+                world = world,
+            )
+        assertThat(out.state).isEqualTo(CatState.Walking)
+        // Cat target must be inside walkable bounds.
+        assertThat(out.target.x).isAtMost(bounds.maxX)
+        assertThat(out.target.x).isAtLeast(bounds.minX)
+        assertThat(out.target.y).isAtMost(bounds.maxY)
+        assertThat(out.target.y).isAtLeast(bounds.minY)
+    }
+
+    @Test
+    fun `toy dropped below bottom edge clamps cat target to bounds`() {
+        // playAreaRect extends below bounds.maxY (cat top-left can't sit that low).
+        val rawToy = Position(50f, bounds.maxY + 60f)
+        val world = HabitatWorld(toy = rawToy)
+        val b = behavior(state = CatState.Idle, x = 10f, y = 10f, targetX = 10f, targetY = 10f)
+        val out =
+            CatBehaviorRules.tick(
+                b,
+                t0,
+                0.016f,
+                Mood.IDLE,
+                bounds,
+                anchors,
+                Random(0),
+                world = world,
+            )
+        assertThat(out.state).isEqualTo(CatState.Walking)
+        assertThat(out.target.y).isAtMost(bounds.maxY)
+        assertThat(out.target.y).isAtLeast(bounds.minY)
+    }
+
+    @Test
+    fun `toy dropped past left and top edges clamps cat target to bounds`() {
+        // Toy dropped above and left of bounds (raw playAreaRect can extend past
+        // minX/minY just as it can past maxX/maxY). Symmetric coverage with the
+        // right/bottom cases above to lock in both ends of the coerceIn clamp.
+        val rawToy = Position(-50f, -50f)
+        val world = HabitatWorld(toy = rawToy)
+        val b = behavior(state = CatState.Idle, x = 100f, y = 50f, targetX = 100f, targetY = 50f)
+        val out =
+            CatBehaviorRules.tick(
+                b,
+                t0,
+                0.016f,
+                Mood.IDLE,
+                bounds,
+                anchors,
+                Random(0),
+                world = world,
+            )
+        assertThat(out.state).isEqualTo(CatState.Walking)
+        assertThat(out.target.x).isAtLeast(bounds.minX)
+        assertThat(out.target.x).isAtMost(bounds.maxX)
+        assertThat(out.target.y).isAtLeast(bounds.minY)
+        assertThat(out.target.y).isAtMost(bounds.maxY)
+    }
+
+    @Test
+    fun `walking cat that reaches clamped toy anchor becomes Playing even when toy is out of bounds`() {
+        // Cat already at the clamped anchor (right edge); toy itself is past the edge.
+        val rawToy = Position(bounds.maxX + 80f, 50f)
+        val world = HabitatWorld(toy = rawToy)
+        val anchor = bounds.clamp(rawToy)
+        val b =
+            behavior(
+                state = CatState.Walking,
+                x = anchor.x,
+                y = anchor.y,
+                targetX = anchor.x,
+                targetY = anchor.y,
+            )
+        val out =
+            CatBehaviorRules.tick(
+                b,
+                t0,
+                0.1f,
+                Mood.IDLE,
+                bounds,
+                anchors,
+                Random(0),
+                world = world,
+            )
+        // Without the fix the cat oscillates and never enters Playing.
+        assertThat(out.state).isEqualTo(CatState.Playing)
+        assertThat(out.stateUntil).isNotNull()
+    }
+
+    @Test
+    fun `hungry cat targets world bowlPosition, not the cached anchors bowl`() {
+        // Stale anchor case: the world's bowlPosition has moved to x=150, but
+        // the anchor cache still points to x=20. The cat must follow the world's
+        // bowl, not the stale anchor.
+        val world = HabitatWorld(bowlFilled = true, bowlPosition = Position(150f, 60f))
+        val b = behavior(state = CatState.Idle, x = 50f, y = 50f, targetX = 50f, targetY = 50f)
+        val out =
+            CatBehaviorRules.tick(
+                b,
+                t0,
+                0.016f,
+                Mood.HUNGRY,
+                bounds,
+                anchors,
+                Random(0),
+                world = world,
+            )
+        assertThat(out.state).isEqualTo(CatState.Walking)
+        assertThat(out.target).isEqualTo(Position(150f, 60f))
+    }
+
+    @Test
+    fun `bowlAnchor stands the cat at its reach from the bowl, up or down the floor`() {
+        val reaching = anchors.copy(bowlReach = Position(-5f, -20f))
+        val world = HabitatWorld(bowlFilled = true, bowlPosition = Position(150f, 60f))
+        assertThat(CatBehaviorRules.bowlAnchor(reaching, bounds, world)).isEqualTo(Position(145f, 40f))
+    }
+
+    @Test
+    fun `bowlAnchor never leaves the bounds`() {
+        val world = HabitatWorld(bowlFilled = true, bowlPosition = Position(bounds.maxX + 50f, bounds.maxY + 50f))
+        assertThat(CatBehaviorRules.bowlAnchor(anchors, bounds, world)).isEqualTo(Position(bounds.maxX, bounds.maxY))
+    }
+
+    @Test
+    fun `hungry cat falls back to anchors bowl when world bowlPosition is null`() {
+        // Early-measurement case: the bowl has been filled but the screen
+        // hasn't reported its rendered position yet (world.bowlPosition is
+        // null), so bowlAnchor falls back to the cached anchors.bowl.
+        val world = HabitatWorld(bowlFilled = true, bowlPosition = null)
+        val b = behavior(state = CatState.Idle, x = 100f, y = 50f, targetX = 100f, targetY = 50f)
+        val out =
+            CatBehaviorRules.tick(
+                b,
+                t0,
+                0.016f,
+                Mood.HUNGRY,
+                bounds,
+                anchors,
+                Random(0),
+                world = world,
+            )
+        assertThat(out.state).isEqualTo(CatState.Walking)
+        assertThat(out.target).isEqualTo(anchors.bowl)
+    }
+
+    @Test
+    fun `cat arriving at world bowlPosition transitions to Eating`() {
+        val world = HabitatWorld(bowlFilled = true, bowlPosition = Position(150f, 60f))
+        val targetX = 150f
+        val targetY = 60f
+        val b =
+            behavior(
+                state = CatState.Walking,
+                x = targetX,
+                y = targetY,
+                targetX = targetX,
+                targetY = targetY,
+            )
+        val out =
+            CatBehaviorRules.tick(
+                b,
+                t0,
+                0.1f,
+                Mood.HUNGRY,
+                bounds,
+                anchors,
+                Random(0),
+                world = world,
+            )
+        assertThat(out.state).isEqualTo(CatState.Eating)
+    }
+
+    @Test
     fun `playing cat exits to Idle when stateUntil is reached`() {
         val until = t0.plusSeconds(10)
         val b =

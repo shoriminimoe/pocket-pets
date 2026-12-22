@@ -75,6 +75,9 @@ fun SettingsScreen(
                     PixelToggleRow("Speed up time 100×", accel, vm::setTimeAcceleration)
                 }
             }
+            Section("About") {
+                Text("Version ${BuildConfig.VERSION_NAME}", color = InkSoft)
+            }
         }
     }
 }

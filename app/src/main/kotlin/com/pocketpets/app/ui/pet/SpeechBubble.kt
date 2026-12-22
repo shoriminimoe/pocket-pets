@@ -35,6 +35,64 @@ import com.pocketpets.app.ui.pixel.nineSlice
 import com.pocketpets.app.ui.theme.Ink
 import kotlinx.coroutines.delay
 
+/** Result of [computeSpeechBubblePlacement]: where to draw the bubble and where its tail attaches. */
+data class SpeechBubblePlacement(
+    /** Bubble's top-left x in the same coordinate space as `catX` / `screenWidth`. */
+    val bubbleX: Float,
+    /** Bubble's top-left y in the same coordinate space as `catY`. */
+    val bubbleY: Float,
+    /** Tail anchor x, expressed in the bubble's own local coordinate space (0..bubbleWidth). */
+    val tailX: Float,
+)
+
+/**
+ * Pure-function placement for the cat's speech bubble.
+ *
+ * Horizontally: centers a [bubbleWidth]-wide bubble over the cat's horizontal
+ * center ([catX] + [catWidth] / 2), then clamps the bubble within
+ * [[horizontalPadding], [screenWidth] - [horizontalPadding]]. The tail's x is
+ * re-anchored toward the cat's center so it still points at the cat after the
+ * clamp, and is itself kept within [[tailMargin], [bubbleWidth] - [tailMargin]]
+ * so the tail never spills past the bubble's rounded corners. Degenerate case:
+ * when the bubble is wider than the available width, it's centered (which lets
+ * it spill equally on both sides — the only visually reasonable choice) and
+ * the tail pins to the bubble's center.
+ *
+ * Vertically: positions the bubble so the tail tip's y lands at
+ * [catY] - [tailTipGap] regardless of [bubbleHeight]. This keeps the tail
+ * pointing at the same spot above the cat's head whether the bubble is one
+ * line tall or wrapped to several lines after horizontal clamping (issue #37).
+ */
+fun computeSpeechBubblePlacement(
+    catX: Float,
+    catY: Float,
+    catWidth: Float,
+    bubbleWidth: Float,
+    bubbleHeight: Float,
+    screenWidth: Float,
+    horizontalPadding: Float,
+    tailMargin: Float,
+    tailTipGap: Float,
+): SpeechBubblePlacement {
+    val catCenter = catX + catWidth / 2f
+    val available = screenWidth - 2f * horizontalPadding
+    val bubbleX =
+        if (bubbleWidth >= available) {
+            (screenWidth - bubbleWidth) / 2f
+        } else {
+            val naive = catCenter - bubbleWidth / 2f
+            val minX = horizontalPadding
+            val maxX = screenWidth - horizontalPadding - bubbleWidth
+            naive.coerceIn(minX, maxX)
+        }
+    val rawTail = catCenter - bubbleX
+    val tailLo = tailMargin.coerceAtMost(bubbleWidth / 2f)
+    val tailHi = (bubbleWidth - tailMargin).coerceAtLeast(bubbleWidth / 2f)
+    val tailX = rawTail.coerceIn(tailLo, tailHi)
+    val bubbleY = catY - tailTipGap - bubbleHeight
+    return SpeechBubblePlacement(bubbleX = bubbleX, bubbleY = bubbleY, tailX = tailX)
+}
+
 /**
  * Speech bubble with typewriter text. Tapping it swaps between cat and
  * translation, and stops it from dismissing itself.

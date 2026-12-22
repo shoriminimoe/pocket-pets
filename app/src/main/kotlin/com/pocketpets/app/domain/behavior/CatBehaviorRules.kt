@@ -69,7 +69,7 @@ object CatBehaviorRules {
             Mood.SLEEPY -> anchors.bed
             Mood.HUNGRY ->
                 if (world.bowlFilled) {
-                    anchors.bowl
+                    bowlAnchor(anchors, bounds, world)
                 } else {
                     Position(
                         x = rng.nextFloatInRange(bounds.minX, bounds.maxX),
@@ -82,6 +82,22 @@ object CatBehaviorRules {
                     y = rng.nextFloatInRange(bounds.minY, bounds.maxY),
                 )
         }
+
+    /**
+     * Where the cat stands to eat. [world]'s `bowlPosition` is the source of
+     * truth for the bowl's location, so the cat follows the bowl as the user
+     * drags it around the floor, keeping `anchors.bowlReach` from it. Falls
+     * back to [anchors] `bowl` while no world position is set (i.e., before
+     * the screen has measured).
+     */
+    fun bowlAnchor(
+        anchors: Anchors,
+        bounds: HabitatBounds,
+        world: HabitatWorld,
+    ): Position =
+        world.bowlPosition?.let { bowl ->
+            bounds.clamp(Position(bowl.x + anchors.bowlReach.x, bowl.y + anchors.bowlReach.y))
+        } ?: anchors.bowl
 
     /**
      * Pure forward step. Given the current [b]ehavior, produces the next one.
@@ -98,6 +114,45 @@ object CatBehaviorRules {
         rng: Random,
         speedDpPerSec: Float = DEFAULT_SPEED_DP_PER_SEC,
         world: HabitatWorld = HabitatWorld(),
+    ): CatBehavior =
+        tickInternal(
+            b = snapIntoBounds(b, bounds),
+            now = now,
+            dtSeconds = dtSeconds,
+            mood = mood,
+            bounds = bounds,
+            anchors = anchors,
+            rng = rng,
+            speedDpPerSec = speedDpPerSec,
+            world = world,
+        )
+
+    /**
+     * Snap [b]'s position into [bounds]. Bounds can shrink between ticks
+     * (growth-stage bumps enlarge the sprite, contracting the playable
+     * rectangle) and the ViewModel's initial position may sit above the floor
+     * before the layout pass delivers real bounds. Without this, [advance]
+     * lerps from out-of-bounds → in-bounds and renders the sprite past the
+     * play area for multiple frames.
+     */
+    private fun snapIntoBounds(
+        b: CatBehavior,
+        bounds: HabitatBounds,
+    ): CatBehavior {
+        val snapped = bounds.clamp(b.position)
+        return if (snapped == b.position) b else b.copy(position = snapped)
+    }
+
+    private fun tickInternal(
+        b: CatBehavior,
+        now: Instant,
+        dtSeconds: Float,
+        mood: Mood,
+        bounds: HabitatBounds,
+        anchors: Anchors,
+        rng: Random,
+        speedDpPerSec: Float,
+        world: HabitatWorld,
     ): CatBehavior {
         if (dtSeconds <= 0f) return b
 
@@ -115,14 +170,26 @@ object CatBehaviorRules {
             )
         }
 
+        // Cache the bowl anchor once per tick. Used by both the target-priority
+        // dispatch below and the arrival equality check further down so the
+        // "did we arrive at the bowl?" comparison reads the same value as the
+        // target we picked, making the equality semantics explicit.
+        val bAnchor = bowlAnchor(anchors, bounds, world)
+
         // Target priority: SLEEPY bed > thrown toy > HUNGRY+filled bowl > nothing.
         // SLEEPY beats toy because going to sleep is a stronger drive than play;
-        // toy beats a hungry cat so a thrown toy redirects mid-walk to the bowl.
+        // toy beats a hungry cat so a thrown toy redirects a bowl-bound cat to the toy.
+        // The toy's render position can land in `playAreaRect` outside the cat's
+        // walkable `bounds`; targeting it raw would walk the cat off-screen and
+        // oscillate (snapIntoBounds clamps the cat but not the target). Clamp the
+        // toy into bounds via `playAnchorFor` so the cat stops at the nearest
+        // in-bounds position while `world.toy` (the rendered toy) stays put.
+        val playAnchor: Position? = world.toy?.let { playAnchorFor(it, bounds) }
         val targetOverride: Position? =
             when {
                 mood == Mood.SLEEPY -> anchors.bed
-                world.toy != null -> world.toy
-                mood == Mood.HUNGRY && world.bowlFilled -> anchors.bowl
+                playAnchor != null -> playAnchor
+                mood == Mood.HUNGRY && world.bowlFilled -> bAnchor
                 else -> null
             }
 
@@ -159,7 +226,7 @@ object CatBehaviorRules {
                     target = effectiveTarget,
                     facing = directionOf(b.position, effectiveTarget),
                 )
-            effectiveTarget == anchors.bowl && world.bowlFilled ->
+            effectiveTarget == bAnchor && world.bowlFilled ->
                 b.copy(
                     state = CatState.Eating,
                     position = effectiveTarget,
@@ -170,7 +237,7 @@ object CatBehaviorRules {
                             now.toEpochMilliseconds() + EATING_DURATION_SECONDS * 1000L,
                         ),
                 )
-            effectiveTarget == world.toy ->
+            playAnchor != null && effectiveTarget == playAnchor ->
                 b.copy(
                     state = CatState.Playing,
                     position = effectiveTarget,
@@ -238,3 +305,15 @@ private fun Random.nextFloatInRange(
     min: Float,
     max: Float,
 ): Float = min + nextFloat() * (max - min)
+
+/**
+ * Cat destination derived from a toy's position: the nearest spot inside the
+ * cat-walkable [bounds]. The toy itself is left alone. Without this,
+ * [CatBehaviorRules.tick]'s `snapIntoBounds` would pull the cat back inside
+ * bounds while leaving the target outside, producing endless walk/snap
+ * oscillation and a never-arrived Playing state.
+ */
+fun playAnchorFor(
+    toyPosition: Position,
+    bounds: HabitatBounds,
+): Position = bounds.clamp(toyPosition)
