@@ -13,11 +13,10 @@ object StatDecay {
     private const val ENERGY_RECOVER_PER_HOUR = 6f
     private const val POOP_DELAY_MS = 30L * 60 * 1000
 
-    private val zone = TimeZone.UTC
-
     fun tick(
         pet: Pet,
         now: Instant,
+        zone: TimeZone,
     ): Pet {
         val elapsedMs = now.toEpochMilliseconds() - pet.lastTickAt.toEpochMilliseconds()
         if (elapsedMs <= 0) return pet

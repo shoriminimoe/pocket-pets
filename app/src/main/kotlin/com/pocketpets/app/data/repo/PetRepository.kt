@@ -15,6 +15,7 @@ import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.util.RateLimiter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.TimeZone
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 
@@ -68,6 +69,7 @@ interface PetRepo {
 class PetRepository(
     private val db: AppDatabase,
     private val clock: Clock,
+    private val zone: TimeZone,
 ) : PetRepo {
     private val petDao = db.petDao()
     private val careDao = db.careEventDao()
@@ -154,7 +156,7 @@ class PetRepository(
     ) {
         db.withTransaction {
             val raw = petDao.getById(id) ?: return@withTransaction
-            val ticked = StatDecay.tick(raw.toDomain(), clock.now())
+            val ticked = StatDecay.tick(raw.toDomain(), clock.now(), zone)
             val mutated = transform(ticked)
             petDao.updateCare(PetCareUpdate.fromDomain(mutated))
             careDao.insert(CareEventEntity(petId = id, kind = kind, at = clock.now()))

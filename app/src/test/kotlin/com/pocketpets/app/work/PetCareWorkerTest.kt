@@ -13,6 +13,7 @@ import com.pocketpets.app.data.settings.SettingsDataStore
 import com.pocketpets.app.domain.Species
 import com.pocketpets.app.testing.FakeClock
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.TimeZone
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -33,7 +34,7 @@ class PetCareWorkerTest {
                 .inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
                 .allowMainThreadQueries()
                 .build()
-        repo = PetRepository(db, clock)
+        repo = PetRepository(db, clock, TimeZone.UTC)
     }
 
     @After fun teardown() {

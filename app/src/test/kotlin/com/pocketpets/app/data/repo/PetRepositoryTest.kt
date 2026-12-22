@@ -14,6 +14,7 @@ import com.pocketpets.app.testing.update
 import com.pocketpets.app.ui.sprite.Direction
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.TimeZone
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -35,7 +36,7 @@ class PetRepositoryTest {
                 .inMemoryDatabaseBuilder(ctx, AppDatabase::class.java)
                 .allowMainThreadQueries()
                 .build()
-        repo = PetRepository(db, interleaving)
+        repo = PetRepository(db, interleaving, TimeZone.UTC)
     }
 
     @After fun teardown() {
