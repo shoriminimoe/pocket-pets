@@ -86,3 +86,17 @@ Follow the `superpowers:test-driven-development` skill for all production code c
 - The `versionName` in `app/build.gradle.kts` is bumped automatically via the `// x-release-please-version` anchor — leave that comment in place.
 - `versionCode` is **not** committed-bumped; it's derived at release-build time as `major*10000 + minor*100 + patch` (floored at 100) and passed in as `-PreleaseVersionCode=N`. The committed default of `1` is a dev-build placeholder.
 - The release-build job lives **inline** in `.github/workflows/release-please.yml`, not in a separate workflow listening on `release: published`. That's because `GITHUB_TOKEN`-created releases don't trigger downstream workflows (GitHub anti-recursion guard) — keep it inline unless you switch to a PAT or GitHub App token.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as GitHub issues in `shoriminimoe/pocket-pets`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, created when first needed. See `docs/agents/domain.md`.
