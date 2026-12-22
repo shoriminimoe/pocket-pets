@@ -51,7 +51,7 @@ The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-0
 
 `StatDecay.tick(pet, now)` is the heart of the app. It's a pure function that takes a `Pet` and the current `Instant` and returns a fresh `Pet` with stats decayed for the elapsed time and at most one new poop spawned (poops fire 30 min after `lastFedAt`, then `lastFedAt` is consumed). It is called from **two** places, intentionally:
 
-1. `PetViewModel` calls it inside a `combine(repo.observeActive(), ticker(60s), _phrase)` flow so the UI shows always-current stats without writing to the DB on every UI tick (recompute-on-read). The cat's movement and idle chatter run inside the same flow, so they all stop 5 s after the screen goes away. Never collect `state` inside the ViewModel: that keeps everything running in the background.
+1. `PetViewModel` calls it inside `petNow`, a `combine(repo.observeActive(), ticker(60s))` flow, so the UI shows always-current stats without writing to the DB on every UI tick (recompute-on-read). `state` then adds the phrase, cat behavior and world, which can change 60 times a second: keep anything worked out from the time in `petNow`. The cat's movement and idle chatter run inside `state`, so everything stops 5 s after the screen goes away. Never collect `state` inside the ViewModel: that keeps everything running in the background.
 2. `PetCareWorker` calls it via `PetRepository.runDecayTick()` every 30 min so background notifications are based on current state.
 
 Care actions (`feed`, `clean`, `pet`, `talk`) all flow through `PetRepository.mutate()`, which runs `StatDecay.tick` first to bring the pet up-to-date, then applies the action, then writes once. Don't bypass this — it's the only path that keeps `lastTickAt` consistent.

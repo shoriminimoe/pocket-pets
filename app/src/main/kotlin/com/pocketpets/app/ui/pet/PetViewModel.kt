@@ -110,29 +110,35 @@ class PetViewModel(
     val world: StateFlow<HabitatWorld> = _world.asStateFlow()
 
     /**
+     * The part of [state] that depends on the time: stats, mood, growth stage and
+     * time of day. Worked out only when the pet changes or a minute passes, so
+     * that the cat's movement, up to 60 times a second, doesn't repeat it.
+     */
+    private val petNow: Flow<PetUiState> =
+        combine(repo.observeActive(), ticker(60_000L)) { rawPet, _ ->
+            val now = clock.now()
+            val ticked = rawPet?.let { StatDecay.tick(it, now) }
+            PetUiState(
+                pet = ticked,
+                mood = ticked?.let { Mood.from(it, now, zone) } ?: Mood.IDLE,
+                stage = ticked?.let { GrowthStage.fromAge(it.bornAt, now) } ?: GrowthStage.BABY,
+                timeOfDay = TimeOfDay.from(now, zone),
+            )
+        }.onEach { currentMood = it.mood }
+
+    /**
      * What the screen shows. Everything that only matters while someone is
      * watching (the refresh ticker, the cat's movement, idle chatter) lives and
      * dies with this flow, so nothing in the ViewModel may collect it: that would
      * keep it all running in the background.
      */
     val state: StateFlow<PetUiState> =
-        combine(
-            repo.observeActive(),
-            ticker(60_000L),
-            currentPhrase,
-            behaviorFlow,
-            _world,
-        ) { rawPet, _, phrase, behavior, worldNow ->
-            val now = clock.now()
-            val ticked = rawPet?.let { StatDecay.tick(it, now) }
-            val mood = ticked?.let { Mood.from(it, now, zone) } ?: Mood.IDLE
-            val stage = ticked?.let { GrowthStage.fromAge(it.bornAt, now) } ?: GrowthStage.BABY
-            PetUiState(ticked, mood, stage, phrase, behavior, worldNow, TimeOfDay.from(now, zone))
-        }.onEach { currentMood = it.mood }
-            .alongside {
-                launch { chatterWhenIdle() }
-                launch { animateCat() }
-            }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), PetUiState())
+        combine(petNow, currentPhrase, behaviorFlow, _world) { pet, phrase, behavior, worldNow ->
+            pet.copy(activePhrase = phrase, behavior = behavior, world = worldNow)
+        }.alongside {
+            launch { chatterWhenIdle() }
+            launch { animateCat() }
+        }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), PetUiState())
 
     init {
         // Persist-and-restore the per-pet environment whenever the active pet

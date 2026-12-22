@@ -796,6 +796,61 @@ class PetViewModelTest {
             assertThat(clockReads).isEqualTo(0)
         }
 
+    @Test fun `movement, speech and room changes reuse the last stats`() =
+        onStage {
+            show()
+            clockReads = 0
+            repeat(10) { step ->
+                val position = Position(step.toFloat(), 0f)
+                vm.behaviorFlow.value = vm.behaviorFlow.value.copy(position = position)
+                assertThat(
+                    vm.state.value.behavior
+                        ?.position,
+                ).isEqualTo(position)
+            }
+            vm.talk()
+            assertThat(vm.state.value.activePhrase).isNotNull()
+            vm.onToyDropped(Position(30f, 0f))
+            assertThat(vm.state.value.world.toy).isEqualTo(Position(30f, 0f))
+            // Decay, mood, growth stage and time of day all start from the current time.
+            assertThat(clockReads).isEqualTo(0)
+        }
+
+    @Test fun `stats refresh once a minute while the cat walks`() =
+        onStage {
+            val start = clock.now()
+            val refreshedAt = mutableSetOf<Instant>()
+            scope.launch { vm.state.collect { state -> state.pet?.let { refreshedAt += it.lastTickAt } } }
+            startLongWalk()
+            time.advanceTimeBy(3.minutes + 1.seconds)
+            assertThat(refreshedAt).containsExactly(start, start + 1.minutes, start + 2.minutes, start + 3.minutes)
+        }
+
+    @Test fun `stats refresh every minute when nothing else happens`() =
+        onStage {
+            show()
+            val before = vm.state.value.pet!!
+            time.advanceTimeBy(1.minutes + 1.seconds)
+            val after = vm.state.value.pet!!
+            assertThat(after.lastTickAt).isEqualTo(before.lastTickAt + 1.minutes)
+            assertThat(after.stats.hunger).isLessThan(before.stats.hunger)
+        }
+
+    @Test fun `a change to the pet shows up without waiting for the next refresh`() =
+        onStage(FakeRepo(samplePet(hunger = 20f))) {
+            show()
+            time.advanceTimeBy(10.seconds)
+            assertThat(vm.state.value.mood).isEqualTo(Mood.HUNGRY)
+
+            repo.activeFlow.value = samplePet(hunger = 60f).copy(lastTickAt = clock.now() + 10.seconds)
+            assertThat(
+                vm.state.value.pet
+                    ?.stats
+                    ?.hunger,
+            ).isEqualTo(60f)
+            assertThat(vm.state.value.mood).isEqualTo(Mood.HAPPY)
+        }
+
     @Test fun `idle chatter speaks up after two minutes on screen`() =
         onStage {
             show()
