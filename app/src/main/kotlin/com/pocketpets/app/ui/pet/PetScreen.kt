@@ -234,10 +234,11 @@ private fun Scene(
     // The world empties the bowl as the meal starts; show food until it ends.
     val foodInBowl = state.world.bowlFilled || catState == CatState.Eating
     val bowl = rememberArt(if (foodInBowl) R.drawable.bowl_full else R.drawable.bowl)
-    val animation = CatAnimations.forState(catState, state.stage, state.mood, loved)
+    val catFacing = behavior?.facing ?: Direction.SOUTH
+    val animation = CatAnimations.forState(catState, state.stage, state.mood, loved, catFacing)
     val catSheet = rememberArt(animation.sheet.resId)
     val catFrame = rememberSpriteFrame(animation)
-    val facing = CatAnimations.facingFor(catState, behavior?.facing ?: Direction.SOUTH)
+    val facing = CatAnimations.facingFor(catState, catFacing)
     val particles =
         CatEffects.particles(catState, state.mood, state.stage, loved, frame).map { it to rememberArt(it.resId) }
 

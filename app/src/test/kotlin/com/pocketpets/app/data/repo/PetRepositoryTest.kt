@@ -261,6 +261,16 @@ class PetRepositoryTest {
             assertThat(repo.getEnvironment(id)).isEqualTo(second)
         }
 
+    @Test fun `only idle, walking and lying cats are saved as they are`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT)
+            for (state in CatState.entries) {
+                repo.saveEnvironment(id, PetEnvironment(Position(1f, 2f), Direction.WEST, state, null, false, null))
+                val expected = if (state in listOf(CatState.Walking, CatState.Lying)) state else CatState.Idle
+                assertThat(repo.getEnvironment(id)?.catState).isEqualTo(expected)
+            }
+        }
+
     @Test fun `saveEnvironment collapses transient Eating to Idle before storing`() =
         runTest {
             val id = repo.adopt("A", Species.CAT)

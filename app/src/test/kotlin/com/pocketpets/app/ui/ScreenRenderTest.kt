@@ -44,6 +44,7 @@ import com.pocketpets.app.ui.pixel.pixelScaleFor
 import com.pocketpets.app.ui.select.PetList
 import com.pocketpets.app.ui.settings.SettingsScreen
 import com.pocketpets.app.ui.settings.SettingsViewModel
+import com.pocketpets.app.ui.sprite.Direction
 import com.pocketpets.app.ui.theme.PocketPetsTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -241,6 +242,28 @@ class ScreenRenderTest {
             vm.onToyDropped(spot)
             vm.behaviorFlow.value = vm.behaviorFlow.value.copy(state = CatState.Playing, position = spot)
         }
+
+    /** Draws the cat on the rug in a state that only lasts a moment in the game. */
+    private fun renderPose(
+        name: String,
+        days: Int,
+        state: CatState,
+        facing: Direction,
+    ) = renderPet(name, pet(days)) { vm ->
+        vm.behaviorFlow.value = vm.behaviorFlow.value.copy(state = state, facing = facing)
+    }
+
+    @Test
+    fun `adult running`() = renderPose("pet_adult_running", 30, CatState.Chasing, Direction.WEST)
+
+    @Test
+    fun `adult leaping`() = renderPose("pet_adult_leaping", 30, CatState.Leaping, Direction.EAST)
+
+    @Test
+    fun `baby leaping`() = renderPose("pet_baby_leaping", 1, CatState.Leaping, Direction.WEST)
+
+    @Test
+    fun `adult worn out`() = renderPose("pet_adult_worn_out", 30, CatState.WornOut, Direction.EAST)
 
     @Test
     @Config(qualifiers = "w800dp-h360dp-land-xhdpi")

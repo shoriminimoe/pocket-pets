@@ -16,6 +16,10 @@ sheet of 64x64 cells with the feet on y=60. Rows (see CatAnimations.kt):
     8     loved: eyes shut, purring          4 frames
     9     sad: ears down                     4 frames
     10    hungry: meowing                    4 frames
+    11    run west                           8 frames
+    12    run east                           8 frames
+    13    play, facing west                  8 frames, as row 7
+    14    worn out: flopped on its side      4 frames
 
 The cat is a small rig: every pose is built from the same parts, and the
 stages differ only in the proportions in STAGES.
@@ -29,7 +33,7 @@ from pixelart import CREAM, GREEN, INK, ORANGE, PINK, STRIPE, WHITE, Canvas, bez
 
 CELL = 64
 COLS = 8
-ROWS = 11
+ROWS = 15
 GROUND = 59.5
 TAU = math.tau
 
@@ -206,6 +210,43 @@ def walk_side(b, t, light=-0.5):
     return c
 
 
+def run_side(b, t, light=-0.5):
+    """Galloping toward +x: legs reach out together, then gather under the body."""
+    c = Canvas(CELL, CELL, light)
+    stretch = math.cos(TAU * t)  # 1 reaching out, -1 gathered
+    air = max(0.0, stretch) * 2.2
+    cx = 33.5 - b.head[0] * 0.35
+    half = b.length / 2 + stretch * b.body * 0.16
+    back, front = cx - half, cx + half
+    by = GROUND - b.leg * 0.72 - b.body * 0.72 - air
+    arch = -max(0.0, -stretch) * b.body * 0.3
+    hip = by + b.body * 0.3
+    foot = GROUND - air * 1.2
+    reach = b.leg * 0.5 + b.body * 0.45
+
+    tail_pts = bezier(
+        (back - b.body * 0.5, by - b.body * 0.2),
+        (back - b.body - b.tail * 0.2, by - 1),
+        (back - b.body - b.tail * 0.34, by - b.tail * 0.12 - stretch),
+        (back - b.body - b.tail * 0.4, by - b.tail * 0.42 - stretch * 2),
+    )
+    tail(c, b, tail_pts, line=None)
+    # The far pair runs a little behind the near one.
+    late = math.cos(TAU * (t - 0.1))
+    leg(c, b, back + 2.4, hip, back + 2.4 - late * reach, foot - 0.8, far=True)
+    leg(c, b, front + 2.4, hip, front + 2.4 + late * reach, foot - 0.8, far=True)
+    torso = c.tube([(back, by), (cx, by + arch), (front, by - 0.6)], b.body, b.body * 0.95)
+    st = stripes(c, cx, by, 5, 2, lean=0.25) & (c.ys < by + b.body * 0.15)
+    c.fill(torso, ORANGE, pattern=st, pattern_colors=STRIPE)
+    belly = c.ellipse(cx + 1, by + b.body * 0.98, b.length * 0.55, b.body * 0.34)
+    c.fill(belly, CREAM[1:4], bias=-0.1, clip=torso[0])
+    leg(c, b, back - 0.6, hip, back - 0.6 - stretch * reach, foot)
+    leg(c, b, front - 0.6, hip, front - 0.6 + stretch * reach, foot)
+    head(c, b, front + b.head[0] * 0.6, by - b.body * 0.45 - b.head[1] * 0.36, turn=b.head[0] * 0.24, droop=0.15)
+    c.outline()
+    return c
+
+
 def walk_front(b, t):
     c = Canvas(CELL, CELL)
     s = math.sin(TAU * t)
@@ -341,9 +382,9 @@ def eat(b, t):
     return c
 
 
-def play(b, i):
+def play(b, i, light=-0.5):
     """Crouch, wiggle, pounce, bat. Facing +x."""
-    c = Canvas(CELL, CELL)
+    c = Canvas(CELL, CELL, light)
     # frame: (rear height, front height, jump, paw reach, paw height, eyes)
     rear, frontd, jump, reach, paw_y, eyes = [
         (1.0, 0.2, 0, 0.0, 0.0, "open"),
@@ -381,6 +422,32 @@ def play(b, i):
     return c
 
 
+def worn_out(b, breath, mouth):
+    """Flopped on its side, belly to the viewer, getting its breath back."""
+    c = Canvas(CELL, CELL)
+    r = b.body * 0.92 + breath * 0.7
+    cx = 32 - b.head[0] * 0.5
+    back, front = cx - b.length * 0.5, cx + b.length * 0.42
+    by = GROUND - r
+    tail(
+        c, b,
+        bezier((back - b.body * 0.4, GROUND - 3), (back - b.body - 1, GROUND - 1),
+               (back - b.body - b.tail * 0.3, GROUND - 2),
+               (back - b.body - b.tail * 0.3, GROUND - b.tail * 0.4 - breath)),
+        line=None,
+    )  # fmt: skip
+    torso = c.tube([(back, by), (front, by)], r, r)
+    st = stripes(c, cx, by, 5.5, 2.2, lean=0.2) & (c.ys < by - r * 0.1)
+    c.fill(torso, ORANGE, pattern=st, pattern_colors=STRIPE)
+    c.fill(c.ellipse(cx, GROUND - r * 0.62, b.length * 0.5 + r * 0.35, r * 0.6), CREAM[1:], bias=0.04, clip=torso[0])
+    # Both pairs of legs lie stretched out along the floor.
+    for x, side in ((back + 1, -1), (front - 1, 1)):
+        leg(c, b, x, GROUND - r * 0.5, x + side * b.leg * 0.4, GROUND - 0.4)
+    head(c, b, front + b.head[0] * 0.78, GROUND - b.head[1] * 0.92 - breath * 0.4, eyes="happy", mouth=mouth, droop=0.3)
+    c.outline()
+    return c
+
+
 def mirror(c: Canvas) -> Canvas:
     c.px = c.px[:, ::-1].copy()
     return c
@@ -413,6 +480,10 @@ def sheet(b: Build) -> Canvas:
     put(8, [sit(b, breath[i], wag[i] * 1.4, eyes="happy") for i in range(4)])
     put(9, [sit(b, breath[i] * 0.4, -0.4, eyes="sad", mouth="frown", droop=0.75) for i in range(4)])
     put(10, [sit(b, breath[i], wag[i], mouth="meow" if i in (1, 2) else "smile") for i in range(4)])
+    put(11, [mirror(run_side(b, t, light=0.5)) for t in eight])
+    put(12, [run_side(b, t) for t in eight])
+    put(13, [mirror(play(b, i, light=0.5)) for i in range(8)])
+    put(14, [worn_out(b, breath[i], "meow" if i in (1, 2) else "smile") for i in range(4)])
     return out
 
 

@@ -19,6 +19,9 @@ data class Particle(
  * [frame] always gives the same picture, so nothing needs remembering.
  */
 object CatEffects {
+    /** Too busy for its mood to show. */
+    private val HUNTING = setOf(CatState.Alert, CatState.Chasing, CatState.Stalking, CatState.Leaping, CatState.Landed)
+
     fun particles(
         state: CatState,
         mood: Mood,
@@ -26,11 +29,13 @@ object CatEffects {
         loved: Boolean,
         frame: Int,
     ): List<Particle> {
-        val top = if (state == CatState.Lying) headTopLying(stage) else headTop(stage)
+        val top = if (state == CatState.Lying || state == CatState.WornOut) headTopLying(stage) else headTop(stage)
         return when {
+            state in HUNTING -> emptyList()
+            state == CatState.WornOut -> forMood(Mood.HAPPY, frame, top)
             loved -> List(5) { i -> rising(R.drawable.fx_heart, frame, i * 5, 24, 12 + (i * 19) % 36, top + 6) }
             state == CatState.Eating -> crumbs(frame)
-            state == CatState.Playing -> listOf(rising(R.drawable.fx_note, frame, 0, 26, 14, top + 4))
+            state == CatState.Playing || state == CatState.Caught -> listOf(rising(R.drawable.fx_note, frame, 0, 26, 14, top + 4))
             else -> forMood(mood, frame, top)
         }
     }

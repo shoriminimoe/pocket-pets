@@ -56,6 +56,31 @@ class CatAnimationsTest {
     }
 
     @Test
+    fun `hunting poses face the mouse`() {
+        for (state in listOf(CatState.Chasing, CatState.Stalking, CatState.Leaping, CatState.Caught)) {
+            val west = CatAnimations.forState(state, GrowthStage.ADULT, facing = Direction.WEST)
+            val east = CatAnimations.forState(state, GrowthStage.ADULT, facing = Direction.EAST)
+            assertThat(west.row).isNotEqualTo(east.row)
+            assertThat(west.cells).isEqualTo(east.cells)
+        }
+    }
+
+    @Test
+    fun `running is faster than walking`() {
+        for (facing in Direction.entries) {
+            val run = CatAnimations.forState(CatState.Chasing, GrowthStage.ADULT, facing = facing)
+            assertThat(run.frameMs).isLessThan(adult.walk.frameMs)
+        }
+    }
+
+    @Test
+    fun `a cat running up or down the room uses the walk drawn from that side`() {
+        fun runRow(facing: Direction) = CatAnimations.forState(CatState.Chasing, GrowthStage.ADULT, facing = facing).row
+        assertThat(runRow(Direction.SOUTH)).isEqualTo(adult.walk.row)
+        assertThat(runRow(Direction.NORTH)).isEqualTo(adult.walk.row + 1)
+    }
+
+    @Test
     fun `every combination resolves to a renderable cell`() {
         // Regression guard for the crash on non-south arrivals: anything PetScreen
         // can feed the renderer must pass its bounds check after facingFor.
@@ -63,7 +88,8 @@ class CatAnimationsTest {
             for (state in CatState.entries) {
                 for (mood in Mood.entries) {
                     for (facing in Direction.entries) {
-                        requireFacingFits(CatAnimations.forState(state, stage, mood), CatAnimations.facingFor(state, facing))
+                        val animation = CatAnimations.forState(state, stage, mood, facing = facing)
+                        requireFacingFits(animation, CatAnimations.facingFor(state, facing))
                     }
                 }
             }
