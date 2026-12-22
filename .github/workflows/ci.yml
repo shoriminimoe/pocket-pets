@@ -1,8 +1,11 @@
 name: CI
 
+# Runs on main as well as on pull requests because a pull request can only reuse
+# caches made on main or by itself. Without main's, every new one downloads all
+# its libraries again, and Maven Central refuses some of them (HTTP 429).
 on:
   push:
-    branches-ignore:
+    branches:
       - main
   pull_request:
     branches:
