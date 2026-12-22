@@ -38,6 +38,9 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.event_name != 'pull_request' }}
 
+      - name: Release notes script tests
+        run: python3 -m unittest discover tools
+
       - name: ktlint
         run: ./gradlew ktlintCheck --stacktrace
 

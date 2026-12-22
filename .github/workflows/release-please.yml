@@ -25,6 +25,37 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Looks the pull request up instead of using the step above's output, which
+      # is empty when release-please finds nothing to update.
+      - name: Drop duplicate release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr=$(gh pr list --label "autorelease: pending" --json number,headRefName --jq '.[0] // empty')
+          if [ -z "$pr" ]; then echo "No open release pull request"; exit 0; fi
+          number=$(jq -r .number <<< "$pr")
+          branch=$(jq -r .headRefName <<< "$pr")
+
+          release="$RUNNER_TEMP/release"
+          git worktree add "$release" "$branch"
+          python3 tools/dedupe_release_notes.py "$release/CHANGELOG.md"
+          if ! git -C "$release" diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C "$release" commit --all --amend --no-edit
+            git -C "$release" push --force-with-lease origin "$branch"
+          fi
+
+          # The GitHub release is made from the description, not the changelog.
+          notes="$RUNNER_TEMP/notes.md"
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq .body > "$notes"
+          python3 tools/dedupe_release_notes.py "$notes"
+          gh api --silent -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$number" -F "body=@$notes"
+
   build-and-attach:
     needs: release-please
     if: ${{ needs.release-please.outputs.release_created == 'true' }}
