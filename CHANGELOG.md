@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.0](https://github.com/shoriminimoe/pocket-pets/compare/v0.8.0...v0.9.0) (2026-12-23)
+
+
+### Features
+
+* sounds for feeding, petting, cleaning, the yarn and every button ([fedb6cc](https://github.com/shoriminimoe/pocket-pets/commit/fedb6ccd45a965a6660e1dabccbc2d586d30102d))
+* the cat answers a tap and comes to its bowl when you fill it ([66746be](https://github.com/shoriminimoe/pocket-pets/commit/66746be23648572ee52d6d8e9cd88e5886e5121a))
+* the cat meows when you tap it ([3270d0e](https://github.com/shoriminimoe/pocket-pets/commit/3270d0e6000aaf25a43ab68f8011acac5fff9172))
+
 ## [0.8.0](https://github.com/shoriminimoe/pocket-pets/compare/v0.7.0...v0.8.0) (2026-12-23)
 
 
