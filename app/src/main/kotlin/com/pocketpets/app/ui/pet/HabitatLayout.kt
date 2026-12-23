@@ -115,13 +115,17 @@ class HabitatLayout(
     /** The visible floor, where a toy may be dropped. */
     val floor = DpRect(0f, dp(floorTop), dp(width), dp(floorBottom))
 
-    /** Where the bowl may be dragged: on the floor, and only where the cat can reach to eat. */
+    /** Where the bowl may be dragged: on the floor, clear of the box, and only where the cat can reach to eat. */
     val bowlBounds =
         HabitatBounds(
             minX = dp((-bowlReach.x).coerceAtLeast(0)),
             minY = dp(floorTop),
             maxX = dp(width - CELL - bowlReach.x),
             maxY = dp(floorBottom - BOWL_HEIGHT),
+            keepClear =
+                hidingTargets.getValue(HidingPlace.Box).let {
+                    HabitatBounds(it.left - dp(BOWL_WIDTH), it.top - dp(BOWL_HEIGHT), it.right, it.bottom)
+                },
         )
 
     val defaultBowlPosition = Position(dp(defaultBowl.x), dp(defaultBowl.y))
@@ -193,8 +197,8 @@ class HabitatLayout(
         val columns =
             when (place) {
                 HidingPlace.Box -> around(BOX_WIDTH, 0..width)
-                HidingPlace.Plant -> around(PLANT_WIDTH, 0..width)
-                HidingPlace.LeftCurtain -> around(CURTAIN_WIDTH, PLANT_WIDTH..width / 2)
+                HidingPlace.Plant -> plant.x..plant.x + PLANT_WIDTH + TAIL_WIDTH
+                HidingPlace.LeftCurtain -> around(CURTAIN_WIDTH, PLANT_WIDTH + TAIL_WIDTH..width / 2)
                 HidingPlace.RightCurtain -> around(CURTAIN_WIDTH, width / 2..catTreeFrom)
                 HidingPlace.Cubby -> around(CAT_TREE_WIDTH, catTreeFrom..width)
             }
@@ -235,6 +239,9 @@ class HabitatLayout(
         private const val CURTAIN_WIDTH = 36
         private const val CURTAIN_HEIGHT = 66
         private const val PLANT_WIDTH = 46
+
+        /** How far a tail sticks out from behind the plant, over the edge of the curtain. */
+        private const val TAIL_WIDTH = 8
         private const val CAT_TREE_WIDTH = 44
         private const val BOX_WIDTH = 68
         private const val BOX_HEIGHT = 46

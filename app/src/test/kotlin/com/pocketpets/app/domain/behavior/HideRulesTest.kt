@@ -34,6 +34,7 @@ class HideRulesTest {
     private inner class Game(
         seed: Int = 1,
         cat: CatBehavior = this@HideRulesTest.cat,
+        private val mood: Mood = Mood.SLEEPY,
     ) {
         private val rng = Random(seed)
         var now = start
@@ -47,7 +48,7 @@ class HideRulesTest {
                     b = b,
                     now = now,
                     dtSeconds = 0.016f,
-                    mood = Mood.SLEEPY,
+                    mood = mood,
                     bounds = bounds,
                     anchors = anchors,
                     rng = rng,
@@ -305,7 +306,7 @@ class HideRulesTest {
     @Test
     fun `stopping brings the cat out where it is hidden`() {
         val game = Game().apply { runToRound(1) }
-        val stopped = HideRules.stop(game.b, game.now)
+        val stopped = HideRules.stop(game.b, game.now, Random(1))
         assertThat(stopped.state).isEqualTo(CatState.Idle)
         assertThat(stopped.position).isEqualTo(spots.getValue(game.hide.place))
         assertThat(stopped.hide).isNull()
@@ -313,20 +314,30 @@ class HideRulesTest {
         game.find()
         game.run(100.milliseconds)
         assertThat(game.b.lift).isGreaterThan(0f)
-        assertThat(HideRules.stop(game.b, game.now).lift).isEqualTo(0f)
+        assertThat(HideRules.stop(game.b, game.now, Random(1)).lift).isEqualTo(0f)
     }
 
     @Test
     fun `a sleeping cat that never got to hide lies down again right away`() {
         val game = Game(cat = cat.copy(state = CatState.Lying, position = anchors.bed, target = anchors.bed))
         game.run(200.milliseconds)
-        game.b = HideRules.stop(game.b, game.now)
+        game.b = HideRules.stop(game.b, game.now, Random(1))
         game.run(100.milliseconds)
         assertThat(game.b.state).isEqualTo(CatState.Lying)
     }
 
     @Test
     fun `stopping when there is no game changes nothing`() {
-        assertThat(HideRules.stop(cat, start)).isEqualTo(cat)
+        assertThat(HideRules.stop(cat, start, Random(1))).isEqualTo(cat)
+    }
+
+    @Test
+    fun `a cat that comes out for the player waits for them`() {
+        val game = Game(mood = Mood.IDLE).apply { runToRound(1) }
+        game.b = HideRules.stop(game.b, game.now, Random(1))
+        val cameOut = game.b.position
+        game.run(20.seconds)
+        assertThat(game.b.state).isEqualTo(CatState.Idle)
+        assertThat(game.b.position).isEqualTo(cameOut)
     }
 }

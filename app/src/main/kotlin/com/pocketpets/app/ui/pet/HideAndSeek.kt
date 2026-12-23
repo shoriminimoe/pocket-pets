@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.pocketpets.app.R
 import com.pocketpets.app.domain.GrowthStage
+import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.HideGame
 import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.ui.pixel.rememberArt
@@ -76,7 +77,7 @@ fun tellAt(
     when (place) {
         HidingPlace.Box -> ArtPoint(layout.box.x + 18, layout.box.y - 12)
         HidingPlace.Plant -> ArtPoint(layout.plant.x + 36, layout.plant.y + 34)
-        HidingPlace.LeftCurtain -> ArtPoint(layout.leftCurtain.x + 2, layout.floorTop - 26)
+        HidingPlace.LeftCurtain -> ArtPoint(layout.leftCurtain.x + 6, layout.floorTop - 26)
         HidingPlace.RightCurtain -> ArtPoint(layout.rightCurtain.x + 2, layout.floorTop - 26)
         HidingPlace.Cubby -> ArtPoint(layout.catTree.x + 6, layout.catTree.y + 42)
     }
@@ -163,6 +164,9 @@ private val HidingPlace.label
             HidingPlace.RightCurtain -> "Right curtain"
             HidingPlace.Cubby -> "Cat tree cubby"
         }
+
+/** False while the cat is out of sight, when even a screen reader mustn't find it. */
+val CatState.canBeTouched: Boolean get() = this != CatState.Counting && this != CatState.Hidden
 
 /** What the player taps to start a game and to look for the cat. */
 @Composable

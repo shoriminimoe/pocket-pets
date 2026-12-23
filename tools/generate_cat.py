@@ -511,8 +511,10 @@ def tell_tail(b, i):
     out = (0.45, 0.85, 1, 1)[i]
     sway = (0, 0, 1.6, -1.6)[i]
     long = b.tail * 1.05
-    pts = bezier((1, 26), (1 + long * 0.55 * out, 28), (1 + long * 0.95 * out, 24),
-                 (1 + long * 0.9 * out + sway, 26 - long * 0.75 * out), n=20)  # fmt: skip
+    # Steep, so all of it stays on the plant's side of what the player can tap.
+    wide = min(long * 0.95, 11.5)
+    pts = bezier((1, 26), (1 + wide * 0.6 * out, 28), (1 + wide * out, 24),
+                 (1 + wide * 0.9 * out + sway, 26 - long * 0.85 * out), n=20)  # fmt: skip
     tail(c, b, pts, line=None)
     c.outline()
     return c

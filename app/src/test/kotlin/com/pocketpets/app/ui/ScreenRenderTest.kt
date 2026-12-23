@@ -725,4 +725,11 @@ class ScreenRenderTest {
 
     @Test
     fun `the box twinkles now and then`() = renderPet("hide_box_twinkles", pet(days = 30)) { idle(1_900) }
+
+    @Test
+    fun `a bowl saved on the box is moved beside it`() =
+        renderPet("hide_bowl_by_box", pet(days = 30)) { vm ->
+            val layout = phone(GrowthStage.ADULT)
+            vm.onBowlMoved(Position((layout.box.x + 18) * layout.dpPerArt, (layout.box.y + 21) * layout.dpPerArt))
+        }
 }

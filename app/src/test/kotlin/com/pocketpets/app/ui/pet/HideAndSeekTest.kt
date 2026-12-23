@@ -3,6 +3,7 @@ package com.pocketpets.app.ui.pet
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.pocketpets.app.domain.GrowthStage
+import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.HidingPlace
 import org.junit.Test
 
@@ -59,5 +60,9 @@ class HideAndSeekTest {
                 assertWithMessage("$place in $width").that(middle).isAtMost(target.right)
             }
         }
+    }
+
+    @Test fun `there is no cat to touch while the eyes are shut or it is hidden`() {
+        assertThat(CatState.entries.filterNot { it.canBeTouched }).containsExactly(CatState.Counting, CatState.Hidden)
     }
 }

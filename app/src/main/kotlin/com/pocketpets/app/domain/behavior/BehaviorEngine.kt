@@ -123,7 +123,7 @@ class BehaviorEngine(
     fun guess(place: HidingPlace) = current.update { HideRules.guess(it, place, clock.now()) }
 
     /** Ends hide and seek early, wherever the cat is. Does nothing if there is no game. */
-    fun stopHiding() = handInHiding(current.getAndUpdate { HideRules.stop(it, clock.now()) }, interrupted = false)
+    fun stopHiding() = handInHiding(current.getAndUpdate { HideRules.stop(it, clock.now(), rng) }, interrupted = false)
 
     private fun handInHiding(
         before: CatBehavior,

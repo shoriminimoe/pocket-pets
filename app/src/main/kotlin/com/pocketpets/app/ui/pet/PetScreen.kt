@@ -167,7 +167,7 @@ fun PetScreen(
             // In their own box so zIndex only orders these against each other.
             Box(Modifier.fillMaxSize()) {
                 HidingTargets(layout, isPlaying = behavior.hide != null, onTap = onHidingPlaceTapped)
-                if (behavior.state != CatState.Hidden) {
+                if (behavior.state.canBeTouched) {
                     CatTouchTarget(
                         pet = pet,
                         mood = state.mood,

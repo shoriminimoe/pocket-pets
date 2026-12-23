@@ -103,13 +103,16 @@ object HideRules {
         return b.copy(hide = wrong.copy(tellUntil = now + paceOf(b, wrong, now).tell))
     }
 
-    /** Brings the cat out at once. It then finds itself something to do, so a sleepy one goes back to bed. */
+    /** Brings the cat out at once, to wait for the player. One that hadn't left its place yet, maybe its bed, needn't wait. */
     fun stop(
         b: CatBehavior,
         now: Instant,
+        rng: Random,
     ): CatBehavior {
         if (b.hide == null) return b
-        return b.copy(state = CatState.Idle, target = b.position, stateUntil = null, nextWanderAt = now, hide = null, lift = 0f)
+        val hadNotLeft = b.state == CatState.Counting && b.hide.pawsteps == 0
+        val wanderAt = if (hadNotLeft) now else CatBehaviorRules.nextWanderInstant(now, rng)
+        return b.copy(state = CatState.Idle, target = b.position, stateUntil = null, nextWanderAt = wanderAt, hide = null, lift = 0f)
     }
 
     /** One step of a game that [isPlaying]. */

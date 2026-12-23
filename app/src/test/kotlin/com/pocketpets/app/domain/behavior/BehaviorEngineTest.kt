@@ -346,4 +346,26 @@ class BehaviorEngineTest {
             assertThat(s.engine.startHiding()).isFalse()
             assertThat(s.cat.state).isEqualTo(CatState.Idle)
         }
+
+    @Test fun `a game left for an hour goes on with the next round`() =
+        engineTest { s ->
+            s.engine.load(1L, saved(home))
+            s.engine.placeIn(room)
+            val watching = s.watch()
+            s.engine.startHiding()
+            advanceTimeBy(3.seconds)
+            assertThat(s.cat.state).isEqualTo(CatState.Hidden)
+            watching.cancel()
+            advanceTimeBy(1.hours)
+            assertThat(s.cat.state).isEqualTo(CatState.Hidden)
+
+            s.watch()
+            advanceTimeBy(100.milliseconds)
+            assertThat(s.cat.state).isEqualTo(CatState.StrollingOut)
+            advanceTimeBy(5.seconds)
+            assertThat(s.cat.state).isEqualTo(CatState.Hidden)
+            assertThat(s.cat.hide?.rounds).isEqualTo(1)
+            advanceTimeBy(35.seconds)
+            assertThat(s.cat.state).isEqualTo(CatState.Hidden)
+        }
 }
