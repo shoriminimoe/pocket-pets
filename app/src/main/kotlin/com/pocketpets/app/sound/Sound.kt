@@ -14,4 +14,6 @@ enum class Sound(
     Leap(R.raw.leap, isVoice = true),
     Thump(R.raw.thump, isVoice = false),
     Trill(R.raw.trill, isVoice = true),
+    Rustle(R.raw.rustle, isVoice = false),
+    Giggle(R.raw.giggle, isVoice = true),
 }
