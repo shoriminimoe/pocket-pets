@@ -133,6 +133,7 @@ object CatBehaviorRules {
             val isThere = next.state == CatState.Idle && next.position == destination(mood, bounds, anchors, world)
             return if (isThere) next.copy(nextWanderAt = now) else next
         }
+        if (HideRules.isPlaying(withMouse)) return HideRules.tick(withMouse, now, bounds, anchors, rng)
         return tickInternal(
             b = withMouse,
             now = now,

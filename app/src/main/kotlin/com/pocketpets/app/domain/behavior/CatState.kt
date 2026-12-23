@@ -2,7 +2,8 @@ package com.pocketpets.app.domain.behavior
 
 /**
  * Behavioural state of the cat. The state machine is implemented in
- * [CatBehaviorRules.tick], and in [HuntRules] from [Alert] on.
+ * [CatBehaviorRules.tick], in [HuntRules] from [Alert] on, and in [HideRules]
+ * from [Counting] on.
  *
  * [momentary] states end by themselves, at [CatBehavior.stateUntil]. They are
  * never saved, because that time isn't.
@@ -32,4 +33,14 @@ enum class CatState(
 
     /** Flopped down after a long round. */
     WornOut(momentary = true),
+
+    /** Off to hide, while the player's eyes are shut. */
+    Counting(momentary = true),
+    Hidden(momentary = true),
+
+    /** Jumps out of its hiding place, pleased with itself. */
+    Found(momentary = true),
+
+    /** Nobody found it, so it comes out by itself. */
+    StrollingOut(momentary = true),
 }

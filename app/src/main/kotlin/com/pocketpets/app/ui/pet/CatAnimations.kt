@@ -138,6 +138,14 @@ object CatAnimations {
                 set.wornOut
             }
 
+            CatState.Counting, CatState.Hidden, CatState.StrollingOut -> {
+                set.sit
+            }
+
+            CatState.Found -> {
+                set.loved
+            }
+
             CatState.Idle -> {
                 when {
                     loved -> set.loved

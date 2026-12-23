@@ -18,6 +18,8 @@ import kotlin.time.Instant
  * mouse while it is in the player's hand, kept here so that cat and mouse always
  * change together. [hunt] is the round being played, [leap] the pounce under way,
  * and [lift] how far the cat is off the floor, in dp: [position] stays on the floor.
+ *
+ * [hide] is the game of hide and seek being played, which is never saved either.
  */
 data class CatBehavior(
     val state: CatState,
@@ -31,4 +33,5 @@ data class CatBehavior(
     val hunt: Hunt? = null,
     val leap: Leap? = null,
     val lift: Float = 0f,
+    val hide: HideGame? = null,
 )
