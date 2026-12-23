@@ -30,6 +30,7 @@ object CatEffects {
             CatState.Counting,
             CatState.Hidden,
             CatState.StrollingOut,
+            CatState.Sniffing,
         )
 
     private val SINGING = setOf(CatState.Playing, CatState.Caught, CatState.Found)

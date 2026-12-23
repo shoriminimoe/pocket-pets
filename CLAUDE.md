@@ -58,6 +58,12 @@ The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-0
 
 Care actions (`feed`, `clean`, `pet`, `talk`, `groom`, `play`, `hideAndSeek`) all flow through `PetRepository.mutate()`, which runs `StatDecay.tick` first to bring the pet up-to-date, then applies the action, then writes once and records the care event, all in one database transaction so the UI and the worker can't overwrite each other. Don't bypass this — it's the only path that keeps `lastTickAt` consistent.
 
+### Talking and eating
+
+- Everything the cat says goes through `PetViewModel.say`, which never repeats the last line. `occasionFor` picks what a tapped cat talks about: being woken, a meal or brushing in the last 2 minutes, 8 hours without care, or else its mood.
+- The cat eats when a whole meal fits (`StatAdjustments.hasRoomForMeal`), not only when it is `HUNGRY`. The engine gets that as the id of the pet with room, so it never counts for the pet you switch to.
+- `HabitatWorld.bowlJustFilled` brings even a full cat over, to sniff (`CatState.Sniffing`) and turn up its nose. It lasts until the cat has been to look, and isn't saved.
+
 ### The mouse on a string
 
 While the player holds the mouse, `CatBehavior.lure` is set and `CatBehaviorRules.tick` hands over to `HuntRules`. `LureRules` swings the mouse below the rod tip. Both are pure, and how the game feels is tuned by the constants in those two files.

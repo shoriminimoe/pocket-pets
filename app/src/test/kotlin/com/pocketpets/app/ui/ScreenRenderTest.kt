@@ -8,6 +8,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +19,14 @@ import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.IntSize
+import androidx.core.view.children
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -144,6 +153,8 @@ class ScreenRenderTest {
         override suspend fun pet(id: Long) = Unit
 
         override suspend fun talk(id: Long) = Unit
+
+        override suspend fun lastCaredForAt(id: Long): Instant? = Instant.DISTANT_FUTURE
 
         override suspend fun play(
             id: Long,
@@ -748,4 +759,62 @@ class ScreenRenderTest {
 
     @Test
     fun `a hiding place twinkles now and then`() = renderPet("hide_twinkles", pet(days = 30)) { idle(1_900) }
+
+    @Test
+    fun `tapping the cat makes it talk`() =
+        renderPet("talk_tapped", pet(days = 30), clock = looperClock) { vm ->
+            tapCat(vm)
+            assertThat(vm.state.value.activePhrase).isNotNull()
+            assertThat(vm.behaviorFlow.value.state).isEqualTo(CatState.Idle)
+        }
+
+    @Test
+    fun `tapping the cat during a game does nothing`() =
+        renderPet("talk_in_game", pet(days = 30), clock = looperClock) { vm ->
+            vm.behaviorFlow.value = vm.behaviorFlow.value.copy(hide = HideGame(HidingPlace.Plant), state = CatState.Found)
+            idle(50)
+            tapCat(vm)
+            assertThat(vm.state.value.activePhrase).isNull()
+        }
+
+    @Test
+    fun `a screen reader can talk to the cat`() =
+        renderPet("talk_screen_reader", pet(days = 30), clock = looperClock) { vm ->
+            val click = checkNotNull(catSemantics().getOrNull(SemanticsActions.OnClick))
+            assertThat(click.label).isEqualTo("Talk")
+            click.action?.invoke()
+            idle(50)
+            assertThat(vm.state.value.activePhrase).isNotNull()
+        }
+
+    private fun tapCat(vm: PetViewModel) {
+        val cat = phone(GrowthStage.ADULT).art(vm.behaviorFlow.value.position)
+        tap(ArtPoint(cat.x + 32, cat.y + 45))
+    }
+
+    private fun catSemantics(): SemanticsConfiguration {
+        fun roots(view: View): List<View> = listOf(view) + ((view as? ViewGroup)?.children?.flatMap(::roots)?.toList() ?: emptyList())
+        val root = roots(activity.window.decorView).filterIsInstance<RootForTest>().first()
+        return root.semanticsOwner
+            .getAllSemanticsNodes(mergingEnabled = true)
+            .map { it.config }
+            .first { it.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.startsWith("Biscuit,") == true }
+    }
+
+    private fun sniffAt(
+        name: String,
+        days: Int,
+        stage: GrowthStage,
+    ) = renderPet(name, pet(days), clock = looperClock) { vm ->
+        vm.onFoodDroppedOnBowl()
+        val spot = phone(stage).anchors.bowl
+        vm.behaviorFlow.value =
+            vm.behaviorFlow.value.copy(state = CatState.Sniffing, position = spot, target = spot, stateUntil = Instant.DISTANT_FUTURE)
+    }
+
+    @Test
+    fun `a baby sniffs at its bowl`() = sniffAt("sniff_baby", 1, GrowthStage.BABY)
+
+    @Test
+    fun `an adult sniffs at its bowl`() = sniffAt("sniff_adult", 30, GrowthStage.ADULT)
 }

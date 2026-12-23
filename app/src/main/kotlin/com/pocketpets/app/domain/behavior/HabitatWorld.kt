@@ -10,6 +10,8 @@ package com.pocketpets.app.domain.behavior
  */
 data class HabitatWorld(
     val bowlFilled: Boolean = false,
+    /** Filled, and the cat hasn't been to look yet. Not saved. */
+    val bowlJustFilled: Boolean = false,
     val toy: Position? = null,
     val bowlPosition: Position? = null,
 )

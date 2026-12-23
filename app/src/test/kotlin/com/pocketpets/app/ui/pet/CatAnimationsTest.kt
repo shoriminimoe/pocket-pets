@@ -4,6 +4,7 @@ import com.google.common.collect.Range
 import com.google.common.truth.Truth.assertThat
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Mood
+import com.pocketpets.app.domain.behavior.CatBehaviorRules
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.ui.sprite.Direction
 import com.pocketpets.app.ui.sprite.requireFacingFits
@@ -119,5 +120,12 @@ class CatAnimationsTest {
         fun won(moving: Boolean) = CatAnimations.forState(CatState.Won, GrowthStage.ADULT, moving = moving)
         assertThat(won(moving = true)).isEqualTo(adult.leap(Direction.EAST))
         assertThat(won(moving = false)).isEqualTo(adult.play)
+    }
+
+    @Test
+    fun `a trotting cat moves its legs faster, by as much as it moves faster`() {
+        val walk = CatAnimations.forState(CatState.Walking, GrowthStage.BABY)
+        val trot = CatAnimations.forState(CatState.Walking, GrowthStage.BABY, trotting = true)
+        assertThat(trot).isEqualTo(walk.copy(frameMs = (walk.frameMs / CatBehaviorRules.TROT).toLong()))
     }
 }

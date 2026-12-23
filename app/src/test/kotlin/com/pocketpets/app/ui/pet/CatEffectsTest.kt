@@ -43,4 +43,8 @@ class CatEffectsTest {
         assertThat(notes(CatState.Won).map { it.resId }.toSet()).containsExactly(R.drawable.fx_note)
         assertThat(notes(CatState.Won).size).isGreaterThan(notes(CatState.Found).size)
     }
+
+    @Test fun `nothing floats over a cat that is busy sniffing`() {
+        for (mood in Mood.entries) assertWithMessage("$mood").that(pictures(CatState.Sniffing, mood)).isEmpty()
+    }
 }

@@ -3,6 +3,22 @@ package com.pocketpets.app.domain.speech
 import com.pocketpets.app.domain.Mood
 import kotlin.random.Random
 
+/** Something the cat has more to say about than its mood. */
+enum class Occasion {
+    /** Tapped while it sleeps. */
+    Asleep,
+
+    /** Has just eaten, or is still at it. */
+    Fed,
+    Brushed,
+
+    /** Came to a full bowl without being hungry. */
+    FullUp,
+
+    /** Nobody has cared for it in a long time. */
+    LeftAlone,
+}
+
 interface SpeechBank {
     fun forMood(mood: Mood): List<Phrase>
 
@@ -12,12 +28,12 @@ interface SpeechBank {
     /** What to say after hide and seek, depending on whether the player [foundFirstTry] every time. */
     fun afterHiding(foundFirstTry: Boolean): List<Phrase>
 
-    fun random(
-        mood: Mood,
-        rng: Random = Random.Default,
-    ): Phrase {
-        val pool = forMood(mood)
-        require(pool.isNotEmpty()) { "No phrases for mood $mood" }
-        return pool[rng.nextInt(pool.size)]
-    }
+    /** What to say about something in particular. */
+    fun on(occasion: Occasion): List<Phrase>
 }
+
+/** One of these at random, but not the one said [last] if there is any other. */
+fun List<Phrase>.pick(
+    last: Phrase?,
+    rng: Random,
+): Phrase = filter { it != last }.ifEmpty { this }.random(rng)

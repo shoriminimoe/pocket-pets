@@ -19,7 +19,8 @@ import kotlin.time.DurationUnit
 /**
  * Owns what the cat is doing and the loop that moves it along. The rules are
  * all in [CatBehaviorRules]; this supplies them with the time, the [mood], the
- * [world] and the room.
+ * [world] and the room. [petWithRoom] is the id of the pet that could eat a whole
+ * meal now, if any: an id, so that it never counts for the next pet.
  *
  * It also holds the mouse on a string, and hands every round played with it to
  * [onRoundOver], and every game of hide and seek to [onHideOver], exactly once.
@@ -29,6 +30,7 @@ class BehaviorEngine(
     private val world: StateFlow<HabitatWorld>,
     private val clock: Clock,
     private val rng: Random,
+    private val petWithRoom: StateFlow<Long?> = MutableStateFlow(null),
     private val onRoundOver: (Round) -> Unit = {},
     private val onHideOver: (HideResult) -> Unit = {},
 ) {
@@ -145,12 +147,13 @@ class BehaviorEngine(
         if (home != null) needsHome = false
         current.update { b ->
             val hidingSpot = b.hide?.let { room.anchors.hidingSpots[it.place] }
+            val atBowl = b.state == CatState.Eating || b.state == CatState.Sniffing
             val position =
                 when {
                     home != null -> home
                     hidingSpot != null -> hidingSpot
                     b.state == CatState.Lying -> room.anchors.bed
-                    b.state == CatState.Eating -> CatBehaviorRules.bowlAnchor(room.anchors, room.bounds, world.value)
+                    atBowl -> CatBehaviorRules.bowlAnchor(room.anchors, room.bounds, world.value)
                     else -> room.bounds.clamp(b.position)
                 }
             b.copy(position = position, target = if (b.state == CatState.Walking) room.bounds.clamp(b.target) else position)
@@ -178,6 +181,7 @@ class BehaviorEngine(
                         rng = rng,
                         world = world.value,
                         hunter = room.hunter,
+                        hasRoom = b.petId != null && b.petId == petWithRoom.value,
                     )
                 }
             if (cat.state == CatState.WornOut) endRound(RoundEnd.WornOut)

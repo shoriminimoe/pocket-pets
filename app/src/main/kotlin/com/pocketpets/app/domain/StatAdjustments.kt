@@ -22,6 +22,9 @@ object StatAdjustments {
     /** Playing stops tiring a cat out here, well above where it needs a nap. */
     private const val PLAY_MIN_ENERGY = 30f
 
+    /** True if a meal would be used up completely. */
+    fun hasRoomForMeal(pet: Pet): Boolean = pet.stats.hunger <= 100f - FEED_HUNGER
+
     /** Also starts the clock on the next poop, through [Pet.lastFedAt]. */
     fun feed(
         pet: Pet,

@@ -15,6 +15,8 @@ import com.pocketpets.app.domain.behavior.LureRules
 import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.speech.CatSpeech
+import com.pocketpets.app.domain.speech.Occasion
+import com.pocketpets.app.domain.speech.Phrase
 import com.pocketpets.app.sound.Sound
 import com.pocketpets.app.sound.SoundCue
 import com.pocketpets.app.testing.FakeClock
@@ -27,7 +29,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -70,6 +74,7 @@ class PetViewModelTest {
         val activeFlow = MutableStateFlow(initial)
         val calls = mutableListOf<String>()
         val environments = mutableMapOf<Long, PetEnvironment>()
+        var lastCare: Instant? = null
 
         override fun observeActive(): Flow<Pet?> = activeFlow
 
@@ -95,6 +100,8 @@ class PetViewModelTest {
         override suspend fun pet(id: Long) {
             calls += "pet:$id"
         }
+
+        override suspend fun lastCaredForAt(id: Long) = lastCare
 
         override suspend fun talk(id: Long) {
             calls += "talk:$id"
@@ -704,6 +711,7 @@ class PetViewModelTest {
      */
     private inner class Stage(
         val repo: FakeRepo = FakeRepo(samplePet()),
+        seed: Int = 0,
     ) {
         val time = TestCoroutineScheduler()
         val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(time))
@@ -716,7 +724,7 @@ class PetViewModelTest {
                     return start + time.currentTime.milliseconds
                 }
             }
-        val vm = PetViewModel(repo, virtualClock, zone, CatSpeech, Random(0), scope)
+        val vm = PetViewModel(repo, virtualClock, zone, CatSpeech, Random(seed), scope)
 
         val catPosition get() = vm.behaviorFlow.value.position
 
@@ -732,9 +740,10 @@ class PetViewModelTest {
 
     private fun onStage(
         repo: FakeRepo = FakeRepo(samplePet()),
+        seed: Int = 0,
         test: Stage.() -> Unit,
     ) {
-        val stage = Stage(repo)
+        val stage = Stage(repo, seed)
         try {
             stage.test()
         } finally {
@@ -848,7 +857,8 @@ class PetViewModelTest {
             vm.onToyDropped(Position(30f, 0f))
             assertThat(vm.state.value.world.toy).isEqualTo(Position(30f, 0f))
             // Decay, mood, growth stage and time of day all start from the current time.
-            assertThat(clockReads).isEqualTo(0)
+            // The one look at the clock is the cat's, to see if it has any news.
+            assertThat(clockReads).isEqualTo(1)
         }
 
     @Test fun `stats refresh once a minute while the cat walks`() =
@@ -1219,4 +1229,146 @@ class PetViewModelTest {
             time.advanceTimeBy(1.seconds)
             assertThat(vm.world.value.toy).isEqualTo(Position(30f, 40f))
         }
+
+    private val Stage.said get() = vm.state.value.activePhrase
+
+    @Test fun `every tap gets another line`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            var last: Phrase? = null
+            repeat(40) {
+                vm.talk()
+                assertThat(said).isNotNull()
+                assertThat(said).isNotEqualTo(last)
+                last = said
+            }
+            assertThat(repo.calls).hasSize(40)
+        }
+
+    @Test fun `a cat that starts talking by itself doesn't repeat its last line either`() {
+        for (seed in 1..20) {
+            onStage(seed = seed) {
+                show()
+                enterSmallRoom()
+                time.advanceTimeBy(115.seconds)
+                vm.talk()
+                val last = said
+                vm.dismissPhrase()
+                time.advanceTimeBy(6.seconds)
+                assertThat(said).isNotNull()
+                assertThat(said).isNotEqualTo(last)
+            }
+        }
+    }
+
+    @Test fun `a sleeping cat grumbles and stays in bed`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            vm.behaviorFlow.value = cat.copy(state = CatState.Lying, position = Position(180f, 80f), target = Position(180f, 80f))
+            vm.talk()
+            assertThat(CatSpeech.on(Occasion.Asleep)).contains(said)
+            assertThat(cat.state).isEqualTo(CatState.Lying)
+        }
+
+    @Test fun `the cat talks about its meal for two minutes`() =
+        onStage(FakeRepo(samplePet(hunger = 50f))) {
+            show()
+            enterSmallRoom()
+            vm.onFoodDroppedOnBowl()
+            time.advanceTimeBy(20.seconds)
+            assertThat(repo.calls).containsExactly("feed:1")
+            vm.talk()
+            assertThat(CatSpeech.on(Occasion.Fed)).contains(said)
+            time.advanceTimeBy(2.minutes)
+            vm.talk()
+            assertThat(CatSpeech.on(Occasion.Fed)).doesNotContain(said)
+        }
+
+    @Test fun `the cat talks about being brushed, and another pet doesn't`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            time.advanceTimeBy(1.seconds)
+            vm.onBrushDroppedOnCat()
+            vm.talk()
+            assertThat(CatSpeech.on(Occasion.Brushed)).contains(said)
+            repo.activeFlow.value = samplePet(id = 2)
+            time.advanceTimeBy(1.seconds)
+            vm.talk()
+            assertThat(said).isNotNull()
+            assertThat(CatSpeech.on(Occasion.Brushed)).doesNotContain(said)
+        }
+
+    @Test fun `a cat that was left alone for eight hours says so`() {
+        fun lineAfter(
+            lastCare: Duration?,
+            age: Duration,
+        ): Phrase? {
+            val pet = samplePet().copy(bornAt = clock.now() - age)
+            var line: Phrase? = null
+            onStage(FakeRepo(pet).apply { this.lastCare = lastCare?.let { clock.now() - it } }) {
+                show()
+                enterSmallRoom()
+                vm.talk()
+                line = said
+            }
+            return line
+        }
+        val alone = CatSpeech.on(Occasion.LeftAlone)
+        assertThat(alone).contains(lineAfter(lastCare = 9.hours, age = 90.hours))
+        assertThat(alone).doesNotContain(lineAfter(lastCare = 7.hours, age = 90.hours))
+        // Nothing on record: either it is new, or it has been too long.
+        assertThat(alone).contains(lineAfter(lastCare = null, age = 90.hours))
+        assertThat(alone).doesNotContain(lineAfter(lastCare = null, age = 1.hours))
+    }
+
+    @Test fun `a cat in the middle of a game doesn't answer`() =
+        onStage {
+            hideAndSeek(times = 0)
+            vm.talk()
+            assertThat(said).isNull()
+            assertThat(repo.calls).isEmpty()
+        }
+
+    @Test fun `a full cat sniffs once, says something snooty and leaves the food`() =
+        onStage(FakeRepo(samplePet(hunger = 80f))) {
+            show()
+            enterSmallRoom()
+            vm.onFoodDroppedOnBowl()
+            var sniffs = 0
+            scope.launch {
+                vm.behaviorFlow
+                    .map { it.state }
+                    .distinctUntilChanged()
+                    .collect { if (it == CatState.Sniffing) sniffs++ }
+            }
+            time.advanceTimeBy(6.seconds)
+            assertThat(CatSpeech.on(Occasion.FullUp)).contains(said)
+            time.advanceTimeBy(60.seconds)
+            assertThat(sniffs).isEqualTo(1)
+            assertThat(repo.calls).isEmpty()
+            assertThat(vm.world.value.bowlFilled).isTrue()
+
+            // Filling it again is news again.
+            vm.onFoodDroppedOnBowl()
+            time.advanceTimeBy(20.seconds)
+            assertThat(sniffs).isEqualTo(2)
+        }
+
+    @Test fun `leftovers are eaten once there is room`() {
+        val repo = FakeRepo(samplePet(hunger = 60.5f))
+        repo.environments[1L] = PetEnvironment(Position(100f, 50f), Direction.SOUTH, CatState.Idle, Position(20f, 80f), true, null)
+        onStage(repo) {
+            show()
+            enterSmallRoom()
+            time.advanceTimeBy(50.seconds)
+            assertThat(repo.calls).isEmpty()
+            // At 8 an hour, half a point takes four minutes.
+            time.advanceTimeBy(5.minutes)
+            assertThat(repo.calls).containsExactly("feed:1")
+            assertThat(vm.world.value.bowlFilled).isFalse()
+        }
+    }
 }
