@@ -105,4 +105,24 @@ class StatAdjustmentsTest {
     @Test fun `a cat already below 30 loses no energy`() {
         assertThat(afterPlay(leaps = 10, energy = 20f).energy).isEqualTo(20f)
     }
+
+    private fun afterHideAndSeek(
+        rounds: Int,
+        happiness: Float = 50f,
+        energy: Float = 80f,
+    ): PetStats {
+        val before = pet().copy(stats = PetStats(hunger = 40f, cleanliness = 40f, happiness = happiness, energy = energy))
+        return StatAdjustments.hideAndSeek(before, rounds).stats
+    }
+
+    @Test fun `each round of hide and seek adds 5 happiness and costs 1 energy`() {
+        assertThat(afterHideAndSeek(rounds = 1)).isEqualTo(PetStats(hunger = 40f, cleanliness = 40f, happiness = 55f, energy = 79f))
+        assertThat(afterHideAndSeek(rounds = 3)).isEqualTo(PetStats(hunger = 40f, cleanliness = 40f, happiness = 65f, energy = 77f))
+    }
+
+    @Test fun `hide and seek has the same limits as the mouse`() {
+        assertThat(afterHideAndSeek(rounds = 3, happiness = 95f).happiness).isEqualTo(100f)
+        assertThat(afterHideAndSeek(rounds = 3, energy = 31f).energy).isEqualTo(30f)
+        assertThat(afterHideAndSeek(rounds = 3, energy = 20f).energy).isEqualTo(20f)
+    }
 }

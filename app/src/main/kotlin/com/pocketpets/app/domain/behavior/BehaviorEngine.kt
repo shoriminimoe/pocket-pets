@@ -22,7 +22,7 @@ import kotlin.time.DurationUnit
  * [world] and the room.
  *
  * It also holds the mouse on a string, and hands every round played with it to
- * [onRoundOver], exactly once.
+ * [onRoundOver], and every game of hide and seek to [onHideOver], exactly once.
  */
 class BehaviorEngine(
     private val mood: StateFlow<Mood>,
@@ -30,6 +30,7 @@ class BehaviorEngine(
     private val clock: Clock,
     private val rng: Random,
     private val onRoundOver: (Round) -> Unit = {},
+    private val onHideOver: (HideResult) -> Unit = {},
 ) {
     /** The room as the cat knows it: where it can go, where it starts, and what it can reach. */
     class Room(
@@ -58,7 +59,7 @@ class BehaviorEngine(
     val behavior: Flow<CatBehavior> = current.alongside { launch { animate() } }
 
     /**
-     * Swaps in [petId]'s cat as it was [saved], or a new one, which ends any round
+     * Swaps in [petId]'s cat as it was [saved], or a new one, which ends any game
      * the last cat was playing. Follow with [placeIn] to fit it to the room.
      */
     fun load(
@@ -78,11 +79,16 @@ class BehaviorEngine(
                     facing = saved.catFacing,
                 )
             }
-        endRound(RoundEnd.Interrupted) { next }
+        val before = current.getAndUpdate { next }
+        handIn(before, RoundEnd.Interrupted)
+        handInHiding(before, interrupted = true)
     }
 
-    /** Takes out the mouse, hanging below [rodTip]. */
-    fun pickUpMouse(rodTip: Position) = current.update { it.copy(lure = LureRules.pickedUp(rodTip)) }
+    /** Takes out the mouse, hanging below [rodTip]. Any hiding is over. */
+    fun pickUpMouse(rodTip: Position) {
+        stopHiding()
+        current.update { it.copy(lure = LureRules.pickedUp(rodTip)) }
+    }
 
     /** Moves the rod. The mouse swings after it. Does nothing if the mouse isn't out. */
     fun moveMouse(rodTip: Position) = current.update { b -> b.copy(lure = b.lure?.copy(rodTip = rodTip)) }
@@ -94,10 +100,38 @@ class BehaviorEngine(
         end: RoundEnd,
         change: (CatBehavior) -> CatBehavior = { it },
     ) {
-        val before = current.getAndUpdate { change(it).copy(hunt = null) }
+        handIn(current.getAndUpdate { change(it).copy(hunt = null) }, end)
+    }
+
+    private fun handIn(
+        before: CatBehavior,
+        end: RoundEnd,
+    ) {
         val hunt = before.hunt ?: return
         val petId = before.petId ?: return
         if (hunt.leaps > 0) onRoundOver(Round(petId, hunt.leaps, hunt.catches, end))
+    }
+
+    /** Starts hide and seek. False if the cat can't play now, or is playing already. */
+    fun startHiding(): Boolean {
+        if (room == null) return false
+        val before = current.getAndUpdate { HideRules.start(it, clock.now(), rng) }
+        return before.hide == null && current.value.hide != null
+    }
+
+    /** The player looks in [place]. */
+    fun guess(place: HidingPlace) = current.update { HideRules.guess(it, place, clock.now()) }
+
+    /** Ends hide and seek early, wherever the cat is. Does nothing if there is no game. */
+    fun stopHiding() = handInHiding(current.getAndUpdate { HideRules.stop(it, clock.now(), rng) }, interrupted = false)
+
+    private fun handInHiding(
+        before: CatBehavior,
+        interrupted: Boolean,
+    ) {
+        val hide = before.hide ?: return
+        val petId = before.petId ?: return
+        if (hide.rounds > 0) onHideOver(HideResult(petId, hide.rounds, hide.wrongGuesses == 0 && !hide.gaveUpWaiting, interrupted))
     }
 
     /**
@@ -110,9 +144,11 @@ class BehaviorEngine(
         val home = if (needsHome) room.home else null
         if (home != null) needsHome = false
         current.update { b ->
+            val hidingSpot = b.hide?.let { room.anchors.hidingSpots[it.place] }
             val position =
                 when {
                     home != null -> home
+                    hidingSpot != null -> hidingSpot
                     b.state == CatState.Lying -> room.anchors.bed
                     b.state == CatState.Eating -> CatBehaviorRules.bowlAnchor(room.anchors, room.bounds, world.value)
                     else -> room.bounds.clamp(b.position)
@@ -145,6 +181,9 @@ class BehaviorEngine(
                     )
                 }
             if (cat.state == CatState.WornOut) endRound(RoundEnd.WornOut)
+            if (HideRules.isFinished(cat)) {
+                handInHiding(current.getAndUpdate { if (HideRules.isFinished(it)) it.copy(hide = null) else it }, interrupted = false)
+            }
         }
     }
 

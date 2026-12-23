@@ -21,6 +21,9 @@ sheet of 64x64 cells with the feet on y=60. Rows (see CatAnimations.kt):
     13    play, facing west                  8 frames, as row 7
     14    worn out: flopped on its side      4 frames
 
+Also writes tell_baby.png, tell_juvenile.png and tell_adult.png: 3 rows of 4
+cells of 32x32 with what shows of a cat that is hiding. See tells().
+
 The cat is a small rig: every pose is built from the same parts, and the
 stages differ only in the proportions in STAGES.
 """
@@ -487,10 +490,70 @@ def sheet(b: Build) -> Canvas:
     return out
 
 
+# -- hide and seek -----------------------------------------------------------
+
+TELL = 32
+
+
+def tell_tail(b, i):
+    """A tail curling out to the right from behind something."""
+    c = Canvas(TELL, TELL)
+    out = (0.45, 0.85, 1, 1)[i]
+    sway = (0, 0, 1.6, -1.6)[i]
+    long = b.tail * 1.05
+    # Steep, so all of it stays on the plant's side of what the player can tap.
+    wide = min(long * 0.95, 11.5)
+    pts = bezier((1, 26), (1 + wide * 0.6 * out, 28), (1 + wide * out, 24),
+                 (1 + wide * 0.9 * out + sway, 26 - long * 0.85 * out), n=20)  # fmt: skip
+    tail(c, b, pts, line=None)
+    c.outline()
+    return c
+
+
+def tell_paws(b, i):
+    """Two front paws, toes showing under a hem at the top of the bottom few rows."""
+    c = Canvas(TELL, TELL)
+    out = (1, 3, 3, 3)[i]
+    for side in (-1, 1):
+        tap = 1 if (i == 2 and side < 0) or (i == 3 and side > 0) else 0
+        x, y = 16 + side * b.paw * 1.6, TELL - 4.5 + out - tap
+        c.fill(c.ellipse(x, y - b.paw, b.paw * 1.2, b.paw * 2), ORANGE)
+        c.fill(c.ellipse(x, y - b.paw * 0.5, b.paw * 1.5, b.paw * 1.15), CREAM[1:], line=CREAM_SEAM)
+        for toe in (-1, 1):
+            c.dot(round(x + toe * 0.8 - 0.5), y, CREAM[0])
+    c.outline()
+    return c
+
+
+def tell_eyes(b, i):
+    """Two eyes shining in the dark, in the middle of the cell."""
+    c = Canvas(TELL, TELL)
+    if i == 3:
+        rows = ["....", "....", "LLLL", "...."] if not b.big_eyes else [".....", ".....", ".....", "LLLLL", "....."]
+    elif i == 0:
+        rows = ["....", "....", "LKKL", ".LL."] if not b.big_eyes else [".....", ".....", "LLKLL", "LGKGL", ".LLL."]
+    else:
+        rows = [".LL.", "LWKL", "LKKL", ".LL."] if not b.big_eyes else [".LLL.", "LWKLL", "LLKLL", "LGKGL", ".LLL."]
+    w, gap = len(rows[0]), 2
+    c.stamp(16 - gap - w, 14, rows, KEY)
+    c.stamp(16 + gap, 14, rows, KEY)
+    return c
+
+
+def tells(b):
+    """What gives a hidden cat away: one row each of tail, paws and eyes. See HideAndSeek.kt."""
+    s = Canvas(TELL * 4, TELL * 3)
+    for row, draw in enumerate((tell_tail, tell_paws, tell_eyes)):
+        for i in range(4):
+            s.paste(draw(b, i), i * TELL, row * TELL)
+    return s
+
+
 def main():
     for name, build in STAGES.items():
         sheet(build).save(f"cat_{name}")
-        print(f"cat_{name}.png")
+        tells(build).save(f"tell_{name}")
+        print(f"cat_{name}.png, tell_{name}.png")
 
 
 if __name__ == "__main__":

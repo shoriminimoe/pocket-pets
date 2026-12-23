@@ -83,7 +83,8 @@ object CatAnimations {
 
     /**
      * [loved] is true for a moment after the user pets the cat. [facing] picks the
-     * drawing for the hunting poses, which come facing both ways.
+     * drawing for the hunting poses, which come facing both ways. [moving] is for
+     * a cat coming out of its hiding place, until it has arrived.
      */
     fun forState(
         state: CatState,
@@ -91,6 +92,7 @@ object CatAnimations {
         mood: Mood = Mood.IDLE,
         loved: Boolean = false,
         facing: Direction = Direction.SOUTH,
+        moving: Boolean = false,
     ): SpriteAnimation {
         val set = forStage(stage)
         return when (state) {
@@ -136,6 +138,22 @@ object CatAnimations {
 
             CatState.WornOut -> {
                 set.wornOut
+            }
+
+            CatState.Counting, CatState.Hidden -> {
+                set.sit
+            }
+
+            CatState.Found -> {
+                if (moving) set.leap(Direction.EAST) else set.loved
+            }
+
+            CatState.Won -> {
+                if (moving) set.leap(Direction.EAST) else set.play
+            }
+
+            CatState.StrollingOut -> {
+                if (moving) set.walk else set.sit
             }
 
             CatState.Idle -> {

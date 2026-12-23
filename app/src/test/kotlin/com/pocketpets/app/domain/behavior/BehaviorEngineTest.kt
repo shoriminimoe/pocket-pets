@@ -26,7 +26,9 @@ class BehaviorEngineTest {
     private val home = Position(100f, 50f)
     private val bed = Position(180f, 80f)
     private val bowl = Position(20f, 80f)
-    private val room = BehaviorEngine.Room(HabitatBounds(0f, 0f, 200f, 100f), Anchors(bed, bowl), home)
+    private val room = BehaviorEngine.Room(HabitatBounds(0f, 0f, 200f, 100f), Anchors(bed, bowl, hidingSpots = spotsAt(0f)), home)
+
+    private fun spotsAt(y: Float) = HidingPlace.entries.associateWith { Position(40f * it.ordinal, y) }
 
     private val mood = MutableStateFlow(Mood.IDLE)
     private val world = MutableStateFlow(HabitatWorld())
@@ -35,6 +37,7 @@ class BehaviorEngineTest {
         private val test: TestScope,
         val engine: BehaviorEngine,
         val rounds: List<Round>,
+        val games: List<HideResult>,
     ) {
         val cat get() = engine.current.value
 
@@ -49,7 +52,9 @@ class BehaviorEngineTest {
                     override fun now() = Instant.parse("2026-01-01T12:00:00Z") + currentTime.milliseconds
                 }
             val rounds = mutableListOf<Round>()
-            test(Setup(this, BehaviorEngine(mood, world, clock, Random(0), onRoundOver = { rounds += it }), rounds))
+            val games = mutableListOf<HideResult>()
+            val engine = BehaviorEngine(mood, world, clock, Random(0), onRoundOver = { rounds += it }, onHideOver = { games += it })
+            test(Setup(this, engine, rounds, games))
         }
 
     private fun saved(
@@ -251,5 +256,116 @@ class BehaviorEngineTest {
             advanceTimeBy(1.seconds)
             assertThat(s.cat.state).isEqualTo(CatState.Chasing)
             assertThat(s.cat.position.x).isLessThan(10f)
+        }
+
+    /** Starts hide and seek with pet 1's cat, and finds it [times] times. */
+    private fun TestScope.playHideAndSeek(
+        s: Setup,
+        times: Int,
+    ) {
+        s.engine.load(1L, null)
+        s.engine.placeIn(room)
+        s.watch()
+        assertThat(s.engine.startHiding()).isTrue()
+        repeat(times) {
+            advanceTimeBy(4.seconds)
+            assertThat(s.cat.state).isEqualTo(CatState.Hidden)
+            s.engine.guess(checkNotNull(s.cat.hide).place)
+            assertThat(s.cat.state).isEqualTo(CatState.Found)
+        }
+        advanceTimeBy(4.seconds)
+    }
+
+    @Test fun `a finished game is handed in once, and the cat is itself again`() =
+        engineTest { s ->
+            playHideAndSeek(s, times = 3)
+            s.engine.stopHiding()
+            assertThat(s.games).containsExactly(HideResult(1L, rounds = 3, foundFirstTry = true, interrupted = false))
+            assertThat(s.cat.hide).isNull()
+            assertThat(s.cat.state).isEqualTo(CatState.Idle)
+            assertThat(s.engine.startHiding()).isTrue()
+        }
+
+    @Test fun `a wrong guess or a bored cat spoils a perfect game`() =
+        engineTest { s ->
+            playHideAndSeek(s, times = 1)
+            s.engine.guess(HidingPlace.entries.first { it != s.cat.hide?.place })
+            s.engine.stopHiding()
+            s.engine.startHiding()
+            advanceTimeBy(63.seconds)
+            s.engine.stopHiding()
+            assertThat(s.games).containsExactly(
+                HideResult(1L, rounds = 1, foundFirstTry = false, interrupted = false),
+                HideResult(1L, rounds = 1, foundFirstTry = false, interrupted = false),
+            )
+        }
+
+    @Test fun `a game with no finished round isn't handed in`() =
+        engineTest { s ->
+            playHideAndSeek(s, times = 0)
+            s.engine.stopHiding()
+            assertThat(s.games).isEmpty()
+            assertThat(s.cat.state).isEqualTo(CatState.Idle)
+        }
+
+    @Test fun `loading another cat hands in the first one's rounds`() =
+        engineTest { s ->
+            playHideAndSeek(s, times = 2)
+            s.engine.load(2L, saved(Position(70f, 70f)))
+            assertThat(s.games).containsExactly(HideResult(1L, rounds = 2, foundFirstTry = true, interrupted = true))
+            assertThat(s.cat.petId).isEqualTo(2L)
+            assertThat(s.cat.hide).isNull()
+            assertThat(s.cat.state).isEqualTo(CatState.Idle)
+            assertThat(s.cat.position).isEqualTo(Position(70f, 70f))
+        }
+
+    @Test fun `a hidden cat follows its hiding place to a new room`() =
+        engineTest { s ->
+            playHideAndSeek(s, times = 0)
+            val place = checkNotNull(s.cat.hide).place
+            s.engine.placeIn(BehaviorEngine.Room(room.bounds, Anchors(bed, bowl, hidingSpots = spotsAt(60f)), home))
+            assertThat(s.cat.position).isEqualTo(spotsAt(60f).getValue(place))
+            advanceTimeBy(1.seconds)
+            assertThat(s.cat.state).isEqualTo(CatState.Hidden)
+            assertThat(s.cat.position).isEqualTo(spotsAt(60f).getValue(place))
+        }
+
+    @Test fun `the mouse ends a game, and the cat goes after it`() =
+        engineTest { s ->
+            playHideAndSeek(s, times = 1)
+            s.engine.pickUpMouse(Position(100f, 0f))
+            assertThat(s.games).hasSize(1)
+            assertThat(s.cat.hide).isNull()
+            assertThat(s.engine.startHiding()).isFalse()
+            advanceTimeBy(100.milliseconds)
+            assertThat(s.cat.state).isEqualTo(CatState.Alert)
+        }
+
+    @Test fun `there is nowhere to hide until the room is known`() =
+        engineTest { s ->
+            assertThat(s.engine.startHiding()).isFalse()
+            assertThat(s.cat.state).isEqualTo(CatState.Idle)
+        }
+
+    @Test fun `a game left for an hour goes on with the next round`() =
+        engineTest { s ->
+            s.engine.load(1L, saved(home))
+            s.engine.placeIn(room)
+            val watching = s.watch()
+            s.engine.startHiding()
+            advanceTimeBy(3.seconds)
+            assertThat(s.cat.state).isEqualTo(CatState.Hidden)
+            watching.cancel()
+            advanceTimeBy(1.hours)
+            assertThat(s.cat.state).isEqualTo(CatState.Hidden)
+
+            s.watch()
+            advanceTimeBy(100.milliseconds)
+            assertThat(s.cat.state).isEqualTo(CatState.StrollingOut)
+            advanceTimeBy(5.seconds)
+            assertThat(s.cat.state).isEqualTo(CatState.Hidden)
+            assertThat(s.cat.hide?.rounds).isEqualTo(1)
+            advanceTimeBy(35.seconds)
+            assertThat(s.cat.state).isEqualTo(CatState.Hidden)
         }
 }

@@ -110,8 +110,38 @@ def trill():
     return np.concatenate([warble(150, 560, 760), gap(20), warble(150, 660, 900), gap(20), warble(210, 780, 1120)])
 
 
+def muffled(x, width):
+    """Dulls a sound, as if it came from inside a box or behind a curtain."""
+    kernel = np.hanning(width + 2)[1:-1]
+    return np.convolve(x, kernel / kernel.sum(), mode="same")
+
+
+def rustle():
+    """Leaves, cloth or cardboard, pushed twice."""
+    out = np.zeros(int(RATE * 0.32))
+    for i, (at, ms, loud) in enumerate(((0, 90, 0.8), (55, 70, 0.6), (130, 110, 1.0), (205, 100, 0.55))):
+        puff = noise(ms, seed=20 + i, smooth=2)
+        # Fast flutter breaks the hiss up into crackles.
+        puff = shaped(roll(puff, 70 + 12 * i, 0.8), (0, 0.2), (0.25, 1), (1, 0))
+        start = int(RATE * at / 1000)
+        out[start : start + len(puff)] += puff * loud
+    return out
+
+
+def giggle():
+    """ "Mrr-hrr-hrr", with a paw over the mouth."""
+
+    def hrr(ms, high, low):
+        x = voice(curve(ms, (0, high * 0.9), (0.25, high), (1, low)), duty=0.35, soft=0.4)
+        return shaped(roll(x, 38, 0.5), (0, 0.6), (0.3, 1), (1, 0.1))
+
+    parts = [hrr(130, 620, 520), gap(28), hrr(85, 700, 540), gap(26), hrr(85, 760, 580), gap(26), hrr(110, 700, 480)]
+    x = muffled(np.concatenate(parts), 18)
+    return shaped(x, (0, 1), (1, 0.8))
+
+
 # Loudness of each sound's peak: paws and thumps sit under the voice.
-SOUNDS = {squeak: 0.4, chirp: 0.55, scamper: 0.3, leap: 0.6, thump: 0.6, trill: 0.55}
+SOUNDS = {squeak: 0.4, chirp: 0.55, scamper: 0.3, leap: 0.6, thump: 0.6, trill: 0.55, rustle: 0.35, giggle: 0.5}
 
 
 def main():

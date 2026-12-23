@@ -62,6 +62,8 @@ import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.behavior.CatBehavior
 import com.pocketpets.app.domain.behavior.CatState
+import com.pocketpets.app.domain.behavior.HideRules
+import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.speech.Phrase
 import com.pocketpets.app.sound.SoundPlayer
@@ -96,6 +98,9 @@ import kotlinx.coroutines.delay
 
 /** How long the cat basks after being petted. */
 private const val LOVED_MS = 2600L
+
+/** How long a hiding place shakes after it is tapped. */
+private const val SHAKE_MS = 400L
 
 @Composable
 fun PetScreen(
@@ -141,15 +146,42 @@ fun PetScreen(
         }
 
         val poops = remember(layout, pet?.id) { pet?.let { layout.poopSpots(it.id) }.orEmpty() }.take(pet?.poopCount ?: 0)
-        Scene(state, layout, bowl, poops, dragController.inFlight?.item, loved, frame, scale)
+
+        // The place that was just tapped, for as long as it shakes.
+        var shaking by remember { mutableStateOf<HidingPlace?>(null) }
+        var taps by remember { mutableIntStateOf(0) }
+        LaunchedEffect(taps) {
+            delay(SHAKE_MS)
+            shaking = null
+        }
+        val onHidingPlaceTapped = { place: HidingPlace ->
+            val cat = vm.behaviorFlow.value
+            if (cat.hide == null || HideRules.canLook(cat)) {
+                shaking = place
+                taps++
+            }
+            vm.onHidingPlaceTapped(place)
+        }
+        Scene(state, layout, bowl, poops, dragController.inFlight?.item, loved, shaking, frame, scale)
 
         val behavior = state.behavior
         if (pet != null && behavior != null) {
-            // In their own box so zIndex only orders the two against each other.
+            // In their own box so zIndex only orders these against each other.
             Box(Modifier.fillMaxSize()) {
-                CatTouchTarget(pet, state.mood, layout, behavior) {
-                    vm.onCatHeld()
-                    if (vm.behaviorFlow.value.lure == null) pettings++
+                HidingTargets(layout, isPlaying = behavior.hide != null, onTap = onHidingPlaceTapped)
+                if (behavior.state.canBeTouched) {
+                    CatTouchTarget(
+                        pet = pet,
+                        mood = state.mood,
+                        layout = layout,
+                        behavior = behavior,
+                        onHold = {
+                            vm.onCatHeld()
+                            if (!vm.isPlaying) pettings++
+                        },
+                        // The cat's touch area is bigger than the cat, and shouldn't get in the way of what is behind it.
+                        onTap = { at -> layout.hidingPlaceBeside(vm.behaviorFlow.value.position, at)?.let(onHidingPlaceTapped) },
+                    )
                 }
                 BowlTouchTarget(
                     layout = layout,
@@ -161,6 +193,7 @@ fun PetScreen(
                     onDragEnd = vm::onBowlDragEnded,
                 )
             }
+            Eyelids(shut = behavior.state == CatState.Counting, layout, scale)
             CatSpeechBubble(state.activePhrase, vm::dismissPhrase, layout, behavior, scale)
             BuzzWhenCaught(behavior.state)
         }
@@ -194,6 +227,7 @@ fun PetScreen(
                         }
                     }
                 },
+                onPickUp = vm::onItemPickedUp,
                 onMousePickUp = { vm.onMousePickedUp(rodTipFor(it)) },
                 onMouseMove = { vm.onMouseMoved(rodTipFor(it)) },
                 onMouseRelease = vm::onMouseReleased,
@@ -225,11 +259,11 @@ private fun PlaySounds(
     }
 }
 
-/** The player feels the cat grab the mouse. */
+/** The player feels the cat grab the mouse, or jump out of its hiding place. */
 @Composable
 private fun BuzzWhenCaught(state: CatState) {
     val haptics = LocalHapticFeedback.current
-    val caught = state == CatState.Caught
+    val caught = state == CatState.Caught || state == CatState.Found
     LaunchedEffect(caught) {
         if (caught) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
     }
@@ -253,12 +287,20 @@ private fun Scene(
     poops: List<ArtPoint>,
     dragging: Item?,
     loved: Boolean,
+    shaking: HidingPlace?,
     frame: Int,
     scale: Int,
 ) {
     val room = rememberRoomArt(layout, state.timeOfDay)
     val bedBack = rememberArt(R.drawable.bed_back)
     val bedFront = rememberArt(R.drawable.bed_front)
+    val furniture =
+        listOf(
+            Triple(rememberArt(R.drawable.curtain_left), layout.leftCurtain, HidingPlace.LeftCurtain),
+            Triple(rememberArt(R.drawable.curtain_right), layout.rightCurtain, HidingPlace.RightCurtain),
+            Triple(rememberArt(R.drawable.plant), layout.plant, HidingPlace.Plant),
+            Triple(rememberArt(R.drawable.cat_tree), layout.catTree, HidingPlace.Cubby),
+        )
     val poop = rememberArt(R.drawable.poop)
     val yarn = rememberArt(R.drawable.yarn)
     val shadow = rememberArt(if (state.stage == GrowthStage.BABY) R.drawable.shadow_small else R.drawable.shadow)
@@ -270,12 +312,14 @@ private fun Scene(
     val foodInBowl = state.world.bowlFilled || catState == CatState.Eating
     val bowl = rememberArt(if (foodInBowl) R.drawable.bowl_full else R.drawable.bowl)
     val catFacing = behavior?.facing ?: Direction.SOUTH
-    val animation = CatAnimations.forState(catState, state.stage, state.mood, loved, catFacing)
+    val moving = behavior != null && (behavior.position != behavior.target || behavior.hide?.behind == true)
+    val animation = CatAnimations.forState(catState, state.stage, state.mood, loved, catFacing, moving)
     val catSheet = rememberArt(animation.sheet.resId)
     val catFrame = rememberSpriteFrame(animation)
     val facing = CatAnimations.facingFor(catState, catFacing)
     val particles =
         CatEffects.particles(catState, state.mood, state.stage, loved, frame).map { it to rememberArt(it.resId) }
+    val tell = rememberTell(behavior?.hide, state.stage)
 
     Canvas(Modifier.fillMaxSize()) {
         drawRoom(room, frame, scale)
@@ -292,6 +336,29 @@ private fun Scene(
             sprites += SceneSprite(baseline) { drawArt(image, at.x, at.y, scale, srcOffset, srcSize) }
         }
 
+        for ((image, at, place) in furniture) {
+            val shake = if (place == shaking) frame % 2 * 2 - 1 else 0
+            val shaken = ArtPoint(at.x + shake, at.y)
+            val isCurtain = place == HidingPlace.LeftCurtain || place == HidingPlace.RightCurtain
+            if (isCurtain && place == tell?.place) {
+                // Only the lower half stirs.
+                val still = image.height / 2
+                add(image, shaken, layout.hidingBaseline(place), srcSize = IntSize(image.width, still))
+                add(
+                    image,
+                    ArtPoint(shaken.x + frame / 2 % 2, shaken.y + still),
+                    layout.hidingBaseline(place),
+                    IntOffset(0, still),
+                    IntSize(image.width, image.height - still),
+                )
+            } else {
+                add(image, shaken, layout.hidingBaseline(place))
+            }
+        }
+        if (tell != null && tell.place != HidingPlace.Cubby) {
+            val justBehind = layout.hidingBaseline(tell.place) - 1
+            add(tell.image, tellAt(layout, tell.place), justBehind, tell.srcOffset, IntSize(TELL_SIZE, TELL_SIZE))
+        }
         add(bedBack, layout.bed, layout.bed.y + 14)
         add(bedFront, layout.bed, layout.bed.y + 34)
         add(bowl, bowlAt, bowlAt.y + HabitatLayout.BOWL_BASELINE)
@@ -305,13 +372,17 @@ private fun Scene(
             val size = HabitatLayout.YARN_SIZE
             add(yarn, at, at.y + size, IntOffset(roll * size, 0), IntSize(size, size))
         }
-        if (state.pet != null && behavior != null) {
+        if (state.pet != null && behavior != null && catState != CatState.Hidden) {
             // A leaping cat rises off the floor, but keeps its shadow and its place in the depth order there.
             val at = layout.art(behavior.position)
             val inAir = layout.art(behavior.liftedPosition)
+            val feet = at.y + HabitatLayout.FEET_Y
+            val behind = behavior.hide?.takeIf { it.behind }?.let { layout.hidingBaseline(it.place) - 1 }
             sprites +=
-                SceneSprite(at.y + HabitatLayout.FEET_Y) {
-                    if (catState != CatState.Lying) drawArt(shadow, at.x + (HabitatLayout.CELL - shadow.width) / 2, at.y + 56, scale)
+                SceneSprite(minOf(feet, behind ?: feet)) {
+                    if (catState != CatState.Lying && behind == null) {
+                        drawArt(shadow, at.x + (HabitatLayout.CELL - shadow.width) / 2, at.y + 56, scale)
+                    }
                     drawArt(
                         catSheet,
                         inAir.x,
@@ -327,12 +398,21 @@ private fun Scene(
 
         drawRoomLight(room, frame, scale)
 
+        // Eyes shine in the dark.
+        if (tell?.place == HidingPlace.Cubby) {
+            val at = tellAt(layout, tell.place)
+            drawArt(tell.image, at.x, at.y, scale, tell.srcOffset, IntSize(TELL_SIZE, TELL_SIZE))
+        }
+
         // Feedback stays above the lighting so it reads at night too.
         if (behavior != null && state.pet != null) {
             val at = layout.art(behavior.liftedPosition)
             for ((p, image) in particles) drawArt(image, at.x + p.x, at.y + p.y, scale, alpha = p.alpha)
         }
-        for (spot in dropHints(dragging, bowlAt, poops, behavior?.let { layout.art(it.position) }, state.stage)) {
+        val hints =
+            dropHints(dragging, bowlAt, poops, behavior?.let { layout.art(it.position) }, state.stage) +
+                listOfNotNull(hidingHint(layout, frame / AMBIENT_FPS).takeIf { behavior?.hide == null && dragging == null })
+        for (spot in hints) {
             repeat(3) { i ->
                 val x = spot.x + listOf(-2, 22, 10)[i]
                 val y = spot.y + listOf(2, 8, -5)[i]
@@ -364,9 +444,12 @@ private fun CatTouchTarget(
     layout: HabitatLayout,
     behavior: CatBehavior,
     onHold: () -> Unit,
+    onTap: (at: Position) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
     val currentOnHold by rememberUpdatedState(onHold)
+    val currentOnTap by rememberUpdatedState(onTap)
+    val currentPosition by rememberUpdatedState(behavior.position)
     Box(
         Modifier
             .zIndex((layout.art(behavior.position).y + HabitatLayout.FEET_Y).toFloat())
@@ -390,6 +473,7 @@ private fun CatTouchTarget(
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         currentOnHold()
                     },
+                    onTap = { currentOnTap(Position(currentPosition.x + it.x.toDp().value, currentPosition.y + it.y.toDp().value)) },
                 )
             },
     )
@@ -529,6 +613,7 @@ private fun DraggableTray(
     poops: List<ArtPoint>,
     controller: DragController,
     onDrop: (DropTarget) -> Unit,
+    onPickUp: () -> Unit,
     onMousePickUp: (finger: Position) -> Unit,
     onMouseMove: (finger: Position) -> Unit,
     onMouseRelease: (cancelled: Boolean) -> Unit,
@@ -543,6 +628,7 @@ private fun DraggableTray(
     val currentCat by rememberUpdatedState(cat)
     val currentPoops by rememberUpdatedState(poops)
     val currentOnDrop by rememberUpdatedState(onDrop)
+    val currentOnPickUp by rememberUpdatedState(onPickUp)
     val currentOnMousePickUp by rememberUpdatedState(onMousePickUp)
     val currentOnMouseMove by rememberUpdatedState(onMouseMove)
     val currentOnMouseRelease by rememberUpdatedState(onMouseRelease)
@@ -562,6 +648,7 @@ private fun DraggableTray(
                             slotRects.entries.firstOrNull { (_, rect) -> rect.contains(start) }?.key
                                 ?: return@awaitEachGesture
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        currentOnPickUp()
                         controller.start(item, previewCenterFor(start))
                         if (item == Item.Mouse) currentOnMousePickUp(start)
                         down.consume()

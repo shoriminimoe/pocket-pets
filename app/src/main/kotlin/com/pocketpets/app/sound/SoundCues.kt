@@ -3,6 +3,7 @@ package com.pocketpets.app.sound
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.behavior.CatBehavior
 import com.pocketpets.app.domain.behavior.CatState
+import com.pocketpets.app.domain.behavior.HideGame
 
 /** A sound to play now. A higher [rate] plays it faster and higher. */
 data class SoundCue(
@@ -23,6 +24,9 @@ object SoundCues {
             buildList {
                 if (before.lure == null && after.lure != null) add(Sound.Squeak)
                 if (before.state != after.state) addAll(entering(after.state))
+                addAll(hiding(before.hide, after.hide))
+                // A cat that just won trills instead.
+                if (contains(Sound.Rustle) && after.state == CatState.Hidden) add(Sound.Giggle)
             }
         return sounds.map { SoundCue(it, if (it.isVoice) voiceOf(stage) else 1f) }
     }
@@ -34,6 +38,19 @@ object SoundCues {
             CatState.Leaping -> listOf(Sound.Leap)
             CatState.Landed -> listOf(Sound.Thump)
             CatState.Caught -> listOf(Sound.Squeak, Sound.Trill)
+            CatState.Hidden -> listOf(Sound.Giggle)
+            CatState.Found, CatState.Won -> listOf(Sound.Trill)
+            else -> emptyList()
+        }
+
+    private fun hiding(
+        before: HideGame?,
+        after: HideGame?,
+    ): List<Sound> =
+        when {
+            before == null || after == null -> emptyList()
+            after.pawsteps > before.pawsteps -> listOf(Sound.Scamper)
+            after.wrongGuesses > before.wrongGuesses -> listOf(Sound.Rustle)
             else -> emptyList()
         }
 

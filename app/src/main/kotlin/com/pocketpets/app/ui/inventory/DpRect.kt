@@ -12,5 +12,5 @@ data class DpRect(
     val right: Float,
     val bottom: Float,
 ) {
-    fun contains(p: Position): Boolean = p.x in left..right && p.y in top..bottom
+    operator fun contains(p: Position): Boolean = p.x in left..right && p.y in top..bottom
 }

@@ -13,6 +13,8 @@ object StatAdjustments {
     private const val GROOM_HAPPINESS = 2f
     private const val LEAP_HAPPINESS = 2f
     private const val LEAP_ENERGY = 1f
+    private const val HIDING_HAPPINESS = 5f
+    private const val HIDING_ENERGY = 1f
 
     /** Leaps past this many in a round are just for fun. */
     private const val MAX_PAID_LEAPS = 10
@@ -46,10 +48,18 @@ object StatAdjustments {
         leaps: Int,
     ): Pet {
         val paid = leaps.coerceAtMost(MAX_PAID_LEAPS)
-        val energy = pet.stats.energy
-        val rested = (energy - paid * LEAP_ENERGY).coerceAtLeast(minOf(energy, PLAY_MIN_ENERGY))
-        val played = pet.raise(happiness = paid * LEAP_HAPPINESS)
-        return played.copy(stats = played.stats.copy(energy = rested))
+        return pet.raise(happiness = paid * LEAP_HAPPINESS).tire(paid * LEAP_ENERGY)
+    }
+
+    /** One game of hide and seek, in which the cat came out [rounds] times. */
+    fun hideAndSeek(
+        pet: Pet,
+        rounds: Int,
+    ): Pet = pet.raise(happiness = rounds * HIDING_HAPPINESS).tire(rounds * HIDING_ENERGY)
+
+    private fun Pet.tire(energy: Float): Pet {
+        val left = (stats.energy - energy).coerceAtLeast(minOf(stats.energy, PLAY_MIN_ENERGY))
+        return copy(stats = stats.copy(energy = left))
     }
 
     private fun Pet.raise(

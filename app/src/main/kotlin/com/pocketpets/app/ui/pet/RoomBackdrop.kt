@@ -127,8 +127,6 @@ private fun paintShell(
     put(R.drawable.picture, layout.picture)
     put(R.drawable.shelf, layout.shelf)
     put(if (time.isDark) R.drawable.night_light_on else R.drawable.night_light, layout.nightLight)
-    put(R.drawable.plant, layout.plant)
-    put(R.drawable.cat_tree, layout.catTree)
     put(R.drawable.rug, layout.rug)
     paintWindowLight(canvas, layout, time)
     return out

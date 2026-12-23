@@ -14,6 +14,8 @@ import com.pocketpets.app.domain.behavior.CatBehavior
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.HabitatBounds
 import com.pocketpets.app.domain.behavior.HabitatWorld
+import com.pocketpets.app.domain.behavior.HideResult
+import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.domain.behavior.Hunter
 import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
@@ -82,7 +84,7 @@ class PetViewModel(
     private val _world: MutableStateFlow<HabitatWorld> = MutableStateFlow(HabitatWorld())
     val world: StateFlow<HabitatWorld> = _world.asStateFlow()
 
-    private val engine = BehaviorEngine(currentMood, _world, clock, rng, onRoundOver = ::onRoundOver)
+    private val engine = BehaviorEngine(currentMood, _world, clock, rng, onRoundOver = ::onRoundOver, onHideOver = ::onHideOver)
 
     /**
      * The cat's behaviour, without setting it in motion. `internal` and mutable
@@ -204,7 +206,7 @@ class PetViewModel(
         while (true) {
             delay(120_000L)
             val st = state.value
-            if (st.pet != null && currentPhrase.value == null && !isMouseOut) {
+            if (st.pet != null && currentPhrase.value == null && !isPlaying) {
                 currentPhrase.value = speech.random(st.mood, rng)
             }
         }
@@ -335,15 +337,36 @@ class PetViewModel(
 
     /** Petting, which a cat has no time for while it is playing. */
     fun onCatHeld() {
-        if (!isMouseOut) withActive { repo.pet(it) }
+        if (!isPlaying) withActive { repo.pet(it) }
     }
 
-    private val isMouseOut get() = behaviorFlow.value.lure != null
+    /** The cat is in the middle of a game with the player. */
+    val isPlaying: Boolean get() = behaviorFlow.value.let { it.lure != null || it.hide != null }
+
+    /** Tapping any hiding place starts hide and seek. During a game, it looks there. */
+    fun onHidingPlaceTapped(place: HidingPlace) {
+        if (behaviorFlow.value.hide != null) {
+            engine.guess(place)
+        } else if (engine.startHiding()) {
+            dismissPhrase()
+        }
+    }
+
+    /** Anything from the tray is more interesting than hiding. */
+    fun onItemPickedUp() = engine.stopHiding()
+
+    /** Credits the pet that hid, and lets it have the last word if it is still here. */
+    private fun onHideOver(game: HideResult) {
+        scope.launch { repo.hideAndSeek(game.petId, game.rounds) }
+        if (!game.interrupted && game.petId == state.value.pet?.id) {
+            currentPhrase.value = speech.afterHiding(game.foundFirstTry).random(rng)
+        }
+    }
 
     /** The player holds the rod with its tip at [rodTip], in the same dp as the cat's position. */
     fun onMousePickedUp(rodTip: Position) {
-        dismissPhrase()
         engine.pickUpMouse(rodTip)
+        dismissPhrase()
     }
 
     fun onMouseMoved(rodTip: Position) = engine.moveMouse(rodTip)
