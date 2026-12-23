@@ -539,7 +539,7 @@ class ScreenRenderTest {
 
     @Test
     fun settings() {
-        val vm = SettingsViewModel(SettingsDataStore(ApplicationProvider.getApplicationContext()))
+        val vm = SettingsViewModel(SettingsDataStore(ApplicationProvider.getApplicationContext<Context>()))
         render("settings", afterStart = { Thread.sleep(200) }) { SettingsScreen(vm, onBack = {}) }
     }
 
