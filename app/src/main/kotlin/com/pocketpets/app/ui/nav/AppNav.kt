@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.SavedStateHandle
@@ -58,6 +59,16 @@ fun AppNav() {
             GameSounds(isOn = { soundsOn.value }, isPhoneSilent = context::isPhoneSilent, out = container.speaker)
         }
 
+    // Followed once, or it would undo a switch to another pet on every return to the room.
+    val deepLinkId = LocalDeepLinkPetId.current
+    var followed by rememberSaveable { mutableStateOf<Long?>(null) }
+    LaunchedEffect(deepLinkId) {
+        if (deepLinkId != null && deepLinkId != followed) {
+            followed = deepLinkId
+            container.petRepository.setActive(deepLinkId)
+        }
+    }
+
     // Decided once, when the first read lands. Until then the themed window
     // background shows, rather than a flash of the adoption screen.
     val start by produceState<String?>(initialValue = null, container) {
@@ -89,10 +100,6 @@ fun AppNav() {
             composable("pet") { entry ->
                 var sheetOpen by remember { mutableStateOf(false) }
                 var cabinetOpen by remember { mutableStateOf(false) }
-                val deepLinkId = LocalDeepLinkPetId.current
-                LaunchedEffect(deepLinkId) {
-                    if (deepLinkId != null) container.petRepository.setActive(deepLinkId)
-                }
                 val petVm: PetViewModel =
                     viewModel(
                         factory =

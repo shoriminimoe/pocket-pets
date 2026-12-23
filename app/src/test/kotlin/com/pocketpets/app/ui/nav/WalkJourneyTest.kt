@@ -1,11 +1,13 @@
 package com.pocketpets.app.ui.nav
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import com.pocketpets.app.LocalDeepLinkPetId
 import com.pocketpets.app.PocketPetsApp
 import com.pocketpets.app.data.db.CarriedFindEntity
 import com.pocketpets.app.di.AppContainer
@@ -143,5 +145,23 @@ class WalkJourneyTest : ScreenTest() {
             ).isEqualTo("Marble")
         }
         assertThat(finds()).isEmpty()
+    }
+
+    @Test fun `a notification only picks the pet once, so another one can go for a walk`() {
+        val other = runBlocking { container.petRepository.adopt("Marmalade", Species.CAT) }
+        render("journey_deep_link", afterStart = {
+            waitFor("Biscuit") { sees("Biscuit") }
+            runBlocking { container.petRepository.setActive(other) }
+            waitFor("Marmalade") { sees("Marmalade") }
+            goOut()
+            click("Go home")
+            waitFor("living room") { sees("Lead") }
+            idle(1_000)
+            Thread.sleep(50)
+            idle(500)
+            assertThat(sees("Marmalade")).isTrue()
+        }) {
+            CompositionLocalProvider(LocalDeepLinkPetId provides cat) { AppNav() }
+        }
     }
 }
