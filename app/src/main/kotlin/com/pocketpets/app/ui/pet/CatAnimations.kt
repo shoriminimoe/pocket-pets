@@ -148,6 +148,10 @@ object CatAnimations {
                 if (moving) set.leap(Direction.EAST) else set.loved
             }
 
+            CatState.Won -> {
+                if (moving) set.leap(Direction.EAST) else set.play
+            }
+
             CatState.StrollingOut -> {
                 if (moving) set.walk else set.sit
             }

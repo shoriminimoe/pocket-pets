@@ -639,7 +639,24 @@ class ScreenRenderTest {
     ): (CatBehavior) -> CatBehavior =
         { b ->
             val found = b.hide?.copy(rounds = 1, tellUntil = null)
-            val out = b.copy(state = state, stateUntil = noon + (1_500 - ms).milliseconds, hide = found)
+            val out =
+                b.copy(
+                    state = state,
+                    stateUntil =
+                        noon +
+                            (
+                                (
+                                    if (state ==
+                                        CatState.Won
+                                    ) {
+                                        2_500
+                                    } else {
+                                        1_500
+                                    }
+                                ) - ms
+                            ).milliseconds,
+                    hide = found,
+                )
             HideRules.tick(out, noon, layout.catBounds, layout.anchors, Random(1))
         }
 
@@ -649,6 +666,13 @@ class ScreenRenderTest {
             for (ms in listOf(100, 200, 900)) {
                 renderHiding("hide_found_${place}_$ms", place, change = comingOut(CatState.Found, ms, phone(GrowthStage.ADULT)))
             }
+        }
+    }
+
+    @Test
+    fun `the cat celebrates a win`() {
+        for (ms in listOf(100, 900)) {
+            renderHiding("hide_won_$ms", HidingPlace.LeftCurtain, change = comingOut(CatState.Won, ms, phone(GrowthStage.ADULT)))
         }
     }
 
@@ -678,17 +702,19 @@ class ScreenRenderTest {
             tap(middleOf(HidingPlace.LeftCurtain))
             idle(2_600)
             assertThat(vm.behaviorFlow.value.state).isEqualTo(CatState.Hidden)
-            val place =
-                vm.behaviorFlow.value.hide!!
-                    .place
 
-            tap(middleOf(HidingPlace.entries.first { it != place }))
+            fun place() = checkNotNull(vm.behaviorFlow.value.hide).place
+
+            tap(middleOf(HidingPlace.entries.first { it != place() }))
             val wrong = vm.behaviorFlow.value
             assertThat(wrong.state).isEqualTo(CatState.Hidden)
             assertThat(wrong.hide?.wrongGuesses).isEqualTo(1)
-            assertThat(wrong.hide?.tellUntil).isNull()
+            assertThat(wrong.hide?.tellUntil).isNotNull()
 
-            tap(middleOf(place))
+            tap(middleOf(place()))
+            assertThat(vm.behaviorFlow.value.state).isEqualTo(CatState.Hidden)
+            idle(800)
+            tap(middleOf(place()))
             assertThat(vm.behaviorFlow.value.state).isEqualTo(CatState.Found)
         }
 

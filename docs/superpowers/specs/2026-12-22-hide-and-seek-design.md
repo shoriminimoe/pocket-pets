@@ -1,7 +1,7 @@
 # Hide and seek
 
 **Date:** 2026-12-22
-**Status:** Approved 2026-12-22. Changed after the first playtest the same day: no box in the living room, any hiding place starts the game, and it is harder.
+**Status:** Approved 2026-12-22. Changed after the first playtest the same day: no box in the living room, any hiding place starts the game, and it is harder. Changed again after the second: the cat moves after every wrong guess, and wins a round after three.
 **Issue:** #104 (part of #98)
 **Goal:** The second real game with the cat: it hides somewhere in the living room, something gives it away, and you find it.
 
@@ -23,8 +23,8 @@ Tap any hiding place to play: the plant, a curtain or the cat tree.
 |---|---|
 | Start | The screen closes like a pair of eyes, and paws scamper off. After about 2 seconds the eyes open and the cat is gone. |
 | Hidden | A muffled "mrrp", then stillness. Every few seconds something gives the cat away for a moment. |
-| Wrong guess | The place you tapped rustles and shakes: nobody there. The cat giggles, but gives nothing away. |
-| Every second wrong guess in a round | The cat sneaks to another place. Its paws are the only clue. |
+| Wrong guess | The place you tapped rustles and shakes: nobody there. The cat giggles and shows for a moment where it was (0.7 s: its tail, paws or eyes), then its paws scamper to another place. |
+| Third wrong guess in a round | The cat wins: it leaps out from where it was and prances for 2.5 seconds. That counts as a round too. |
 | Found | The cat leaps out with a trill, very pleased with itself, and the phone buzzes. A second and a half later the eyes close for the next round. |
 | Not found | After a minute the cat gets bored and strolls out, smug. That counts as a round too. |
 | After 3 rounds | It has its say, and life goes on. |
@@ -47,7 +47,7 @@ Four places. It never picks the same one twice in a row.
 | 2 | 0.7 s | 9 to 11 s |
 | 3 | 0.5 s | 12 to 14 s |
 
-The same wait comes before the first giveaway of a round. After 30 seconds any round gets easy (1.2 s, every 2 to 3 s), so nobody gets stuck. Until then wrong guesses don't help, and the sneaking keeps you from simply tapping all four. The first version was much easier, and too easy.
+The same wait comes before the first giveaway of a round. After 30 seconds any round gets easy (1.2 s, every 2 to 3 s), so nobody gets stuck. A guess doesn't count while the cat shows where it was. As it moves after every wrong guess and you only get three, you can't simply tap all four. The first version was much easier, and too easy.
 
 ### Stopping
 
@@ -134,7 +134,7 @@ Two new ones: a **rustle** for a wrong guess, and a **muffled giggle**. The scam
 
 Tests first, as `CLAUDE.md` asks.
 
-- **Rules:** never the same place twice in a row, the pace of each round, nothing given away by a wrong guess, sneaking after every second one, easier after 30 seconds, bored after a minute, three rounds and out, works from every state except eating.
+- **Rules:** never the same place twice in a row, the pace of each round, moving after every wrong guess, a win for the cat after three in a round, easier after 30 seconds, bored after a minute, three rounds and out, works from every state except eating.
 - **Game:** rewards and limits, energy never pushed below 30, one write, the right pet credited after a switch, tray items end it, and a game left open in the background carries on properly.
 - **Layout:** the target rules above, for every stage and for narrow, normal and landscape windows.
 - **Pictures** (`ScreenRenderTest`): the new room by day, at night and in landscape; closing eyes; every giveaway for a kitten and for an adult; a wrong guess; the leap out.

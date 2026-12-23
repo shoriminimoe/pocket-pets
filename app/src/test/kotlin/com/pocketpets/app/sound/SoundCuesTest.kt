@@ -128,4 +128,10 @@ class SoundCuesTest {
         val before = hiding(CatState.Hidden, HideGame(HidingPlace.Plant, wrongGuesses = 2, pawsteps = 3))
         assertThat(sounds(before, sneaked)).containsExactly(Sound.Scamper)
     }
+
+    @Test fun `a cat that wins trills instead of giggling`() {
+        val before = hiding(CatState.Hidden, HideGame(HidingPlace.Plant, wrongGuesses = 2))
+        val won = hiding(CatState.Won, HideGame(HidingPlace.Plant, rounds = 1, wrongGuesses = 3))
+        assertThat(sounds(before, won)).containsExactly(Sound.Rustle, Sound.Trill)
+    }
 }

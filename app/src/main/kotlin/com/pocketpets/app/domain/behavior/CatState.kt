@@ -41,6 +41,9 @@ enum class CatState(
     /** Jumps out of its hiding place, pleased with itself. */
     Found(momentary = true),
 
+    /** Fooled the player too often in one round, and jumps out to celebrate. */
+    Won(momentary = true),
+
     /** Nobody found it, so it comes out by itself. */
     StrollingOut(momentary = true),
 }

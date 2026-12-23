@@ -37,4 +37,10 @@ class CatEffectsTest {
     @Test fun `a cat that was found sings`() {
         assertThat(pictures(CatState.Found, Mood.SAD)).containsExactly(R.drawable.fx_note)
     }
+
+    @Test fun `a cat that wins sings louder than one that was found`() {
+        fun notes(state: CatState) = CatEffects.particles(state, Mood.SAD, GrowthStage.ADULT, loved = false, frame = 5)
+        assertThat(notes(CatState.Won).map { it.resId }.toSet()).containsExactly(R.drawable.fx_note)
+        assertThat(notes(CatState.Won).size).isGreaterThan(notes(CatState.Found).size)
+    }
 }

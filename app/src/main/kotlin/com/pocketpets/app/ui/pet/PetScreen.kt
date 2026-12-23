@@ -62,6 +62,7 @@ import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.behavior.CatBehavior
 import com.pocketpets.app.domain.behavior.CatState
+import com.pocketpets.app.domain.behavior.HideRules
 import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.speech.Phrase
@@ -154,7 +155,8 @@ fun PetScreen(
             shaking = null
         }
         val onHidingPlaceTapped = { place: HidingPlace ->
-            if (vm.behaviorFlow.value.state != CatState.Counting) {
+            val cat = vm.behaviorFlow.value
+            if (cat.hide == null || HideRules.canLook(cat)) {
                 shaking = place
                 taps++
             }

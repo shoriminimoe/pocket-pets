@@ -70,9 +70,9 @@ While the player holds the mouse, `CatBehavior.lure` is set and `CatBehaviorRule
 
 Tapping any hiding place starts a game: `CatBehavior.hide` is set, and `CatBehaviorRules.tick` hands over to `HideRules` until three rounds are done. How hard it is depends only on the constants in that file.
 
-- Every part of a round (`Counting`, `Hidden`, `Found`, `StrollingOut`) is timed by `stateUntil`. The game counts itself in `HideGame`, for the same reason as `hunt`, and `BehaviorEngine` hands each game to `onHideOver` exactly once.
+- Every part of a round (`Counting`, `Hidden`, `Found`, `Won`, `StrollingOut`) is timed by `stateUntil`. The game counts itself in `HideGame`, for the same reason as `hunt`, and `BehaviorEngine` hands each game to `onHideOver` exactly once.
 - `HidingPlace` says where the cat is; its coordinates come from `HabitatLayout` through `Anchors.hidingSpots`, so a game survives a rotation. `hidingTargets` is what can be tapped, at least 48 dp each way.
-- A wrong guess gives nothing away, and after every second one in a round the cat sneaks to another place (`sneaksAt`), so tapping them all in turn doesn't work.
+- A wrong guess shows where the cat was, and then it moves to another place (`sneaksAt`). Guesses don't count until it has moved (`HideRules.canLook`). The third in a round is a win for the cat.
 - A hidden cat isn't drawn. `HideAndSeek.kt` draws what gives it away (`tell_*.png`), just behind the furniture.
 - Only one game at a time: anything picked up from the tray ends hide and seek first.
 
