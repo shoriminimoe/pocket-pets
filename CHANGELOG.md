@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.0](https://github.com/shoriminimoe/pocket-pets/compare/v0.6.2...v0.7.0) (2026-12-23)
+
+
+### Features
+
+* play sounds while the cat hunts the mouse ([74f29bd](https://github.com/shoriminimoe/pocket-pets/commit/74f29bd8923dddf9cccd929d5294acbd1f49b765))
+
+
+### Bug Fixes
+
+* keep the hills outside the window still ([#109](https://github.com/shoriminimoe/pocket-pets/issues/109)) ([cf969d2](https://github.com/shoriminimoe/pocket-pets/commit/cf969d2cc70525bf1930c0d667bb301b9bce595d))
+* let a cat settle again right after the mouse is tapped ([a45dcc6](https://github.com/shoriminimoe/pocket-pets/commit/a45dcc600167d1b586c201a705767926b9a16157))
+* start with default settings when the settings file is damaged ([045705b](https://github.com/shoriminimoe/pocket-pets/commit/045705b7d18375d3a2ef77fe372b8ccee374fa80))
+
 ## [0.6.2](https://github.com/shoriminimoe/pocket-pets/compare/v0.6.1...v0.6.2) (2026-12-22)
 
 
