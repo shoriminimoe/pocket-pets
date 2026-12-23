@@ -152,4 +152,11 @@ class DropTargetsTest {
         val out = dropTargetAt(nearBottom, Item.Toy, playAreaRect, bowlRect, poopRects, catRect)
         assertThat(out).isEqualTo(DropTarget.Floor(nearBottom))
     }
+
+    @Test
+    fun `the mouse can't be dropped on anything`() {
+        for ((x, y) in listOf(bowlRect.center(), poopRects[0].center(), catRect.center(), playAreaRect.center())) {
+            assertThat(resolve(Item.Mouse, x, y)).isNull()
+        }
+    }
 }

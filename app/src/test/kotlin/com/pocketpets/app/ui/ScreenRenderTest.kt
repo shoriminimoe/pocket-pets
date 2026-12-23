@@ -29,9 +29,12 @@ import com.pocketpets.app.domain.PetStats
 import com.pocketpets.app.domain.Species
 import com.pocketpets.app.domain.behavior.CatBehaviorRules
 import com.pocketpets.app.domain.behavior.CatState
+import com.pocketpets.app.domain.behavior.Lure
 import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.speech.CatSpeech
+import com.pocketpets.app.sound.Sound
+import com.pocketpets.app.sound.SoundPlayer
 import com.pocketpets.app.testing.FakeClock
 import com.pocketpets.app.ui.adopt.AdoptPetScreen
 import com.pocketpets.app.ui.adopt.AdoptViewModel
@@ -44,6 +47,7 @@ import com.pocketpets.app.ui.pixel.pixelScaleFor
 import com.pocketpets.app.ui.select.PetList
 import com.pocketpets.app.ui.settings.SettingsScreen
 import com.pocketpets.app.ui.settings.SettingsViewModel
+import com.pocketpets.app.ui.sprite.Direction
 import com.pocketpets.app.ui.theme.PocketPetsTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -59,6 +63,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -112,6 +117,7 @@ class ScreenRenderTest {
         private val pet: Pet,
     ) : PetRepo {
         var groomed = 0
+        val rounds = mutableListOf<Int>()
 
         override fun observeActive(): Flow<Pet?> = flowOf(pet)
 
@@ -134,6 +140,13 @@ class ScreenRenderTest {
 
         override suspend fun talk(id: Long) = Unit
 
+        override suspend fun play(
+            id: Long,
+            leaps: Int,
+        ) {
+            rounds += leaps
+        }
+
         override suspend fun groom(id: Long) {
             groomed++
         }
@@ -149,6 +162,12 @@ class ScreenRenderTest {
     }
 
     private lateinit var activity: ComponentActivity
+
+    /** Moves on as far as we idle, for tests in which the cat has to move by itself. */
+    private val looperClock =
+        object : Clock {
+            override fun now() = noon + SystemClock.uptimeMillis().milliseconds
+        }
 
     private fun render(
         name: String,
@@ -188,11 +207,12 @@ class ScreenRenderTest {
         pet: Pet,
         now: Instant = noon,
         repo: FakeRepo = FakeRepo(pet),
+        clock: Clock = FakeClock(now),
         afterStart: (PetViewModel) -> Unit = {},
     ) {
         // Cancelled by hand: nothing clears a ViewModel built outside a store.
         val scope = CoroutineScope(SupervisorJob() + Handler(Looper.getMainLooper()).asCoroutineDispatcher())
-        val vm = PetViewModel(repo, FakeClock(now), TimeZone.UTC, CatSpeech, Random(4), scope)
+        val vm = PetViewModel(repo, clock, TimeZone.UTC, CatSpeech, Random(4), scope)
         try {
             render(name, afterStart = { afterStart(vm) }, check = { assertCatDrawn(vm, it) }) {
                 PetScreen(vm, onOpenSettings = {}, onOpenSelector = {})
@@ -242,6 +262,29 @@ class ScreenRenderTest {
             vm.behaviorFlow.value = vm.behaviorFlow.value.copy(state = CatState.Playing, position = spot)
         }
 
+    /** Draws the cat on the rug in a state that only lasts a moment in the game. */
+    private fun renderPose(
+        name: String,
+        days: Int,
+        state: CatState,
+        facing: Direction,
+        lift: Float = 0f,
+    ) = renderPet(name, pet(days)) { vm ->
+        vm.behaviorFlow.value = vm.behaviorFlow.value.copy(state = state, facing = facing, lift = lift)
+    }
+
+    @Test
+    fun `adult running`() = renderPose("pet_adult_running", 30, CatState.Chasing, Direction.WEST)
+
+    @Test
+    fun `adult leaping`() = renderPose("pet_adult_leaping", 30, CatState.Leaping, Direction.EAST, lift = 60f)
+
+    @Test
+    fun `baby leaping`() = renderPose("pet_baby_leaping", 1, CatState.Leaping, Direction.WEST, lift = 14f)
+
+    @Test
+    fun `adult worn out`() = renderPose("pet_adult_worn_out", 30, CatState.WornOut, Direction.EAST)
+
     @Test
     @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
     fun `landscape phone`() = renderPet("pet_landscape", pet(days = 30))
@@ -277,6 +320,78 @@ class ScreenRenderTest {
         assertThat(repo.groomed).isEqualTo(1)
     }
 
+    /** Dangles the mouse over the rug until the cat has pounced, with the finger still down at the returned spot. */
+    private fun playWithMouse(vm: PetViewModel): ArtPoint {
+        val finger = underPreview(130, 300)
+        carry(from = traySlot(4), to = finger)
+        while ((
+                vm.behaviorFlow.value.hunt
+                    ?.leaps ?: 0
+            ) == 0
+        ) {
+            check(SystemClock.uptimeMillis() - downAt < 20_000) { "the cat never pounced" }
+            idle(100)
+        }
+        return finger
+    }
+
+    @Test
+    fun `the mouse dangles from the finger while it is held`() =
+        renderPet("pet_mouse_held", pet(days = 30), clock = looperClock) { vm ->
+            carry(from = traySlot(4), to = underPreview(150, 250))
+            idle(600)
+            val mouse =
+                phone(GrowthStage.ADULT).art(
+                    vm.behaviorFlow.value.lure!!
+                        .position,
+                )
+            assertThat(mouse.x - 150).isIn(-6..6)
+            assertThat(mouse.y - 250).isIn(-6..6)
+            assertThat(vm.behaviorFlow.value.hunt).isNotNull()
+        }
+
+    @Test
+    fun `letting go puts the mouse away`() {
+        val repo = FakeRepo(pet(days = 30))
+        renderPet("pet_after_play", pet(days = 30), repo = repo, clock = looperClock) { vm ->
+            touch(MotionEvent.ACTION_UP, playWithMouse(vm))
+            assertThat(vm.behaviorFlow.value.lure).isNull()
+            assertThat(vm.state.value.activePhrase).isNotNull()
+        }
+        assertThat(repo.rounds).hasSize(1)
+    }
+
+    @Test
+    fun `a cancelled touch puts the mouse away`() {
+        val repo = FakeRepo(pet(days = 30))
+        renderPet("pet_play_cancelled", pet(days = 30), repo = repo, clock = looperClock) { vm ->
+            touch(MotionEvent.ACTION_CANCEL, playWithMouse(vm))
+            assertThat(vm.behaviorFlow.value.lure).isNull()
+            assertThat(vm.state.value.activePhrase).isNull()
+        }
+        assertThat(repo.rounds).hasSize(1)
+    }
+
+    @Test
+    fun `a cancelled touch drops nothing`() =
+        renderPet("pet_drag_cancelled", pet(days = 30)) { vm ->
+            val bowl = phone(GrowthStage.ADULT).defaultBowl
+            val overBowl = underPreview(bowl.x + 16, bowl.y + 10)
+            carry(from = traySlot(0), to = overBowl)
+            touch(MotionEvent.ACTION_CANCEL, overBowl)
+            assertThat(vm.world.value.bowlFilled).isFalse()
+        }
+
+    @Test
+    fun `adult holding the mouse`() =
+        renderPet("pet_adult_caught", pet(days = 30)) { vm ->
+            val cat = vm.behaviorFlow.value
+            val paws = phone(GrowthStage.ADULT).hunter.pawsEast
+            val mouse = Position(cat.position.x + paws.x, cat.position.y + paws.y)
+            val lure = Lure(rodTip = Position(mouse.x + 60f, mouse.y - 90f), position = mouse)
+            vm.behaviorFlow.value = cat.copy(state = CatState.Caught, facing = Direction.EAST, lure = lure)
+        }
+
     @Test
     fun `bowl can be held and dragged across the floor`() =
         renderPet("pet_bowl_dragged", pet(days = 30)) { vm ->
@@ -288,53 +403,80 @@ class ScreenRenderTest {
             assertThat(moved.y - layout.defaultBowl.y).isIn(-22..-18)
         }
 
-    @Test
-    fun `cat stops walking while the app is in the background`() {
+    /** Runs the pet screen in an app that [test] can leave and come back to. */
+    private fun inApp(
+        sounds: SoundPlayer = SoundPlayer.Silent,
+        test: (PetViewModel, ActivityController<ComponentActivity>) -> Unit,
+    ) {
         val main = Handler(Looper.getMainLooper()).asCoroutineDispatcher()
         val job = SupervisorJob()
-        val scope = CoroutineScope(job + main)
         val recomposer = Recomposer(job + main + LooperFrameClock)
         CoroutineScope(job + main + LooperFrameClock).launch { recomposer.runRecomposeAndApplyChanges() }
-        val looperClock =
-            object : Clock {
-                override fun now() = noon + SystemClock.uptimeMillis().milliseconds
-            }
-        val vm = PetViewModel(FakeRepo(pet(days = 30)), looperClock, TimeZone.UTC, CatSpeech, Random(4), scope)
-        val looper = shadowOf(Looper.getMainLooper())
+        val vm = PetViewModel(FakeRepo(pet(days = 30)), looperClock, TimeZone.UTC, CatSpeech, Random(4), CoroutineScope(job + main))
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         try {
             controller.get().setContent(recomposer) {
-                PocketPetsTheme { PetScreen(vm, onOpenSettings = {}, onOpenSelector = {}) }
+                PocketPetsTheme { PetScreen(vm, onOpenSettings = {}, onOpenSelector = {}, sounds = sounds) }
             }
-            looper.idleFor(Duration.ofMillis(400))
-            // Slow walks need room: start in one corner and head for the other.
-            val room = phone(GrowthStage.ADULT).catBounds
-            val corner = Position(room.minX, room.minY)
-            vm.behaviorFlow.value =
-                vm.behaviorFlow.value.copy(state = CatState.Walking, position = corner, target = Position(room.maxX, room.maxY))
-            looper.idleFor(Duration.ofMillis(500))
-            assertThat(vm.behaviorFlow.value.position).isNotEqualTo(corner)
-
-            controller.pause().stop()
-            // Rewind the walk just before the grace period ends so it can't finish by itself.
-            looper.idleFor(Duration.ofMillis(4_900))
-            vm.behaviorFlow.value =
-                vm.behaviorFlow.value.copy(state = CatState.Walking, position = corner, target = Position(room.maxX, room.maxY))
-            looper.idleFor(Duration.ofMillis(300))
-            val stoppedAt = vm.behaviorFlow.value.position
-            looper.idleFor(Duration.ofMillis(1_000))
-            assertThat(vm.behaviorFlow.value.position).isEqualTo(stoppedAt)
-
-            controller.restart().start().resume()
-            looper.idleFor(Duration.ofMillis(500))
-            assertThat(vm.behaviorFlow.value.position).isNotEqualTo(stoppedAt)
+            idle(400)
+            test(vm, controller)
         } finally {
             controller.destroy()
             job.cancel()
         }
     }
 
-    private fun traySlot(index: Int) = ArtPoint(24 + index * 44, 400 - HabitatLayout.TRAY_HEIGHT + 26)
+    @Test
+    fun `cat stops walking while the app is in the background`() =
+        inApp { vm, app ->
+            // Slow walks need room: start in one corner and head for the other.
+            val room = phone(GrowthStage.ADULT).catBounds
+            val corner = Position(room.minX, room.minY)
+            vm.behaviorFlow.value =
+                vm.behaviorFlow.value.copy(state = CatState.Walking, position = corner, target = Position(room.maxX, room.maxY))
+            idle(500)
+            assertThat(vm.behaviorFlow.value.position).isNotEqualTo(corner)
+
+            app.pause().stop()
+            // Rewind the walk just before the grace period ends so it can't finish by itself.
+            idle(4_900)
+            vm.behaviorFlow.value =
+                vm.behaviorFlow.value.copy(state = CatState.Walking, position = corner, target = Position(room.maxX, room.maxY))
+            idle(300)
+            val stoppedAt = vm.behaviorFlow.value.position
+            idle(1_000)
+            assertThat(vm.behaviorFlow.value.position).isEqualTo(stoppedAt)
+
+            app.restart().start().resume()
+            idle(500)
+            assertThat(vm.behaviorFlow.value.position).isNotEqualTo(stoppedAt)
+        }
+
+    @Test
+    fun `the game is only heard while the app is on screen`() {
+        val heard = mutableListOf<Sound>()
+        inApp(sounds = { heard += it.sound }) { vm, app ->
+            val rodTip = Position(200f, 300f)
+            vm.onMousePickedUp(rodTip)
+            idle(100)
+            assertThat(heard).containsExactly(Sound.Squeak, Sound.Chirp)
+
+            app.pause().stop()
+            vm.onMouseReleased(cancelled = true)
+            idle(100)
+            vm.onMousePickedUp(rodTip)
+            idle(100)
+            assertThat(heard).hasSize(2)
+
+            // What happened in the meantime isn't played late.
+            app.restart().start().resume()
+            vm.onMouseReleased(cancelled = true)
+            idle(100)
+            assertThat(heard).hasSize(2)
+        }
+    }
+
+    private fun traySlot(index: Int) = ArtPoint(20 + index * 104 / 3, 400 - HabitatLayout.TRAY_HEIGHT + 26)
 
     /** Where the finger must be for the lifted preview to be centred on this spot. */
     private fun underPreview(
@@ -342,30 +484,42 @@ class ScreenRenderTest {
         y: Int,
     ) = ArtPoint(x, y + (DRAG_PREVIEW_LIFT_DP / phone(GrowthStage.ADULT).dpPerArt).roundToInt())
 
-    /** One finger down, held, moved in steps and lifted. Points are in art pixels. */
+    private var downAt = 0L
+
+    /** Sends one touch event. [at] is in art pixels. */
+    private fun touch(
+        action: Int,
+        at: ArtPoint,
+    ) {
+        if (action == MotionEvent.ACTION_DOWN) downAt = SystemClock.uptimeMillis()
+        val event = MotionEvent.obtain(downAt, SystemClock.uptimeMillis(), action, at.x * 6f, at.y * 6f, 0)
+        activity.dispatchTouchEvent(event)
+        event.recycle()
+        idle(20)
+    }
+
+    private fun idle(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+
+    /** One finger down, held and moved in steps, but not lifted. Points are in art pixels. */
+    private fun carry(
+        from: ArtPoint,
+        to: ArtPoint,
+        holdMs: Long = 0,
+    ) {
+        touch(MotionEvent.ACTION_DOWN, from)
+        idle(holdMs)
+        for (step in 1..10) {
+            touch(MotionEvent.ACTION_MOVE, ArtPoint(from.x + (to.x - from.x) * step / 10, from.y + (to.y - from.y) * step / 10))
+        }
+    }
+
     private fun drag(
         from: ArtPoint,
         to: ArtPoint,
         holdMs: Long = 0,
     ) {
-        val looper = shadowOf(Looper.getMainLooper())
-        val downAt = SystemClock.uptimeMillis()
-
-        fun send(
-            action: Int,
-            step: Int,
-        ) {
-            val x = (from.x + (to.x - from.x) * step / 10f) * 6
-            val y = (from.y + (to.y - from.y) * step / 10f) * 6
-            val event = MotionEvent.obtain(downAt, SystemClock.uptimeMillis(), action, x, y, 0)
-            activity.dispatchTouchEvent(event)
-            event.recycle()
-            looper.idleFor(Duration.ofMillis(20))
-        }
-        send(MotionEvent.ACTION_DOWN, 0)
-        looper.idleFor(Duration.ofMillis(holdMs))
-        for (step in 1..10) send(MotionEvent.ACTION_MOVE, step)
-        send(MotionEvent.ACTION_UP, 10)
+        carry(from, to, holdMs)
+        touch(MotionEvent.ACTION_UP, to)
     }
 
     @Test
@@ -385,7 +539,7 @@ class ScreenRenderTest {
 
     @Test
     fun settings() {
-        val vm = SettingsViewModel(SettingsDataStore(ApplicationProvider.getApplicationContext()))
+        val vm = SettingsViewModel(SettingsDataStore(ApplicationProvider.getApplicationContext<Context>()))
         render("settings", afterStart = { Thread.sleep(200) }) { SettingsScreen(vm, onBack = {}) }
     }
 
@@ -403,7 +557,14 @@ class ScreenRenderTest {
                 .resources.displayMetrics.density
         val cell = pixelScaleFor(IntSize(screen.width, screen.height)) * HabitatLayout.CELL
         val left = (at.x * density).toInt()
-        val top = (at.y * density).toInt()
+        val top =
+            (
+                (
+                    at.y -
+                        vm.state.value.behavior!!
+                            .lift
+                ) * density
+            ).toInt()
         var fur = 0
         for (x in left until minOf(left + cell, screen.width) step 3) {
             for (y in top until minOf(top + cell, screen.height) step 3) {

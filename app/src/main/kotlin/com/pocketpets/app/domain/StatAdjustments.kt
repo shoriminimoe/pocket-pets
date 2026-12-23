@@ -11,6 +11,14 @@ object StatAdjustments {
     private const val TALK_HAPPINESS = 2f
     private const val GROOM_CLEANLINESS = 25f
     private const val GROOM_HAPPINESS = 2f
+    private const val LEAP_HAPPINESS = 2f
+    private const val LEAP_ENERGY = 1f
+
+    /** Leaps past this many in a round are just for fun. */
+    private const val MAX_PAID_LEAPS = 10
+
+    /** Playing stops tiring a cat out here, well above where it needs a nap. */
+    private const val PLAY_MIN_ENERGY = 30f
 
     /** Also starts the clock on the next poop, through [Pet.lastFedAt]. */
     fun feed(
@@ -31,6 +39,18 @@ object StatAdjustments {
     fun talk(pet: Pet): Pet = pet.raise(happiness = TALK_HAPPINESS)
 
     fun groom(pet: Pet): Pet = pet.raise(cleanliness = GROOM_CLEANLINESS, happiness = GROOM_HAPPINESS)
+
+    /** One round with the mouse on a string, in which the cat pounced [leaps] times. */
+    fun play(
+        pet: Pet,
+        leaps: Int,
+    ): Pet {
+        val paid = leaps.coerceAtMost(MAX_PAID_LEAPS)
+        val energy = pet.stats.energy
+        val rested = (energy - paid * LEAP_ENERGY).coerceAtLeast(minOf(energy, PLAY_MIN_ENERGY))
+        val played = pet.raise(happiness = paid * LEAP_HAPPINESS)
+        return played.copy(stats = played.stats.copy(energy = rested))
+    }
 
     private fun Pet.raise(
         hunger: Float = 0f,

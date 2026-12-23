@@ -3,6 +3,7 @@ package com.pocketpets.app
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -35,6 +36,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        // The volume keys set the volume of the game, even while it is quiet.
+        volumeControlStream = AudioManager.STREAM_MUSIC
         requestNotifPermissionIfNeeded()
         val deepLinkPetId = intent?.extras?.getLong("petId", -1L)?.takeIf { it > 0 }
         setContent {

@@ -1,15 +1,22 @@
 package com.pocketpets.app.data.settings
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.dataStore by preferencesDataStore(name = "pocket_pets_settings")
+/** Losing the settings is better than an app that can't start. */
+internal val startAfreshWhenDamaged = ReplaceFileCorruptionHandler { emptyPreferences() }
+
+private val Context.dataStore by preferencesDataStore("pocket_pets_settings", startAfreshWhenDamaged)
 
 data class NotificationSettings(
     val masterOn: Boolean,
@@ -20,9 +27,11 @@ data class NotificationSettings(
     val quietEndHour: Int,
 )
 
-class SettingsDataStore(
-    private val context: Context,
+class SettingsDataStore internal constructor(
+    private val store: DataStore<Preferences>,
 ) {
+    constructor(context: Context) : this(context.dataStore)
+
     private object Keys {
         val MASTER = booleanPreferencesKey("notif_master_on")
         val HUNGRY = booleanPreferencesKey("notif_hungry_on")
@@ -30,6 +39,7 @@ class SettingsDataStore(
         val SAD = booleanPreferencesKey("notif_sad_on")
         val QUIET_START = intPreferencesKey("quiet_start_hour")
         val QUIET_END = intPreferencesKey("quiet_end_hour")
+        val SOUNDS = booleanPreferencesKey("sounds_on")
 
         fun notifyFlag(
             petId: Long,
@@ -38,7 +48,7 @@ class SettingsDataStore(
     }
 
     val notificationSettings: Flow<NotificationSettings> =
-        context.dataStore.data.map { prefs ->
+        store.data.map { prefs ->
             NotificationSettings(
                 masterOn = prefs[Keys.MASTER] ?: true,
                 hungryOn = prefs[Keys.HUNGRY] ?: true,
@@ -50,7 +60,7 @@ class SettingsDataStore(
         }
 
     suspend fun setNotificationSettings(s: NotificationSettings) {
-        context.dataStore.edit {
+        store.edit {
             it[Keys.MASTER] = s.masterOn
             it[Keys.HUNGRY] = s.hungryOn
             it[Keys.DIRTY] = s.dirtyOn
@@ -60,11 +70,17 @@ class SettingsDataStore(
         }
     }
 
+    val soundsOn: Flow<Boolean> = store.data.map { it[Keys.SOUNDS] ?: true }
+
+    suspend fun setSoundsOn(on: Boolean) {
+        store.edit { it[Keys.SOUNDS] = on }
+    }
+
     suspend fun isNotifyFlagSet(
         petId: Long,
         kind: String,
     ): Boolean =
-        context.dataStore.data
+        store.data
             .map { it[Keys.notifyFlag(petId, kind)] ?: false }
             .first()
 
@@ -73,6 +89,6 @@ class SettingsDataStore(
         kind: String,
         value: Boolean,
     ) {
-        context.dataStore.edit { it[Keys.notifyFlag(petId, kind)] = value }
+        store.edit { it[Keys.notifyFlag(petId, kind)] = value }
     }
 }

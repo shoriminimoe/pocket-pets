@@ -34,6 +34,7 @@ class BehaviorEngineTest {
     private class Setup(
         private val test: TestScope,
         val engine: BehaviorEngine,
+        val rounds: List<Round>,
     ) {
         val cat get() = engine.current.value
 
@@ -47,7 +48,8 @@ class BehaviorEngineTest {
                 object : Clock {
                     override fun now() = Instant.parse("2026-01-01T12:00:00Z") + currentTime.milliseconds
                 }
-            test(Setup(this, BehaviorEngine(mood, world, clock, Random(0))))
+            val rounds = mutableListOf<Round>()
+            test(Setup(this, BehaviorEngine(mood, world, clock, Random(0), onRoundOver = { rounds += it }), rounds))
         }
 
     private fun saved(
@@ -166,5 +168,88 @@ class BehaviorEngineTest {
             advanceTimeBy(20.milliseconds)
             assertThat(s.cat.position.x - reached).isGreaterThan(0f)
             assertThat(s.cat.position.x - reached).isLessThan(2f)
+        }
+
+    /** Where to hold the rod for the mouse to hang still in the middle of the room. */
+    private val rod = Position(150f, 50f - LureRules.STRING_DP)
+
+    /** Pet 1 in its room and watched, with the mouse just picked up. */
+    private fun Setup.startPlaying() {
+        engine.load(1L, saved(home))
+        engine.placeIn(room)
+        watch()
+        engine.pickUpMouse(rod)
+    }
+
+    @Test fun `the mouse hangs from the rod and follows it`() =
+        engineTest { s ->
+            s.startPlaying()
+            assertThat(s.cat.lure?.position).isEqualTo(Position(150f, 50f))
+            s.engine.moveMouse(Position(60f, 10f))
+            assertThat(s.cat.lure?.rodTip).isEqualTo(Position(60f, 10f))
+            s.engine.putAwayMouse(RoundEnd.LetGo)
+            assertThat(s.cat.lure).isNull()
+        }
+
+    @Test fun `moving a mouse that isn't out does nothing`() =
+        engineTest { s ->
+            s.engine.placeIn(room)
+            s.engine.moveMouse(rod)
+            assertThat(s.cat.lure).isNull()
+        }
+
+    @Test fun `letting go reports the round once`() =
+        engineTest { s ->
+            s.startPlaying()
+            advanceTimeBy(4.seconds)
+            val hunt = checkNotNull(s.cat.hunt)
+            assertThat(hunt.leaps).isAtLeast(1)
+            s.engine.putAwayMouse(RoundEnd.LetGo)
+            s.engine.putAwayMouse(RoundEnd.LetGo)
+            assertThat(s.rounds).containsExactly(Round(1L, hunt.leaps, hunt.catches, RoundEnd.LetGo))
+        }
+
+    @Test fun `wearing out reports the round without letting go`() =
+        engineTest { s ->
+            s.startPlaying()
+            advanceTimeBy(95.seconds)
+            assertThat(s.rounds.map { it.petId to it.end }).containsExactly(1L to RoundEnd.WornOut)
+            assertThat(s.rounds.single().leaps).isAtLeast(10)
+            s.engine.putAwayMouse(RoundEnd.LetGo)
+            assertThat(s.rounds).hasSize(1)
+        }
+
+    @Test fun `a round without a leap is not reported`() =
+        engineTest { s ->
+            s.startPlaying()
+            advanceTimeBy(300.milliseconds)
+            assertThat(s.cat.state).isEqualTo(CatState.Alert)
+            s.engine.putAwayMouse(RoundEnd.LetGo)
+            assertThat(s.rounds).isEmpty()
+        }
+
+    @Test fun `loading another cat ends the round for the first`() =
+        engineTest { s ->
+            s.startPlaying()
+            advanceTimeBy(4.seconds)
+            val hunt = checkNotNull(s.cat.hunt)
+            s.engine.load(2L, saved(home))
+            assertThat(s.rounds).containsExactly(Round(1L, hunt.leaps, hunt.catches, RoundEnd.Interrupted))
+            assertThat(s.cat.lure).isNull()
+            assertThat(s.cat.hunt).isNull()
+            // The finger is still down, but it isn't holding a mouse for this cat.
+            s.engine.moveMouse(rod)
+            assertThat(s.cat.lure).isNull()
+        }
+
+    @Test fun `the cat hunts as its build allows`() =
+        engineTest { s ->
+            s.engine.load(1L, saved(Position(0f, 50f)))
+            s.engine.placeIn(BehaviorEngine.Room(room.bounds, room.anchors, home, Hunter(runSpeed = 10f)))
+            s.watch()
+            s.engine.pickUpMouse(rod)
+            advanceTimeBy(1.seconds)
+            assertThat(s.cat.state).isEqualTo(CatState.Chasing)
+            assertThat(s.cat.position.x).isLessThan(10f)
         }
 }

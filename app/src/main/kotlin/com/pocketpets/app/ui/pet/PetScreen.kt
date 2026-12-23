@@ -52,7 +52,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.pocketpets.app.R
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Mood
@@ -61,6 +64,7 @@ import com.pocketpets.app.domain.behavior.CatBehavior
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.speech.Phrase
+import com.pocketpets.app.sound.SoundPlayer
 import com.pocketpets.app.ui.inventory.DpRect
 import com.pocketpets.app.ui.inventory.DragController
 import com.pocketpets.app.ui.inventory.DropTarget
@@ -99,8 +103,10 @@ fun PetScreen(
     onOpenSettings: () -> Unit,
     onOpenSelector: () -> Unit,
     modifier: Modifier = Modifier,
+    sounds: SoundPlayer = SoundPlayer.Silent,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    PlaySounds(vm, sounds)
     val pet = state.pet
     val frame = rememberAmbientFrame()
     val dragController = remember { DragController() }
@@ -121,7 +127,7 @@ fun PetScreen(
                 )
             }
         LaunchedEffect(layout) {
-            vm.setHabitat(layout.catBounds, layout.anchors, layout.bowlBounds, layout.defaultBowlPosition, layout.home)
+            vm.setHabitat(layout.catBounds, layout.anchors, layout.bowlBounds, layout.defaultBowlPosition, layout.home, layout.hunter)
         }
         val bowl = state.world.bowlPosition?.let(layout::art) ?: layout.defaultBowl
 
@@ -143,7 +149,7 @@ fun PetScreen(
             Box(Modifier.fillMaxSize()) {
                 CatTouchTarget(pet, state.mood, layout, behavior) {
                     vm.onCatHeld()
-                    pettings++
+                    if (vm.behaviorFlow.value.lure == null) pettings++
                 }
                 BowlTouchTarget(
                     layout = layout,
@@ -156,6 +162,7 @@ fun PetScreen(
                 )
             }
             CatSpeechBubble(state.activePhrase, vm::dismissPhrase, layout, behavior, scale)
+            BuzzWhenCaught(behavior.state)
         }
 
         Hud(state, frame, onOpenSettings, onOpenSelector)
@@ -187,12 +194,15 @@ fun PetScreen(
                         }
                     }
                 },
+                onMousePickUp = { vm.onMousePickedUp(rodTipFor(it)) },
+                onMouseMove = { vm.onMouseMoved(rodTipFor(it)) },
+                onMouseRelease = vm::onMouseReleased,
                 modifier = Modifier.align(Alignment.BottomCenter).height(artDp(layout.trayHeight)),
             )
         }
 
         // The in-flight item, lifted above the finger so it stays visible.
-        dragController.inFlight?.let { drag ->
+        dragController.inFlight?.takeIf { it.item != Item.Mouse }?.let { drag ->
             val half = artDp(16)
             PixelImage(
                 drag.item.icon,
@@ -200,6 +210,28 @@ fun PetScreen(
                 modifier = Modifier.offset(x = drag.position.x.dp - half, y = drag.position.y.dp - half),
             )
         }
+        behavior?.lure?.let { MouseInHand(it, layout.dpPerArt) }
+    }
+}
+
+@Composable
+private fun PlaySounds(
+    vm: PetViewModel,
+    player: SoundPlayer,
+) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(vm, player, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.sounds.collect(player::play) }
+    }
+}
+
+/** The player feels the cat grab the mouse. */
+@Composable
+private fun BuzzWhenCaught(state: CatState) {
+    val haptics = LocalHapticFeedback.current
+    val caught = state == CatState.Caught
+    LaunchedEffect(caught) {
+        if (caught) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
     }
 }
 
@@ -208,6 +240,9 @@ private class SceneSprite(
     val baseline: Int,
     val draw: DrawScope.() -> Unit,
 )
+
+/** Where to draw the cat: over [CatBehavior.position], as high as it has leapt. */
+private val CatBehavior.liftedPosition get() = Position(position.x, position.y - lift)
 
 /** The room and everything in it, drawn on one canvas in depth order. */
 @Composable
@@ -234,10 +269,11 @@ private fun Scene(
     // The world empties the bowl as the meal starts; show food until it ends.
     val foodInBowl = state.world.bowlFilled || catState == CatState.Eating
     val bowl = rememberArt(if (foodInBowl) R.drawable.bowl_full else R.drawable.bowl)
-    val animation = CatAnimations.forState(catState, state.stage, state.mood, loved)
+    val catFacing = behavior?.facing ?: Direction.SOUTH
+    val animation = CatAnimations.forState(catState, state.stage, state.mood, loved, catFacing)
     val catSheet = rememberArt(animation.sheet.resId)
     val catFrame = rememberSpriteFrame(animation)
-    val facing = CatAnimations.facingFor(catState, behavior?.facing ?: Direction.SOUTH)
+    val facing = CatAnimations.facingFor(catState, catFacing)
     val particles =
         CatEffects.particles(catState, state.mood, state.stage, loved, frame).map { it to rememberArt(it.resId) }
 
@@ -270,14 +306,16 @@ private fun Scene(
             add(yarn, at, at.y + size, IntOffset(roll * size, 0), IntSize(size, size))
         }
         if (state.pet != null && behavior != null) {
+            // A leaping cat rises off the floor, but keeps its shadow and its place in the depth order there.
             val at = layout.art(behavior.position)
+            val inAir = layout.art(behavior.liftedPosition)
             sprites +=
                 SceneSprite(at.y + HabitatLayout.FEET_Y) {
                     if (catState != CatState.Lying) drawArt(shadow, at.x + (HabitatLayout.CELL - shadow.width) / 2, at.y + 56, scale)
                     drawArt(
                         catSheet,
-                        at.x,
-                        at.y,
+                        inAir.x,
+                        inAir.y,
                         scale,
                         srcOffsetFor(catFrame, animation, facing),
                         IntSize(HabitatLayout.CELL, HabitatLayout.CELL),
@@ -291,7 +329,7 @@ private fun Scene(
 
         // Feedback stays above the lighting so it reads at night too.
         if (behavior != null && state.pet != null) {
-            val at = layout.art(behavior.position)
+            val at = layout.art(behavior.liftedPosition)
             for ((p, image) in particles) drawArt(image, at.x + p.x, at.y + p.y, scale, alpha = p.alpha)
         }
         for (spot in dropHints(dragging, bowlAt, poops, behavior?.let { layout.art(it.position) }, state.stage)) {
@@ -316,7 +354,7 @@ private fun dropHints(
         Item.Food -> listOf(bowl)
         Item.Scoop -> poops
         Item.Brush -> listOfNotNull(cat?.let { ArtPoint(it.x + 20, it.y + CatEffects.headTop(stage)) })
-        Item.Toy, null -> emptyList()
+        Item.Toy, Item.Mouse, null -> emptyList()
     }
 
 @Composable
@@ -479,7 +517,10 @@ private fun Hud(
     }
 }
 
-/** The tray plus the gesture that carries an item out of it. */
+/**
+ * The tray plus the gesture that carries an item out of it. The mouse isn't
+ * dropped anywhere: the screen follows the finger, in dp, for as long as it is held.
+ */
 @Composable
 private fun DraggableTray(
     layout: HabitatLayout,
@@ -488,6 +529,9 @@ private fun DraggableTray(
     poops: List<ArtPoint>,
     controller: DragController,
     onDrop: (DropTarget) -> Unit,
+    onMousePickUp: (finger: Position) -> Unit,
+    onMouseMove: (finger: Position) -> Unit,
+    onMouseRelease: (cancelled: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val slotRects = remember { mutableStateMapOf<Item, DpRect>() }
@@ -499,6 +543,9 @@ private fun DraggableTray(
     val currentCat by rememberUpdatedState(cat)
     val currentPoops by rememberUpdatedState(poops)
     val currentOnDrop by rememberUpdatedState(onDrop)
+    val currentOnMousePickUp by rememberUpdatedState(onMousePickUp)
+    val currentOnMouseMove by rememberUpdatedState(onMouseMove)
+    val currentOnMouseRelease by rememberUpdatedState(onMouseRelease)
 
     Box(
         modifier =
@@ -516,19 +563,25 @@ private fun DraggableTray(
                                 ?: return@awaitEachGesture
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         controller.start(item, previewCenterFor(start))
+                        if (item == Item.Mouse) currentOnMousePickUp(start)
                         down.consume()
 
                         var released = false
                         try {
                             while (!released) {
                                 val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                                controller.move(previewCenterFor(toScreen(change.position)))
+                                // Compose reports a cancelled touch as a lifted finger that is already consumed.
+                                if (!change.pressed && change.isConsumed) break
+                                val finger = toScreen(change.position)
+                                controller.move(previewCenterFor(finger))
+                                if (item == Item.Mouse) currentOnMouseMove(finger)
                                 change.consume()
                                 released = !change.pressed
                             }
                         } finally {
                             // Also reached when the gesture is cancelled, so nothing is left in mid-air.
                             val ended = controller.end()
+                            if (item == Item.Mouse) currentOnMouseRelease(!released)
                             if (released && ended != null) {
                                 val room = currentLayout
                                 dropTargetAt(
@@ -545,9 +598,7 @@ private fun DraggableTray(
                 },
     ) {
         InventoryTray(
-            onSlotPositionChange = { item, leftDp, topDp, sizeDp ->
-                slotRects[item] = DpRect(leftDp, topDp, leftDp + sizeDp, topDp + sizeDp)
-            },
+            onSlotPositionChange = { item, rect -> slotRects[item] = rect },
             modifier = Modifier.fillMaxSize(),
             inHand = controller.inFlight?.item,
         )

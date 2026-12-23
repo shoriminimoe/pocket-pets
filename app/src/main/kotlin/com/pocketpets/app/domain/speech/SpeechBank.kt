@@ -6,6 +6,9 @@ import kotlin.random.Random
 interface SpeechBank {
     fun forMood(mood: Mood): List<Phrase>
 
+    /** What to say after a round with the mouse, depending on whether the cat [caught] it. */
+    fun afterPlay(caught: Boolean): List<Phrase>
+
     fun random(
         mood: Mood,
         rng: Random = Random.Default,

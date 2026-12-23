@@ -16,7 +16,7 @@ import com.pocketpets.app.ui.sprite.SpriteSheet
 class CatAnimationSet internal constructor(
     resId: Int,
 ) {
-    private val sheet = SpriteSheet(resId = resId, frameWidth = 64, frameHeight = 64, rows = 11, cols = 8)
+    private val sheet = SpriteSheet(resId = resId, frameWidth = 64, frameHeight = 64, rows = 15, cols = 8)
 
     val walk = SpriteAnimation(sheet, row = 0, frameCount = 8, frameMs = 90)
 
@@ -30,6 +30,35 @@ class CatAnimationSet internal constructor(
     val loved = SpriteAnimation(sheet, row = 8, frameCount = 4, frameMs = 170)
     val sad = SpriteAnimation(sheet, row = 9, frameCount = 4, frameMs = 400)
     val hungry = SpriteAnimation(sheet, row = 10, cells = listOf(0, 1, 2, 3, 0, 0, 3, 3), frameMs = 220)
+
+    /** Has just seen something: both ears twitch. */
+    val alert = SpriteAnimation(sheet, row = 4, cells = listOf(6, 6, 0), frameMs = 130)
+
+    /** Missed, and wondering where it went. */
+    val lookAround = SpriteAnimation(sheet, row = 4, cells = listOf(7, 7, 0), frameMs = 170)
+    val wornOut = SpriteAnimation(sheet, row = 14, frameCount = 4, frameMs = 260)
+
+    /** Side views have a gallop; up and down the room it is the walk, hurried. */
+    fun run(facing: Direction): SpriteAnimation =
+        when (facing) {
+            Direction.WEST -> SpriteAnimation(sheet, row = 11, frameCount = 8, frameMs = 60)
+            Direction.EAST -> SpriteAnimation(sheet, row = 12, frameCount = 8, frameMs = 60)
+            Direction.NORTH -> walk.copy(row = walk.row + 1, frameMs = 55)
+            Direction.SOUTH -> walk.copy(frameMs = 55)
+        }
+
+    fun wiggle(facing: Direction) = pounceRow(facing, cells = listOf(0, 1, 2, 1), frameMs = 110)
+
+    fun leap(facing: Direction) = pounceRow(facing, cells = listOf(3, 4), frameMs = 175)
+
+    fun bat(facing: Direction) = pounceRow(facing, cells = listOf(5, 6, 7, 6), frameMs = 110)
+
+    /** Part of the [play] drawings, which face east; row 13 has them facing west. */
+    private fun pounceRow(
+        facing: Direction,
+        cells: List<Int>,
+        frameMs: Long,
+    ) = SpriteAnimation(sheet, row = if (facing == Direction.WEST) 13 else 7, cells = cells, frameMs = frameMs)
 
     private companion object {
         val BREATHE = listOf(0, 1, 2, 3)
@@ -52,12 +81,16 @@ object CatAnimations {
             GrowthStage.ADULT -> adult
         }
 
-    /** [loved] is true for a moment after the user pets the cat. */
+    /**
+     * [loved] is true for a moment after the user pets the cat. [facing] picks the
+     * drawing for the hunting poses, which come facing both ways.
+     */
     fun forState(
         state: CatState,
         stage: GrowthStage,
         mood: Mood = Mood.IDLE,
         loved: Boolean = false,
+        facing: Direction = Direction.SOUTH,
     ): SpriteAnimation {
         val set = forStage(stage)
         return when (state) {
@@ -77,6 +110,34 @@ object CatAnimations {
                 set.play
             }
 
+            CatState.Alert -> {
+                set.alert
+            }
+
+            CatState.Chasing -> {
+                set.run(facing)
+            }
+
+            CatState.Stalking -> {
+                set.wiggle(facing)
+            }
+
+            CatState.Leaping -> {
+                set.leap(facing)
+            }
+
+            CatState.Landed -> {
+                set.lookAround
+            }
+
+            CatState.Caught -> {
+                set.bat(facing)
+            }
+
+            CatState.WornOut -> {
+                set.wornOut
+            }
+
             CatState.Idle -> {
                 when {
                     loved -> set.loved
@@ -89,8 +150,8 @@ object CatAnimations {
     }
 
     /**
-     * Only the walk has directional rows. Every other pose is drawn facing one
-     * way, so its facing is coerced to SOUTH (row offset 0) to stay on its row.
+     * The row offset to draw with. Only the walk has directional rows; [forState]
+     * already picks the row for every other pose, so those get SOUTH (offset 0).
      */
     fun facingFor(
         state: CatState,

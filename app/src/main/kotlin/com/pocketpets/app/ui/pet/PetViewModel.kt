@@ -14,10 +14,15 @@ import com.pocketpets.app.domain.behavior.CatBehavior
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.HabitatBounds
 import com.pocketpets.app.domain.behavior.HabitatWorld
+import com.pocketpets.app.domain.behavior.Hunter
 import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
+import com.pocketpets.app.domain.behavior.Round
+import com.pocketpets.app.domain.behavior.RoundEnd
 import com.pocketpets.app.domain.speech.Phrase
 import com.pocketpets.app.domain.speech.SpeechBank
+import com.pocketpets.app.sound.SoundCue
+import com.pocketpets.app.sound.SoundCues
 import com.pocketpets.app.util.alongside
 import com.pocketpets.app.util.ticker
 import kotlinx.coroutines.CoroutineScope
@@ -29,6 +34,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -76,7 +82,7 @@ class PetViewModel(
     private val _world: MutableStateFlow<HabitatWorld> = MutableStateFlow(HabitatWorld())
     val world: StateFlow<HabitatWorld> = _world.asStateFlow()
 
-    private val engine = BehaviorEngine(currentMood, _world, clock, rng)
+    private val engine = BehaviorEngine(currentMood, _world, clock, rng, onRoundOver = ::onRoundOver)
 
     /**
      * The cat's behaviour, without setting it in motion. `internal` and mutable
@@ -121,6 +127,19 @@ class PetViewModel(
         }.alongside {
             launch { chatterWhenIdle() }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), PetUiState())
+
+    /**
+     * What to play as things happen, for a screen that is showing [state]. Like
+     * [behaviorFlow], it doesn't set the cat in motion.
+     */
+    val sounds: Flow<SoundCue> =
+        flow {
+            var before: CatBehavior? = null
+            behaviorFlow.collect { after ->
+                before?.let { SoundCues.between(it, after, state.value.stage) }?.forEach { emit(it) }
+                before = after
+            }
+        }
 
     init {
         // Persist-and-restore the per-pet environment whenever the active pet
@@ -185,7 +204,7 @@ class PetViewModel(
         while (true) {
             delay(120_000L)
             val st = state.value
-            if (st.pet != null && currentPhrase.value == null) {
+            if (st.pet != null && currentPhrase.value == null && !isMouseOut) {
                 currentPhrase.value = speech.random(st.mood, rng)
             }
         }
@@ -194,7 +213,7 @@ class PetViewModel(
     private fun currentEnvironment(): PetEnvironment {
         val b = behaviorFlow.value
         val w = _world.value
-        // Transient Eating/Playing states are collapsed to Idle by the
+        // States that only last a moment are collapsed to Idle by the
         // repository's saveEnvironment; we don't sanitise here so the snapshot
         // faithfully reflects what's on screen at capture time.
         return PetEnvironment(
@@ -249,8 +268,9 @@ class PetViewModel(
         bowlBounds: HabitatBounds = bounds,
         defaultBowlPosition: Position? = null,
         home: Position? = null,
+        hunter: Hunter = Hunter(),
     ) {
-        habitat = Habitat(BehaviorEngine.Room(bounds, anchors, home), bowlBounds, defaultBowlPosition)
+        habitat = Habitat(BehaviorEngine.Room(bounds, anchors, home, hunter), bowlBounds, defaultBowlPosition)
         fitToHabitat()
     }
 
@@ -313,7 +333,31 @@ class PetViewModel(
 
     fun onBrushDroppedOnCat() = withActive { repo.groom(it) }
 
-    fun onCatHeld() = withActive { repo.pet(it) }
+    /** Petting, which a cat has no time for while it is playing. */
+    fun onCatHeld() {
+        if (!isMouseOut) withActive { repo.pet(it) }
+    }
+
+    private val isMouseOut get() = behaviorFlow.value.lure != null
+
+    /** The player holds the rod with its tip at [rodTip], in the same dp as the cat's position. */
+    fun onMousePickedUp(rodTip: Position) {
+        dismissPhrase()
+        engine.pickUpMouse(rodTip)
+    }
+
+    fun onMouseMoved(rodTip: Position) = engine.moveMouse(rodTip)
+
+    /** [cancelled] is true when the player didn't choose to let go, as when the app is left. */
+    fun onMouseReleased(cancelled: Boolean) = engine.putAwayMouse(if (cancelled) RoundEnd.Interrupted else RoundEnd.LetGo)
+
+    /** Credits the pet that played, and lets it have the last word if it is still here. */
+    private fun onRoundOver(round: Round) {
+        scope.launch { repo.play(round.petId, round.leaps) }
+        if (round.end != RoundEnd.Interrupted && round.petId == state.value.pet?.id) {
+            currentPhrase.value = speech.afterPlay(caught = round.catches > 0).random(rng)
+        }
+    }
 
     private fun withActive(block: suspend (Long) -> Unit) {
         val id = state.value.pet?.id ?: return

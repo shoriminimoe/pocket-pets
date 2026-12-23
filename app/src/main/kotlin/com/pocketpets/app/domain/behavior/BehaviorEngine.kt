@@ -7,7 +7,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 import kotlin.time.Clock
@@ -18,18 +20,23 @@ import kotlin.time.DurationUnit
  * Owns what the cat is doing and the loop that moves it along. The rules are
  * all in [CatBehaviorRules]; this supplies them with the time, the [mood], the
  * [world] and the room.
+ *
+ * It also holds the mouse on a string, and hands every round played with it to
+ * [onRoundOver], exactly once.
  */
 class BehaviorEngine(
     private val mood: StateFlow<Mood>,
     private val world: StateFlow<HabitatWorld>,
     private val clock: Clock,
     private val rng: Random,
+    private val onRoundOver: (Round) -> Unit = {},
 ) {
-    /** The room as the cat knows it: where it can go, and where it starts. */
+    /** The room as the cat knows it: where it can go, where it starts, and what it can reach. */
     class Room(
         val bounds: HabitatBounds,
         val anchors: Anchors,
         val home: Position?,
+        val hunter: Hunter = Hunter(),
     )
 
     /** Null until the screen has measured itself; the cat stays put until then. */
@@ -50,14 +57,17 @@ class BehaviorEngine(
      */
     val behavior: Flow<CatBehavior> = current.alongside { launch { animate() } }
 
-    /** Swaps in [petId]'s cat as it was [saved], or a new one. Follow with [placeIn] to fit it to the room. */
+    /**
+     * Swaps in [petId]'s cat as it was [saved], or a new one, which ends any round
+     * the last cat was playing. Follow with [placeIn] to fit it to the room.
+     */
     fun load(
         petId: Long?,
         saved: PetEnvironment?,
     ) {
         needsHome = saved == null
         val fresh = freshBehavior().copy(petId = petId)
-        current.value =
+        val next =
             if (saved == null) {
                 fresh
             } else {
@@ -68,6 +78,26 @@ class BehaviorEngine(
                     facing = saved.catFacing,
                 )
             }
+        endRound(RoundEnd.Interrupted) { next }
+    }
+
+    /** Takes out the mouse, hanging below [rodTip]. */
+    fun pickUpMouse(rodTip: Position) = current.update { it.copy(lure = LureRules.pickedUp(rodTip)) }
+
+    /** Moves the rod. The mouse swings after it. Does nothing if the mouse isn't out. */
+    fun moveMouse(rodTip: Position) = current.update { b -> b.copy(lure = b.lure?.copy(rodTip = rodTip)) }
+
+    fun putAwayMouse(end: RoundEnd) = endRound(end) { it.copy(lure = null) }
+
+    /** Applies [change] and hands in the round, if there is one, in a single step so it can't be handed in twice. */
+    private fun endRound(
+        end: RoundEnd,
+        change: (CatBehavior) -> CatBehavior = { it },
+    ) {
+        val before = current.getAndUpdate { change(it).copy(hunt = null) }
+        val hunt = before.hunt ?: return
+        val petId = before.petId ?: return
+        if (hunt.leaps > 0) onRoundOver(Round(petId, hunt.leaps, hunt.catches, end))
     }
 
     /**
@@ -100,18 +130,21 @@ class BehaviorEngine(
             val dtSec = (now - lastFrame).toDouble(DurationUnit.SECONDS).toFloat().coerceAtMost(0.1f)
             lastFrame = now
             val room = room ?: continue
-            current.update { b ->
-                CatBehaviorRules.tick(
-                    b = b,
-                    now = now,
-                    dtSeconds = dtSec,
-                    mood = mood.value,
-                    bounds = room.bounds,
-                    anchors = room.anchors,
-                    rng = rng,
-                    world = world.value,
-                )
-            }
+            val cat =
+                current.updateAndGet { b ->
+                    CatBehaviorRules.tick(
+                        b = b,
+                        now = now,
+                        dtSeconds = dtSec,
+                        mood = mood.value,
+                        bounds = room.bounds,
+                        anchors = room.anchors,
+                        rng = rng,
+                        world = world.value,
+                        hunter = room.hunter,
+                    )
+                }
+            if (cat.state == CatState.WornOut) endRound(RoundEnd.WornOut)
         }
     }
 

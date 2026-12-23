@@ -38,9 +38,11 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val s by vm.settings.collectAsState()
+    val sounds by vm.soundsOn.collectAsState()
     Box(modifier.fillMaxSize()) {
         WallpaperBackground()
         val current = s ?: return@Box
+        val soundsOn = sounds ?: return@Box
         Column(
             modifier =
                 Modifier
@@ -57,6 +59,9 @@ fun SettingsScreen(
             ) {
                 PixelIconButton(R.drawable.ic_back, contentDescription = "Back", onClick = onBack)
                 Text("Settings", style = MaterialTheme.typography.titleLarge)
+            }
+            Section("Sound") {
+                PixelToggleRow("Sounds", soundsOn, vm::setSoundsOn)
             }
             Section("Notifications") {
                 PixelToggleRow("All notifications", current.masterOn, { vm.update(current.copy(masterOn = it)) })

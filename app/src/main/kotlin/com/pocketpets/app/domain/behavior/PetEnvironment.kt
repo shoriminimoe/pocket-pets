@@ -9,7 +9,7 @@ import com.pocketpets.app.ui.sprite.Direction
  *
  * Transient timers ([CatBehavior.target], `nextWanderAt`, `stateUntil`) are
  * intentionally omitted — they get recomputed from `catState` by the frame
- * ticker after restore. Eating/Playing collapse to Idle on save since they're
+ * ticker after restore. Momentary states collapse to Idle on save since they're
  * brief states whose timers don't survive the round trip cleanly.
  */
 data class PetEnvironment(

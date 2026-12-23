@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import com.pocketpets.app.R
 import com.pocketpets.app.ui.pixel.PixelImage
@@ -27,6 +27,7 @@ val Item.icon: Int
             Item.Scoop -> R.drawable.scoop
             Item.Toy -> R.drawable.toy
             Item.Brush -> R.drawable.brush
+            Item.Mouse -> R.drawable.mouse_toy
         }
 
 /**
@@ -38,7 +39,7 @@ val Item.icon: Int
  */
 @Composable
 fun InventoryTray(
-    onSlotPositionChange: (Item, leftDp: Float, topDp: Float, sizeDp: Float) -> Unit,
+    onSlotPositionChange: (Item, DpRect) -> Unit,
     modifier: Modifier = Modifier,
     inHand: Item? = null,
 ) {
@@ -47,7 +48,7 @@ fun InventoryTray(
             modifier
                 .fillMaxWidth()
                 .nineSlice(R.drawable.ui_tray)
-                .padding(top = artDp(6)),
+                .padding(start = artDp(3), top = artDp(6), end = artDp(3)),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.Top,
     ) {
@@ -61,26 +62,19 @@ fun InventoryTray(
 private fun TraySlot(
     item: Item,
     empty: Boolean,
-    onSlotPositionChange: (Item, leftDp: Float, topDp: Float, sizeDp: Float) -> Unit,
+    onSlotPositionChange: (Item, DpRect) -> Unit,
 ) {
     val density = LocalDensity.current
     Box(
         modifier =
             Modifier
-                .size(artDp(40))
+                .size(width = artDp(34), height = artDp(40))
                 .nineSlice(R.drawable.ui_slot)
                 .onGloballyPositioned { coords ->
-                    val pos = coords.positionInRoot()
-                    with(density) {
-                        onSlotPositionChange(
-                            item,
-                            pos.x.toDp().value,
-                            pos.y.toDp().value,
-                            coords.size.width
-                                .toDp()
-                                .value,
-                        )
-                    }
+                    val px = coords.boundsInRoot()
+                    val rect =
+                        with(density) { DpRect(px.left.toDp().value, px.top.toDp().value, px.right.toDp().value, px.bottom.toDp().value) }
+                    onSlotPositionChange(item, rect)
                 },
         contentAlignment = Alignment.Center,
     ) {

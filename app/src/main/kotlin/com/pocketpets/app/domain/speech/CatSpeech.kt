@@ -48,6 +48,25 @@ object CatSpeech : SpeechBank {
             Phrase("Mrp. *blinks slowly*", "Loading new dream. Please wait."),
         )
 
+    private val caughtIt =
+        listOf(
+            Phrase("Mrrrow-hah!", "The mouse has been dealt with. You're welcome."),
+            Phrase("Prrrt. Prrrt.", "Undefeated. Tell the neighbors."),
+            Phrase("Brrrrt!", "I let it go. Several times. That is called mercy."),
+            Phrase("Mrow. *licks paw*", "I wasn't even trying. I was trying a little."),
+            Phrase("Mrrrp!", "Put it on my résumé, under Mouse."),
+        )
+    private val missedIt =
+        listOf(
+            Phrase("Mrow?! MROW!", "That mouse CHEATS. I demand a review."),
+            Phrase("Hsss. Mrp.", "I was wearing the wrong paws."),
+            Phrase("Mrrr-ow!", "It had a STRING. Who gave it a string?"),
+            Phrase("Mrp. *looks away*", "I didn't want it. Bring it back immediately."),
+            Phrase("Mew!", "You moved it! I saw your hand!"),
+        )
+
+    override fun afterPlay(caught: Boolean): List<Phrase> = if (caught) caughtIt else missedIt
+
     override fun forMood(mood: Mood): List<Phrase> =
         when (mood) {
             Mood.HUNGRY -> hungry

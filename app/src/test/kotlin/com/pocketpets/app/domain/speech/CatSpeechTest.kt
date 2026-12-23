@@ -30,4 +30,16 @@ class CatSpeechTest {
             assertThat(pool).contains(picked)
         }
     }
+
+    @Test fun `there are at least four different lines for winning and for losing`() {
+        val won = CatSpeech.afterPlay(caught = true)
+        val lost = CatSpeech.afterPlay(caught = false)
+        assertThat(won.toSet().size).isAtLeast(4)
+        assertThat(lost.toSet().size).isAtLeast(4)
+        assertThat(won.intersect(lost.toSet())).isEmpty()
+        for (line in won + lost) {
+            assertThat(line.animal).isNotEmpty()
+            assertThat(line.translation).isNotEmpty()
+        }
+    }
 }

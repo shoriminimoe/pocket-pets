@@ -110,4 +110,24 @@ class HabitatLayoutTest {
                 }
             }
         }
+
+    @Test
+    fun `a cat's paws are the same distance from the middle whichever way it faces`() =
+        eachLayout { l ->
+            assertThat((l.hunter.pawsWest.x + l.hunter.pawsEast.x) / 2).isWithin(0.01f).of(HabitatLayout.CELL / 2 * l.dpPerArt)
+            assertThat(l.hunter.pawsWest.y).isEqualTo(l.hunter.pawsEast.y)
+            assertThat(l.hunter.pawsWest.x).isLessThan(l.hunter.pawsEast.x)
+        }
+
+    @Test
+    fun `bigger cats leap higher, and babies are slower and leap shorter`() {
+        val (baby, juvenile, adult) = GrowthStage.entries.map { HabitatLayout(180, 400, dpPerArt, it).hunter }
+        assertThat(listOf(baby.leapHeight, juvenile.leapHeight, adult.leapHeight)).isInStrictOrder()
+        assertThat(baby.runSpeed).isEqualTo(110f)
+        assertThat(baby.leapRange).isEqualTo(60f)
+        for (grown in listOf(juvenile, adult)) {
+            assertThat(grown.runSpeed).isEqualTo(150f)
+            assertThat(grown.leapRange).isEqualTo(90f)
+        }
+    }
 }

@@ -203,6 +203,18 @@ class PetRepositoryTest {
                 .inOrder()
         }
 
+    @Test fun `a round is one care event`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT)
+            val dao = db.petDao()
+            dao.update(dao.getById(id)!!.copy(happiness = 50f, energy = 80f))
+            repo.play(id, leaps = 5)
+            assertThat(careEventKinds(id)).containsExactly("play")
+            val stats = repo.getById(id)!!.stats
+            assertThat(stats.happiness).isEqualTo(60f)
+            assertThat(stats.energy).isEqualTo(75f)
+        }
+
     private fun careEventKinds(petId: Long): List<String> =
         db.query("SELECT kind FROM care_events WHERE petId = ? ORDER BY id", arrayOf(petId)).use { cursor ->
             buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
@@ -259,6 +271,16 @@ class PetRepositoryTest {
             repo.saveEnvironment(id, first)
             repo.saveEnvironment(id, second)
             assertThat(repo.getEnvironment(id)).isEqualTo(second)
+        }
+
+    @Test fun `only idle, walking and lying cats are saved as they are`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT)
+            for (state in CatState.entries) {
+                repo.saveEnvironment(id, PetEnvironment(Position(1f, 2f), Direction.WEST, state, null, false, null))
+                val expected = if (state in listOf(CatState.Walking, CatState.Lying)) state else CatState.Idle
+                assertThat(repo.getEnvironment(id)?.catState).isEqualTo(expected)
+            }
         }
 
     @Test fun `saveEnvironment collapses transient Eating to Idle before storing`() =
