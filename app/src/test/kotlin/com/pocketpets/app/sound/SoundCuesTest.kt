@@ -5,6 +5,8 @@ import com.google.common.truth.Truth.assertWithMessage
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.behavior.CatBehavior
 import com.pocketpets.app.domain.behavior.CatState
+import com.pocketpets.app.domain.behavior.HideGame
+import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.domain.behavior.LureRules
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.ui.sprite.Direction
@@ -75,5 +77,49 @@ class SoundCuesTest {
         assertThat(rates(GrowthStage.JUVENILE, CatState.Caught)).containsExactly(Sound.Squeak, 1f, Sound.Trill, 1.15f)
         assertThat(rates(GrowthStage.ADULT, CatState.Caught)).containsExactly(Sound.Squeak, 1f, Sound.Trill, 1f)
         assertThat(rates(GrowthStage.BABY, CatState.Landed)).containsExactly(Sound.Thump, 1f)
+    }
+
+    private fun hiding(
+        state: CatState,
+        hide: HideGame = HideGame(HidingPlace.Plant),
+    ) = cat(state).copy(lure = null, hide = hide)
+
+    @Test fun `every pawstep is heard while the eyes are shut`() {
+        val steps = (0..3).map { hiding(CatState.Counting, HideGame(HidingPlace.Plant, pawsteps = it)) }
+        assertThat(sounds(cat(CatState.Idle).copy(lure = null), steps[0])).isEmpty()
+        for ((before, after) in steps.zipWithNext()) assertThat(sounds(before, after)).containsExactly(Sound.Scamper)
+    }
+
+    @Test fun `the cat giggles once it is hidden`() {
+        assertThat(sounds(hiding(CatState.Counting), hiding(CatState.Hidden))).containsExactly(Sound.Giggle)
+    }
+
+    @Test fun `a wrong guess rustles and makes the cat giggle`() {
+        val wrong = hiding(CatState.Hidden, HideGame(HidingPlace.Plant, wrongGuesses = 1))
+        assertThat(sounds(hiding(CatState.Hidden), wrong)).containsExactly(Sound.Rustle, Sound.Giggle)
+    }
+
+    @Test fun `a found cat trills, and one that gave up says nothing`() {
+        assertThat(sounds(hiding(CatState.Hidden), hiding(CatState.Found))).containsExactly(Sound.Trill)
+        assertThat(sounds(hiding(CatState.Hidden), hiding(CatState.StrollingOut))).isEmpty()
+    }
+
+    @Test fun `the next round starts in silence, and so does the end of a game`() {
+        val found = hiding(CatState.Found, HideGame(HidingPlace.Plant, rounds = 1, pawsteps = 3, wrongGuesses = 2))
+        val next = hiding(CatState.Counting, HideGame(HidingPlace.Box, rounds = 1, pawsteps = 0, wrongGuesses = 2))
+        assertThat(sounds(found, next)).isEmpty()
+        assertThat(sounds(found, cat(CatState.Idle).copy(lure = null))).isEmpty()
+    }
+
+    @Test fun `a pet switch in the middle of a game is silent`() {
+        val before = hiding(CatState.Hidden)
+        assertThat(sounds(before, cat(CatState.Idle, petId = 2).copy(lure = null))).isEmpty()
+        assertThat(sounds(cat(CatState.Idle, petId = 2), before)).isEmpty()
+    }
+
+    @Test fun `a baby giggles higher, but its box rustles like any other`() {
+        val wrong = hiding(CatState.Hidden, HideGame(HidingPlace.Plant, wrongGuesses = 1))
+        val cues = SoundCues.between(hiding(CatState.Hidden), wrong, GrowthStage.BABY).associate { it.sound to it.rate }
+        assertThat(cues).containsExactly(Sound.Rustle, 1f, Sound.Giggle, 1.35f)
     }
 }
