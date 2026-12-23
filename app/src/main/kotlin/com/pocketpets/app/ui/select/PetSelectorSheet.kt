@@ -33,6 +33,7 @@ import com.pocketpets.app.ui.pet.stageLabel
 import com.pocketpets.app.ui.pixel.PixelButton
 import com.pocketpets.app.ui.pixel.PixelImage
 import com.pocketpets.app.ui.pixel.artDp
+import com.pocketpets.app.ui.pixel.clicking
 import com.pocketpets.app.ui.pixel.nineSlice
 import com.pocketpets.app.ui.pixel.rememberPixelScale
 import com.pocketpets.app.ui.sprite.AnimatedSprite
@@ -101,7 +102,7 @@ private fun PetRow(
             Modifier
                 .fillMaxWidth()
                 .nineSlice(if (pet.isActive) R.drawable.ui_card_active else R.drawable.ui_card)
-                .clickable(onClick = onClick)
+                .clickable(onClick = clicking(onClick))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,

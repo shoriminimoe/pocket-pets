@@ -17,4 +17,13 @@ enum class Sound(
     Rustle(R.raw.rustle, isVoice = false),
     Giggle(R.raw.giggle, isVoice = true),
     Meow(R.raw.meow, isVoice = true),
+    Pickup(R.raw.pickup, isVoice = false),
+    Pour(R.raw.pour, isVoice = false),
+    Crunch(R.raw.crunch, isVoice = false),
+    Snuffle(R.raw.snuffle, isVoice = false),
+    Purr(R.raw.purr, isVoice = true),
+    Scoop(R.raw.scoop, isVoice = false),
+    Brush(R.raw.brush, isVoice = false),
+    Bounce(R.raw.bounce, isVoice = false),
+    Tick(R.raw.tick, isVoice = false),
 }

@@ -1396,4 +1396,70 @@ class PetViewModelTest {
             scope.launch { vm.sounds.collect { heard += it } }
             assertThat(heard).isEmpty()
         }
+
+    /** Everything heard from now on. */
+    private fun Stage.listen(): List<SoundCue> = mutableListOf<SoundCue>().also { scope.launch { vm.sounds.collect(it::add) } }
+
+    @Test fun `a meal is poured, and then crunched until it is gone`() =
+        onStage(FakeRepo(samplePet(hunger = 20f))) {
+            show()
+            enterSmallRoom()
+            val heard = listen()
+            vm.onFoodDroppedOnBowl()
+            assertThat(heard).containsExactly(SoundCue(Sound.Pour))
+            time.advanceTimeBy(4.seconds)
+            assertThat(cat.state).isEqualTo(CatState.Eating)
+            time.advanceTimeBy(30.seconds)
+            val bites = heard.drop(1)
+            assertThat(bites.map { it.sound }.toSet()).containsExactly(Sound.Crunch)
+            assertThat(bites.size).isIn(7..9)
+            // No two bites in a row sound the same.
+            assertThat(bites.zipWithNext().none { (a, b) -> a == b }).isTrue()
+        }
+
+    @Test fun `scooping and dropping the yarn can be heard`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            val heard = listen()
+            vm.onScoopDroppedOnPoop(0)
+            assertThat(heard).containsExactly(SoundCue(Sound.Scoop))
+            vm.onToyDropped(Position(30f, 40f))
+            assertThat(heard.last()).isEqualTo(SoundCue(Sound.Bounce))
+        }
+
+    @Test fun `picking something up pops, but the mouse only squeaks`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            val heard = listen()
+            vm.onItemPickedUp()
+            assertThat(heard).containsExactly(SoundCue(Sound.Pickup))
+            vm.onMousePickedUp(Position(100f, 0f))
+            assertThat(heard).containsExactly(SoundCue(Sound.Pickup), SoundCue(Sound.Squeak)).inOrder()
+        }
+
+    @Test fun `a cat purrs in its own voice while it is petted, but not in a game`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            val heard = listen()
+            vm.onCatHeld()
+            // The cat was born just now.
+            assertThat(heard).containsExactly(SoundCue(Sound.Purr, 1.35f))
+            vm.onHidingPlaceTapped(HidingPlace.Plant)
+            vm.onCatHeld()
+            assertThat(heard).hasSize(1)
+        }
+
+    @Test fun `a brushed cat purrs once the brush is done`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            val heard = listen()
+            vm.onBrushDroppedOnCat()
+            assertThat(heard).containsExactly(SoundCue(Sound.Brush))
+            time.advanceTimeBy(1.seconds)
+            assertThat(heard).containsExactly(SoundCue(Sound.Brush), SoundCue(Sound.Purr, 1.35f)).inOrder()
+        }
 }

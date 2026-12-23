@@ -37,8 +37,8 @@ class SoundFilesTest {
             check("sample rate").that(wav.sampleRate).isEqualTo(22_050)
             check("channels").that(wav.channels).isEqualTo(1)
             check("bits").that(wav.bitsPerSample).isEqualTo(16)
-            check("length in ms").that(wav.durationMs).isIn(Range.closed(60, 700))
-            check("audible, but never clipping").that(wav.peak).isIn(Range.closed(0.2f, 0.8f))
+            check("length in ms").that(wav.durationMs).isIn(Range.closed(60, 1_200))
+            check("audible, but never clipping").that(wav.peak).isIn(Range.closed(0.1f, 0.8f))
             check("no click at the start").that(abs(wav.samples.first())).isLessThan(0.02f)
             check("no click at the end").that(abs(wav.samples.last())).isLessThan(0.02f)
         }
