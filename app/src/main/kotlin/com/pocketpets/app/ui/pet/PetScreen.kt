@@ -1,6 +1,7 @@
 package com.pocketpets.app.ui.pet
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -67,6 +68,7 @@ import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.HideRules
 import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.domain.behavior.Position
+import com.pocketpets.app.domain.park.Find
 import com.pocketpets.app.domain.speech.Phrase
 import com.pocketpets.app.sound.SoundPlayer
 import com.pocketpets.app.ui.inventory.DpRect
@@ -77,9 +79,11 @@ import com.pocketpets.app.ui.inventory.Item
 import com.pocketpets.app.ui.inventory.dropTargetAt
 import com.pocketpets.app.ui.inventory.icon
 import com.pocketpets.app.ui.inventory.previewCenterFor
+import com.pocketpets.app.ui.park.icon
 import com.pocketpets.app.ui.pixel.PixelIconButton
 import com.pocketpets.app.ui.pixel.PixelImage
 import com.pocketpets.app.ui.pixel.artDp
+import com.pocketpets.app.ui.pixel.clicking
 import com.pocketpets.app.ui.pixel.drawArt
 import com.pocketpets.app.ui.pixel.nineSlice
 import com.pocketpets.app.ui.pixel.rememberArt
@@ -111,7 +115,11 @@ fun PetScreen(
     onOpenSelector: () -> Unit,
     modifier: Modifier = Modifier,
     sounds: SoundPlayer = SoundPlayer.Silent,
+    shelf: List<Find?> = emptyList(),
+    onOpenShelf: () -> Unit = {},
+    onGoOut: () -> Unit = {},
 ) {
+    val justFound by vm.justFound.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     PlaySounds(vm, sounds)
     val pet = state.pet
@@ -164,12 +172,28 @@ fun PetScreen(
             }
             vm.onHidingPlaceTapped(place)
         }
-        Scene(state, layout, bowl, poops, dragController.inFlight?.item, loved, shaking, frame, scale)
+        // A lead that was tapped in vain sways instead.
+        var leadSways by remember { mutableStateOf(false) }
+        var tugs by remember { mutableIntStateOf(0) }
+        LaunchedEffect(tugs) {
+            delay(SHAKE_MS)
+            leadSways = false
+        }
+        Scene(state, layout, bowl, poops, dragController.inFlight?.item, loved, shaking, frame, scale, shelf, justFound, leadSways)
 
         val behavior = state.behavior
         if (pet != null && behavior != null) {
             // In their own box so zIndex only orders these against each other.
             Box(Modifier.fillMaxSize()) {
+                WallTarget(layout.shelfTarget, shelfLabel(shelf), onClickLabel = "Open the cabinet", onClick = clicking(onOpenShelf))
+                WallTarget(layout.leadTarget, "Lead", onClickLabel = "Go for a walk") {
+                    if (vm.onLeadTapped()) {
+                        onGoOut()
+                    } else {
+                        leadSways = true
+                        tugs++
+                    }
+                }
                 HidingTargets(layout, isPlaying = behavior.hide != null, onTap = onHidingPlaceTapped)
                 if (behavior.state.canBeTouched) {
                     CatTouchTarget(
@@ -296,7 +320,12 @@ private fun Scene(
     shaking: HidingPlace?,
     frame: Int,
     scale: Int,
+    shelf: List<Find?>,
+    justFound: Find?,
+    leadSways: Boolean,
 ) {
+    val finds = shelf.map { find -> find?.let { rememberArt(it.icon) } }
+    val lead = rememberArt(R.drawable.lead)
     val room = rememberRoomArt(layout, state.timeOfDay)
     val bedBack = rememberArt(R.drawable.bed_back)
     val bedFront = rememberArt(R.drawable.bed_front)
@@ -330,6 +359,8 @@ private fun Scene(
 
     Canvas(Modifier.fillMaxSize()) {
         drawRoom(room, frame, scale)
+        drawArt(lead, layout.lead.x + if (leadSways) frame % 2 * 2 - 1 else 0, layout.lead.y, scale)
+        for ((find, at) in finds.zip(layout.shelfPlaces)) if (find != null) drawArt(find, at.x, at.y, scale)
 
         val sprites = mutableListOf<SceneSprite>()
 
@@ -419,7 +450,8 @@ private fun Scene(
         val hints =
             dropHints(dragging, bowlAt, poops, behavior?.let { layout.art(it.position) }, state.stage) +
                 listOfNotNull(hidingHint(layout, frame / AMBIENT_FPS).takeIf { behavior?.hide == null && dragging == null })
-        for (spot in hints) {
+        val newFind = shelf.indexOf(justFound).takeIf { justFound != null }?.let(layout.shelfPlaces::getOrNull)
+        for (spot in hints + listOfNotNull(newFind?.let { ArtPoint(it.x - 4, it.y + 2) })) {
             repeat(3) { i ->
                 val x = spot.x + listOf(-2, 22, 10)[i]
                 val y = spot.y + listOf(2, 8, -5)[i]
@@ -427,6 +459,30 @@ private fun Scene(
             }
         }
     }
+}
+
+private fun shelfLabel(shelf: List<Find?>): String =
+    when (val count = shelf.count { it != null }) {
+        0 -> "Empty shelf"
+        1 -> "Shelf, 1 find"
+        else -> "Shelf, $count finds"
+    }
+
+/** Something on the wall to tap. */
+@Composable
+private fun WallTarget(
+    target: DpRect,
+    label: String,
+    onClickLabel: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier
+            .offset { IntOffset(target.left.dp.roundToPx(), target.top.dp.roundToPx()) }
+            .size((target.right - target.left).dp, (target.bottom - target.top).dp)
+            .semantics { contentDescription = label }
+            .clickable(interactionSource = null, indication = null, onClickLabel = onClickLabel, onClick = onClick),
+    )
 }
 
 /** Where to twinkle to show what the held item can be used on. */
@@ -579,6 +635,8 @@ private fun Hud(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                 .padding(horizontal = artDp(3), vertical = artDp(2))
                 .nineSlice(R.drawable.ui_panel)
+                // Touches stop here: the shelf may be behind it.
+                .pointerInput(Unit) {}
                 .padding(artDp(7)),
         verticalArrangement = Arrangement.spacedBy(artDp(3)),
     ) {

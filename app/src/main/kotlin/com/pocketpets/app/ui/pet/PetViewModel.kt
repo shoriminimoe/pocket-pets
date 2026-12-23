@@ -22,6 +22,7 @@ import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.behavior.Round
 import com.pocketpets.app.domain.behavior.RoundEnd
+import com.pocketpets.app.domain.park.Find
 import com.pocketpets.app.domain.park.WalkResult
 import com.pocketpets.app.domain.speech.Occasion
 import com.pocketpets.app.domain.speech.Phrase
@@ -55,6 +56,7 @@ import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 data class PetUiState(
@@ -503,10 +505,20 @@ class PetViewModel(
         return true
     }
 
+    private val _justFound = MutableStateFlow<Find?>(null)
+
+    /** What the cat has just brought home, for as long as it sparkles. */
+    val justFound: StateFlow<Find?> = _justFound.asStateFlow()
+
     /** The cat is back from the park. Nothing happens if another pet is here by now. */
     fun onHomecoming(walk: WalkResult) {
         if (walk.petId != state.value.pet?.id) return
         engine.walkIn()
+        _justFound.value = walk.find
+        scope.launch {
+            delay(NEW_FIND_SPARKLES)
+            _justFound.value = null
+        }
         val occasion =
             when {
                 walk.find == null -> Occasion.BroughtNothing
@@ -525,5 +537,6 @@ class PetViewModel(
         /** How long a cat goes on about its meal or its fur. */
         val NEWS_LASTS = 2.minutes
         val LONELY_AFTER = 8.hours
+        val NEW_FIND_SPARKLES = 3.seconds
     }
 }

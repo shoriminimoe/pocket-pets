@@ -213,10 +213,9 @@ abstract class ScreenTest {
         val activity = controller.get()
         this.activity = activity
         activity.setContent(recomposer) { PocketPetsTheme { Surface(Modifier.fillMaxSize(), content = content) } }
-        val looper = shadowOf(Looper.getMainLooper())
-        looper.idleFor(Duration.ofMillis(400))
+        idle(400)
         afterStart()
-        looper.idleFor(Duration.ofMillis(1200))
+        idle(1200)
 
         val view = activity.window.decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
@@ -232,19 +231,26 @@ abstract class ScreenTest {
 
     protected var downAt = 0L
 
+    /** Device pixels to an art pixel on this test's phone. */
+    protected var artScale = 6f
+
     /** Sends one touch event. [at] is in art pixels. */
     protected fun touch(
         action: Int,
         at: ArtPoint,
     ) {
         if (action == MotionEvent.ACTION_DOWN) downAt = SystemClock.uptimeMillis()
-        val event = MotionEvent.obtain(downAt, SystemClock.uptimeMillis(), action, at.x * 6f, at.y * 6f, 0)
+        val event = MotionEvent.obtain(downAt, SystemClock.uptimeMillis(), action, at.x * artScale, at.y * artScale, 0)
         activity.dispatchTouchEvent(event)
         event.recycle()
         idle(20)
     }
 
-    protected fun idle(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+    protected fun idle(ms: Long) {
+        // Compose only does this by itself in the first test of a process, or while something is animated.
+        Snapshot.sendApplyNotifications()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+    }
 
     /** One finger down, held and moved in steps, but not lifted. Points are in art pixels. */
     protected fun carry(
