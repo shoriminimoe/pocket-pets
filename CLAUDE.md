@@ -21,18 +21,19 @@ Single-module Android (Kotlin 2.5 + Jetpack Compose), Gradle 9.6.0, JDK 17, AGP 
 
 The unit-test suite uses Robolectric (`sdk=33` pinned via `app/src/test/resources/robolectric.properties`) so all tests run on the JVM — there is no `androidTest/` source set.
 
-### Regenerating sprites
+### Regenerating sprites and sounds
 
-All art is drawn by code. The scripts are PEP-723 inline-deps Python with pinned versions, runnable directly via `uv`; output is deterministic:
+All art and sound is made by code. The scripts are PEP-723 inline-deps Python with pinned versions, runnable directly via `uv`; output is deterministic:
 
 ```bash
 uv run tools/generate_cat.py       # cat_baby.png, cat_juvenile.png, cat_adult.png
 uv run tools/generate_sprites.py   # room, props, UI, particles, launcher icons
+uv run tools/generate_sounds.py    # res/raw/*.wav
 ```
 
 - **`tools/pixelart.py`** holds the shared palette ramps and the shape/shading/outline helpers. `ui/theme/Color.kt` mirrors those ramps; change them together.
 - **`tools/generate_cat.py`** is a small rig: every pose is built from the same parts and the stages differ only by the proportions in `STAGES`. The sheet's row layout is documented there and mirrored in `CatAnimations.kt`.
-- The committed PNGs are the runtime source of truth; edit the scripts and re-run rather than editing PNGs.
+- The committed PNGs and WAVs are the runtime source of truth; edit the scripts and re-run rather than editing them. A new sound also needs an entry in `sound/Sound.kt`, and a person to listen to it.
 
 `ScreenRenderTest` draws every screen with real graphics on the JVM and saves the pictures to `app/build/screenshots/`. Look at them after any visual change.
 
@@ -44,6 +45,7 @@ The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-0
 - `domain/` — pure Kotlin, no Android deps. `StatDecay`, `StatAdjustments` (what each care action does), `Mood`, `GrowthStage`, `CatSpeech`, `Pet`, `PetStats`. Heavily unit-tested.
 - `data/` — Room (`db/`), repository (`repo/PetRepository`), DataStore prefs (`settings/`).
 - `ui/` — Compose screens (`pet/`, `adopt/`, `select/`, `settings/`) + `nav/AppNav` single-NavHost.
+- `sound/` — `SoundCues` (which change in the cat plays what, a pure function), `GameSounds` (the Settings switch and silent mode), `SoundPoolPlayer`.
 - `work/` — `PetCareWorker` (periodic), `NotificationHelper`, `WorkScheduler`, `BootReceiver`.
 - `di/AppContainer` — manual DI, hung off `PocketPetsApp.container`. No Hilt.
 
@@ -54,7 +56,15 @@ The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-0
 1. `PetViewModel` calls it inside `petNow`, a `combine(repo.observeActive(), ticker(60s))` flow, so the UI shows always-current stats without writing to the DB on every UI tick (recompute-on-read). `state` then adds the phrase, cat behavior and world, which can change 60 times a second: keep anything worked out from the time in `petNow`. The cat's movement and idle chatter run inside `state`, so everything stops 5 s after the screen goes away. Never collect `state` inside the ViewModel: that keeps everything running in the background. The movement loop belongs to `BehaviorEngine`, which only runs while its `behavior` flow is collected; read `behaviorFlow` to see the cat without setting it in motion.
 2. `PetCareWorker` calls it via `PetRepository.runDecayTick()` every 30 min so background notifications are based on current state.
 
-Care actions (`feed`, `clean`, `pet`, `talk`) all flow through `PetRepository.mutate()`, which runs `StatDecay.tick` first to bring the pet up-to-date, then applies the action, then writes once and records the care event, all in one database transaction so the UI and the worker can't overwrite each other. Don't bypass this — it's the only path that keeps `lastTickAt` consistent.
+Care actions (`feed`, `clean`, `pet`, `talk`, `groom`, `play`) all flow through `PetRepository.mutate()`, which runs `StatDecay.tick` first to bring the pet up-to-date, then applies the action, then writes once and records the care event, all in one database transaction so the UI and the worker can't overwrite each other. Don't bypass this — it's the only path that keeps `lastTickAt` consistent.
+
+### The mouse on a string
+
+While the player holds the mouse, `CatBehavior.lure` is set and `CatBehaviorRules.tick` hands over to `HuntRules`. `LureRules` swings the mouse below the rod tip. Both are pure, and how the game feels is tuned by the constants in those two files.
+
+- `lure`, `hunt`, `leap` and `lift` are never saved, and neither are the hunting states: `saveEnvironment` turns every `CatState.momentary` state into `Idle`.
+- A round is counted in `CatBehavior.hunt`, in the same step that moves the cat, because a flow can skip values. `BehaviorEngine` hands each round to `onRoundOver` exactly once, however it ends (let go, worn out, cancelled, pet switched), with the id of the pet that played it. A round without a leap isn't handed in.
+- `position` stays on the floor during a leap; `lift` is how high the cat is drawn above it.
 
 ### One pixel grid
 
