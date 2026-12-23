@@ -234,6 +234,34 @@ class HuntRulesTest {
         assertThat(after.position).isEqualTo(anchors.bed)
     }
 
+    @Test fun `tapping the mouse only wakes a sleeping cat for a moment`() {
+        var b = cat(anchors.bed, CatState.Lying)
+        repeat(5) {
+            b = play(b, 80, Mood.SLEEPY) { mouseAt(100f, 100f) }.last()
+            assertThat(b.state).isEqualTo(CatState.Alert)
+            b = play(b, 80, Mood.SLEEPY) { null }.last()
+            assertThat(b.state).isEqualTo(CatState.Lying)
+        }
+        assertThat(b.position).isEqualTo(anchors.bed)
+    }
+
+    @Test fun `tapping the mouse only distracts a cat from its yarn for a moment`() {
+        val yarn = Position(10f, 10f)
+        val world = HabitatWorld(toy = yarn)
+        val playing = cat(yarn, CatState.Playing).copy(stateUntil = start + 10_000.milliseconds)
+        val tapped = play(playing, 80, world = world) { mouseAt(200f, 100f) }.last()
+        val after = play(tapped, 80, world = world) { null }.last()
+        assertThat(after.state).isEqualTo(CatState.Playing)
+        assertThat(after.position).isEqualTo(yarn)
+    }
+
+    @Test fun `after a round an ordinary cat rests where it is`() {
+        val played = play(cat(), 3_000) { mouseAt(150f, 100f) }.last()
+        val after = play(played, 20_000) { null }
+        assertThat(after.last().state).isEqualTo(CatState.Idle)
+        assertThat(after.last().position).isEqualTo(after[60].position)
+    }
+
     @Test fun `every mood plays`() {
         for (mood in Mood.entries) {
             elapsedMs = 0

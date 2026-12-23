@@ -126,7 +126,13 @@ object CatBehaviorRules {
         if (dtSeconds <= 0f) return cat
         val withMouse = if (cat.lure == null) cat else cat.copy(lure = LureRules.step(cat.lure, dtSeconds))
         // The mouse comes before bed, yarn and bowl.
-        if (HuntRules.isHunting(withMouse)) return HuntRules.tick(withMouse, now, dtSeconds, bounds, hunter, rng)
+        if (HuntRules.isHunting(withMouse)) {
+            val next = HuntRules.tick(withMouse, now, dtSeconds, bounds, hunter, rng)
+            // An idle cat only heads for places it isn't at yet. One that is done with the mouse
+            // and still on its bed or by its yarn has to be told not to wait.
+            val isThere = next.state == CatState.Idle && next.position == destination(mood, bounds, anchors, world)
+            return if (isThere) next.copy(nextWanderAt = now) else next
+        }
         return tickInternal(
             b = withMouse,
             now = now,
@@ -139,6 +145,31 @@ object CatBehaviorRules {
             world = world,
         )
     }
+
+    /**
+     * Where the cat wants to be, if anywhere in particular. Priority: SLEEPY bed
+     * > thrown toy > HUNGRY+filled bowl > nothing. SLEEPY beats toy because going
+     * to sleep is a stronger drive than play; toy beats a hungry cat so a thrown
+     * toy redirects a bowl-bound cat to the toy.
+     *
+     * The toy's render position can land in `playAreaRect` outside the cat's
+     * walkable [bounds]; targeting it raw would walk the cat off-screen and
+     * oscillate (snapIntoBounds clamps the cat but not the target). Clamp the
+     * toy into bounds via `playAnchorFor` so the cat stops at the nearest
+     * in-bounds position while `world.toy` (the rendered toy) stays put.
+     */
+    private fun destination(
+        mood: Mood,
+        bounds: HabitatBounds,
+        anchors: Anchors,
+        world: HabitatWorld,
+    ): Position? =
+        when {
+            mood == Mood.SLEEPY -> anchors.bed
+            world.toy != null -> playAnchorFor(world.toy, bounds)
+            mood == Mood.HUNGRY && world.bowlFilled -> bowlAnchor(anchors, bounds, world)
+            else -> null
+        }
 
     /**
      * Snap [b]'s position into [bounds]. Bounds can shrink between ticks
@@ -187,22 +218,8 @@ object CatBehaviorRules {
         // target we picked, making the equality semantics explicit.
         val bAnchor = bowlAnchor(anchors, bounds, world)
 
-        // Target priority: SLEEPY bed > thrown toy > HUNGRY+filled bowl > nothing.
-        // SLEEPY beats toy because going to sleep is a stronger drive than play;
-        // toy beats a hungry cat so a thrown toy redirects a bowl-bound cat to the toy.
-        // The toy's render position can land in `playAreaRect` outside the cat's
-        // walkable `bounds`; targeting it raw would walk the cat off-screen and
-        // oscillate (snapIntoBounds clamps the cat but not the target). Clamp the
-        // toy into bounds via `playAnchorFor` so the cat stops at the nearest
-        // in-bounds position while `world.toy` (the rendered toy) stays put.
         val playAnchor: Position? = world.toy?.let { playAnchorFor(it, bounds) }
-        val targetOverride: Position? =
-            when {
-                mood == Mood.SLEEPY -> anchors.bed
-                playAnchor != null -> playAnchor
-                mood == Mood.HUNGRY && world.bowlFilled -> bAnchor
-                else -> null
-            }
+        val targetOverride = destination(mood, bounds, anchors, world)
 
         // Lying cat with no reason to move stays put.
         if (b.state == CatState.Lying) {
