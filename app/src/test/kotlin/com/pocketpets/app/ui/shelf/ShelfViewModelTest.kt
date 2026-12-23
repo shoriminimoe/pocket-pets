@@ -1,14 +1,13 @@
 package com.pocketpets.app.ui.shelf
 
 import com.google.common.truth.Truth.assertThat
-import com.pocketpets.app.data.repo.CollectionRepo
 import com.pocketpets.app.data.repo.FoundItem
 import com.pocketpets.app.domain.park.Find
+import com.pocketpets.app.testing.FakeCollection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Test
@@ -44,31 +43,4 @@ class ShelfViewModelTest {
         vm.takeOff(Find.Acorn)
         assertThat(collection.calls).containsExactly("put:Marble:2", "off:Acorn").inOrder()
     }
-}
-
-private class FakeCollection : CollectionRepo {
-    val items = MutableStateFlow(emptyList<FoundItem>())
-    val calls = mutableListOf<String>()
-
-    override fun observe() = items
-
-    override suspend fun owned() = items.value.map { it.find }.toSet()
-
-    override suspend fun carry(
-        petId: Long,
-        find: Find,
-    ) = Unit
-
-    override suspend fun putOnShelf(
-        find: Find,
-        slot: Int,
-    ) {
-        calls += "put:$find:$slot"
-    }
-
-    override suspend fun takeOffShelf(find: Find) {
-        calls += "off:$find"
-    }
-
-    override suspend fun settle() = Unit
 }
