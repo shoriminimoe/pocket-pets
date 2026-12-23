@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/shoriminimoe/pocket-pets/compare/v0.9.0...v0.9.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* let a night's sleep refill the cat's energy ([ab26a73](https://github.com/shoriminimoe/pocket-pets/commit/ab26a731e1673e0e8e2669404e5e3f2e5cccfc57))
+
 ## [0.9.0](https://github.com/shoriminimoe/pocket-pets/compare/v0.8.0...v0.9.0) (2026-12-23)
 
 
