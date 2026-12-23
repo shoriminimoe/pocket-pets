@@ -12,6 +12,7 @@ import com.pocketpets.app.domain.StatAdjustments
 import com.pocketpets.app.domain.StatDecay
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.PetEnvironment
+import com.pocketpets.app.domain.park.WalkResult
 import com.pocketpets.app.util.RateLimiter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -55,6 +56,9 @@ interface PetRepo {
         id: Long,
         rounds: Int,
     )
+
+    /** Records a walk in the park and adds what the cat brought home to the collection. */
+    suspend fun walk(result: WalkResult)
 
     suspend fun runDecayTick(id: Long)
 
@@ -151,6 +155,13 @@ class PetRepository(
         id: Long,
         rounds: Int,
     ) = mutate(id, "hide") { StatAdjustments.hideAndSeek(it, rounds) }
+
+    override suspend fun walk(result: WalkResult) =
+        db.withTransaction {
+            if (result.searches > 0) mutate(result.petId, "walk") { StatAdjustments.walk(it, result.searches) }
+            result.find?.let { db.findDao().bringHome(it.name, result.petId, clock.now()) }
+            Unit
+        }
 
     override suspend fun runDecayTick(id: Long) {
         mutate(id, "auto_tick") { it }

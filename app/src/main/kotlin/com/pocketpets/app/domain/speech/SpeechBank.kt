@@ -17,6 +17,17 @@ enum class Occasion {
 
     /** Nobody has cared for it in a long time. */
     LeftAlone,
+
+    /** Asked to go for a walk without the energy for it. */
+    TooTired,
+
+    /** Has just arrived in the park. */
+    SettingOff,
+
+    /** Back from the park with something, with something rare, or without anything. */
+    BroughtHome,
+    BroughtRare,
+    BroughtNothing,
 }
 
 interface SpeechBank {

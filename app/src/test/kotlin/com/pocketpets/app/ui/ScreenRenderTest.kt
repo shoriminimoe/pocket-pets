@@ -48,6 +48,7 @@ import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.domain.behavior.Lure
 import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
+import com.pocketpets.app.domain.park.WalkResult
 import com.pocketpets.app.domain.speech.CatSpeech
 import com.pocketpets.app.sound.Sound
 import com.pocketpets.app.sound.SoundPlayer
@@ -178,6 +179,8 @@ class ScreenRenderTest {
         override suspend fun groom(id: Long) {
             groomed++
         }
+
+        override suspend fun walk(result: WalkResult) = Unit
 
         override suspend fun runDecayTick(id: Long) = Unit
 

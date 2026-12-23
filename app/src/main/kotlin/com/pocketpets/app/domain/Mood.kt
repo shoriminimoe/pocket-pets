@@ -18,13 +18,17 @@ enum class Mood {
         private const val SLEEP_START_HOUR = 22
         private const val WAKE_HOUR = 7
 
+        fun isBedtime(
+            now: Instant,
+            zone: TimeZone,
+        ): Boolean = now.toLocalDateTime(zone).hour.let { it >= SLEEP_START_HOUR || it < WAKE_HOUR }
+
         fun from(
             pet: Pet,
             now: Instant,
             zone: TimeZone,
         ): Mood {
-            val hour = now.toLocalDateTime(zone).hour
-            val inSleepWindow = hour >= SLEEP_START_HOUR || hour < WAKE_HOUR
+            val inSleepWindow = isBedtime(now, zone)
 
             // Priority: HUNGRY > GROSSED_OUT > SAD > SLEEPY > HAPPY > IDLE
             return when {

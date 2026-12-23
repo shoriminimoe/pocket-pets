@@ -134,4 +134,30 @@ class StatAdjustmentsTest {
         assertThat(hasRoom(60.5f)).isFalse()
         assertThat(hasRoom(100f)).isFalse()
     }
+
+    private fun afterWalk(
+        searches: Int,
+        energy: Float = 80f,
+        happiness: Float = 50f,
+    ) = StatAdjustments.walk(pet().copy(stats = PetStats(40f, 40f, happiness, energy)), searches).stats
+
+    @Test fun `a walk costs 15 energy and gives 2 happiness for each place searched`() {
+        assertThat(afterWalk(searches = 1)).isEqualTo(PetStats(hunger = 40f, cleanliness = 40f, happiness = 52f, energy = 65f))
+        assertThat(afterWalk(searches = 6)).isEqualTo(PetStats(hunger = 40f, cleanliness = 40f, happiness = 62f, energy = 65f))
+    }
+
+    @Test fun `a walk without a search changes nothing`() {
+        assertThat(afterWalk(searches = 0)).isEqualTo(PetStats(hunger = 40f, cleanliness = 40f, happiness = 50f, energy = 80f))
+    }
+
+    @Test fun `a walk never tires a cat below 30`() {
+        assertThat(afterWalk(searches = 6, energy = 40f).energy).isEqualTo(30f)
+        assertThat(afterWalk(searches = 6, energy = 20f).energy).isEqualTo(20f)
+    }
+
+    @Test fun `a cat needs 40 energy to go for a walk`() {
+        fun canWalk(energy: Float) = StatAdjustments.canWalk(pet().copy(stats = PetStats(40f, 40f, 40f, energy)))
+        assertThat(canWalk(40f)).isTrue()
+        assertThat(canWalk(39.9f)).isFalse()
+    }
 }

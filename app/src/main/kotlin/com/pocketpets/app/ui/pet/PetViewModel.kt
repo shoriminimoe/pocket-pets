@@ -22,6 +22,7 @@ import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.behavior.Round
 import com.pocketpets.app.domain.behavior.RoundEnd
+import com.pocketpets.app.domain.park.WalkResult
 import com.pocketpets.app.domain.speech.Occasion
 import com.pocketpets.app.domain.speech.Phrase
 import com.pocketpets.app.domain.speech.SpeechBank
@@ -480,6 +481,39 @@ class PetViewModel(
         if (round.end != RoundEnd.Interrupted && round.petId == state.value.pet?.id) {
             say(speech.afterPlay(caught = round.catches > 0))
         }
+    }
+
+    /** The player wants to take the cat out. True if it goes; if not, it may say why. */
+    fun onLeadTapped(): Boolean {
+        val pet = state.value.pet ?: return false
+        val now = clock.now()
+        val occasion =
+            when {
+                behaviorFlow.value.state == CatState.Eating -> return false
+                behaviorFlow.value.state == CatState.Lying || Mood.isBedtime(now, zone) -> Occasion.Asleep
+                !StatAdjustments.canWalk(StatDecay.tick(pet, now, zone)) -> Occasion.TooTired
+                else -> null
+            }
+        if (occasion != null) {
+            say(speech.on(occasion))
+            return false
+        }
+        engine.stopHiding()
+        dismissPhrase()
+        return true
+    }
+
+    /** The cat is back from the park. Nothing happens if another pet is here by now. */
+    fun onHomecoming(walk: WalkResult) {
+        if (walk.petId != state.value.pet?.id) return
+        engine.walkIn()
+        val occasion =
+            when {
+                walk.find == null -> Occasion.BroughtNothing
+                walk.find.rare -> Occasion.BroughtRare
+                else -> Occasion.BroughtHome
+            }
+        say(speech.on(occasion))
     }
 
     private fun withActive(block: suspend (Long) -> Unit) {

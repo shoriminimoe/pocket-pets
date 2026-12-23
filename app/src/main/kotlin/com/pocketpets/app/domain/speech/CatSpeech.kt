@@ -56,6 +56,7 @@ object CatSpeech : SpeechBank {
             Phrase("Mrow? Mrp.", "I heard a noise in 2019. Still looking into it."),
             Phrase("Mrrp.", "One of us should do something. Not me."),
             Phrase("*blinks*", "That was a staring contest. You lost."),
+            Phrase("Mrrp? Mrow.", "The red lead has been looking at me all day. Tap it."),
         )
     private val sleepy =
         listOf(
@@ -143,6 +144,47 @@ object CatSpeech : SpeechBank {
             Phrase("Mrow. Hmf.", "I sat by the door for ages. By coincidence."),
         )
 
+    private val tooTired =
+        listOf(
+            Phrase("Mrrrr. *yawns*", "My legs have gone home without me. Maybe tomorrow."),
+            Phrase("Mrp... no.", "The park can come here, if it likes."),
+            Phrase("Mrrf.", "I walked to the bowl today. That was my walk."),
+            Phrase("Yawwn-mrp.", "Out of energy. Please recharge the cat overnight."),
+            Phrase("Mrow... *sits*", "I'd love to. From this exact spot."),
+        )
+    private val settingOff =
+        listOf(
+            Phrase("Mrrrow!", "Smell that? Everything. All at once."),
+            Phrase("Brrrt! Brrrt!", "You point, I'll sniff. Mostly where you point."),
+            Phrase("Mrow-mrow!", "Somebody lost something here. I can feel it in my whiskers."),
+            Phrase("Mrrrp!", "Keep up. I know every bush by name."),
+            Phrase("Prrrt?", "If it rustles, it's mine."),
+        )
+    private val broughtHome =
+        listOf(
+            Phrase("Mrrf! *drops it*", "I carried this with my FACE. For you."),
+            Phrase("Mrrrow. Prrr.", "It's art. Put it where I can see it."),
+            Phrase("Brrrt!", "I chose it myself. The others were beneath me."),
+            Phrase("Mrow! *nudges it*", "It has a little spit on it. That's how you know it's mine."),
+            Phrase("Prrrp.", "One souvenir. No, I will not say where I got it."),
+        )
+    private val broughtRare =
+        listOf(
+            Phrase("MROW! Mrow-mrow!", "Do you know how RARE this is? Neither do I. Very!"),
+            Phrase("Mrrrrow...", "Nobody touch it. Nobody breathe on it. Look at it."),
+            Phrase("Prrrrrrr!", "I'm going to be in a museum. This can come too."),
+            Phrase("Brrrt! *struts*", "Tell everyone. Start with the neighbor's dog."),
+            Phrase("Mrrrp-hah!", "They laughed when I sniffed there. Nobody's laughing now."),
+        )
+    private val broughtNothing =
+        listOf(
+            Phrase("Mrow. *shrugs*", "I found a smell. It didn't fit in my mouth."),
+            Phrase("Mrrp.", "The park was empty. I checked all of it. Some of it."),
+            Phrase("Mrrrr.", "The real treasure is me. You already have that."),
+            Phrase("Mew.", "I had something. It had wings. We parted as friends."),
+            Phrase("Pfft. Mrow.", "I left it all there for next time. That's planning."),
+        )
+
     override fun on(occasion: Occasion): List<Phrase> =
         when (occasion) {
             Occasion.Asleep -> asleep
@@ -150,6 +192,11 @@ object CatSpeech : SpeechBank {
             Occasion.Brushed -> brushed
             Occasion.FullUp -> fullUp
             Occasion.LeftAlone -> leftAlone
+            Occasion.TooTired -> tooTired
+            Occasion.SettingOff -> settingOff
+            Occasion.BroughtHome -> broughtHome
+            Occasion.BroughtRare -> broughtRare
+            Occasion.BroughtNothing -> broughtNothing
         }
 
     override fun afterHiding(foundFirstTry: Boolean): List<Phrase> = if (foundFirstTry) foundEveryTime else fooledYou

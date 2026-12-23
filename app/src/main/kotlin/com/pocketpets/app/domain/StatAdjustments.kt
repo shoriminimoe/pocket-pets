@@ -16,6 +16,12 @@ object StatAdjustments {
     private const val HIDING_HAPPINESS = 5f
     private const val HIDING_ENERGY = 1f
 
+    private const val WALK_ENERGY = 15f
+    private const val SEARCH_HAPPINESS = 2f
+
+    /** Below this a cat would rather not go out. */
+    private const val MIN_ENERGY_TO_WALK = 40f
+
     /** Leaps past this many in a round are just for fun. */
     private const val MAX_PAID_LEAPS = 10
 
@@ -59,6 +65,14 @@ object StatAdjustments {
         pet: Pet,
         rounds: Int,
     ): Pet = pet.raise(happiness = rounds * HIDING_HAPPINESS).tire(rounds * HIDING_ENERGY)
+
+    fun canWalk(pet: Pet): Boolean = pet.stats.energy >= MIN_ENERGY_TO_WALK
+
+    /** One walk in the park, on which the cat searched [searches] places. */
+    fun walk(
+        pet: Pet,
+        searches: Int,
+    ): Pet = if (searches == 0) pet else pet.raise(happiness = searches * SEARCH_HAPPINESS).tire(WALK_ENERGY)
 
     private fun Pet.tire(energy: Float): Pet {
         val left = (stats.energy - energy).coerceAtLeast(minOf(stats.energy, PLAY_MIN_ENERGY))
