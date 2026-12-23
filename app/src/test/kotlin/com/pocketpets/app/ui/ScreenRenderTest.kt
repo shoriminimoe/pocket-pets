@@ -33,6 +33,8 @@ import com.pocketpets.app.domain.behavior.Lure
 import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.speech.CatSpeech
+import com.pocketpets.app.sound.Sound
+import com.pocketpets.app.sound.SoundPlayer
 import com.pocketpets.app.testing.FakeClock
 import com.pocketpets.app.ui.adopt.AdoptPetScreen
 import com.pocketpets.app.ui.adopt.AdoptViewModel
@@ -61,6 +63,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -400,45 +403,76 @@ class ScreenRenderTest {
             assertThat(moved.y - layout.defaultBowl.y).isIn(-22..-18)
         }
 
-    @Test
-    fun `cat stops walking while the app is in the background`() {
+    /** Runs the pet screen in an app that [test] can leave and come back to. */
+    private fun inApp(
+        sounds: SoundPlayer = SoundPlayer.Silent,
+        test: (PetViewModel, ActivityController<ComponentActivity>) -> Unit,
+    ) {
         val main = Handler(Looper.getMainLooper()).asCoroutineDispatcher()
         val job = SupervisorJob()
-        val scope = CoroutineScope(job + main)
         val recomposer = Recomposer(job + main + LooperFrameClock)
         CoroutineScope(job + main + LooperFrameClock).launch { recomposer.runRecomposeAndApplyChanges() }
-        val vm = PetViewModel(FakeRepo(pet(days = 30)), looperClock, TimeZone.UTC, CatSpeech, Random(4), scope)
-        val looper = shadowOf(Looper.getMainLooper())
+        val vm = PetViewModel(FakeRepo(pet(days = 30)), looperClock, TimeZone.UTC, CatSpeech, Random(4), CoroutineScope(job + main))
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         try {
             controller.get().setContent(recomposer) {
-                PocketPetsTheme { PetScreen(vm, onOpenSettings = {}, onOpenSelector = {}) }
+                PocketPetsTheme { PetScreen(vm, onOpenSettings = {}, onOpenSelector = {}, sounds = sounds) }
             }
-            looper.idleFor(Duration.ofMillis(400))
+            idle(400)
+            test(vm, controller)
+        } finally {
+            controller.destroy()
+            job.cancel()
+        }
+    }
+
+    @Test
+    fun `cat stops walking while the app is in the background`() =
+        inApp { vm, app ->
             // Slow walks need room: start in one corner and head for the other.
             val room = phone(GrowthStage.ADULT).catBounds
             val corner = Position(room.minX, room.minY)
             vm.behaviorFlow.value =
                 vm.behaviorFlow.value.copy(state = CatState.Walking, position = corner, target = Position(room.maxX, room.maxY))
-            looper.idleFor(Duration.ofMillis(500))
+            idle(500)
             assertThat(vm.behaviorFlow.value.position).isNotEqualTo(corner)
 
-            controller.pause().stop()
+            app.pause().stop()
             // Rewind the walk just before the grace period ends so it can't finish by itself.
-            looper.idleFor(Duration.ofMillis(4_900))
+            idle(4_900)
             vm.behaviorFlow.value =
                 vm.behaviorFlow.value.copy(state = CatState.Walking, position = corner, target = Position(room.maxX, room.maxY))
-            looper.idleFor(Duration.ofMillis(300))
+            idle(300)
             val stoppedAt = vm.behaviorFlow.value.position
-            looper.idleFor(Duration.ofMillis(1_000))
+            idle(1_000)
             assertThat(vm.behaviorFlow.value.position).isEqualTo(stoppedAt)
 
-            controller.restart().start().resume()
-            looper.idleFor(Duration.ofMillis(500))
+            app.restart().start().resume()
+            idle(500)
             assertThat(vm.behaviorFlow.value.position).isNotEqualTo(stoppedAt)
-        } finally {
-            controller.destroy()
-            job.cancel()
+        }
+
+    @Test
+    fun `the game is only heard while the app is on screen`() {
+        val heard = mutableListOf<Sound>()
+        inApp(sounds = { heard += it.sound }) { vm, app ->
+            val rodTip = Position(200f, 300f)
+            vm.onMousePickedUp(rodTip)
+            idle(100)
+            assertThat(heard).containsExactly(Sound.Squeak, Sound.Chirp)
+
+            app.pause().stop()
+            vm.onMouseReleased(cancelled = true)
+            idle(100)
+            vm.onMousePickedUp(rodTip)
+            idle(100)
+            assertThat(heard).hasSize(2)
+
+            // What happened in the meantime isn't played late.
+            app.restart().start().resume()
+            vm.onMouseReleased(cancelled = true)
+            idle(100)
+            assertThat(heard).hasSize(2)
         }
     }
 

@@ -14,6 +14,8 @@ import com.pocketpets.app.domain.behavior.LureRules
 import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.speech.CatSpeech
+import com.pocketpets.app.sound.Sound
+import com.pocketpets.app.sound.SoundCue
 import com.pocketpets.app.testing.FakeClock
 import com.pocketpets.app.ui.sprite.Direction
 import kotlinx.coroutines.CoroutineScope
@@ -1060,5 +1062,31 @@ class PetViewModelTest {
             vm.onMouseReleased(cancelled = false)
             vm.onCatHeld()
             assertThat(repo.calls).containsExactly("pet:1")
+        }
+
+    @Test fun `a round is heard from squeak to catch, in the cat's own voice`() =
+        onStage {
+            val heard = mutableListOf<SoundCue>()
+            scope.launch { vm.sounds.collect { heard += it } }
+            playForAWhile()
+            // The cat was born just now.
+            assertThat(heard.take(6))
+                .containsExactly(
+                    SoundCue(Sound.Squeak),
+                    SoundCue(Sound.Chirp, 1.35f),
+                    SoundCue(Sound.Leap, 1.35f),
+                    SoundCue(Sound.Squeak),
+                    SoundCue(Sound.Trill, 1.35f),
+                    SoundCue(Sound.Leap, 1.35f),
+                ).inOrder()
+        }
+
+    @Test fun `listening for sounds doesn't set the cat in motion`() =
+        onStage {
+            startLongWalk()
+            val from = catPosition
+            scope.launch { vm.sounds.collect {} }
+            time.advanceTimeBy(10.seconds)
+            assertThat(catPosition).isEqualTo(from)
         }
 }

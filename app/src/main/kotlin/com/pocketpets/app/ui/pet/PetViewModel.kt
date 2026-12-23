@@ -21,6 +21,8 @@ import com.pocketpets.app.domain.behavior.Round
 import com.pocketpets.app.domain.behavior.RoundEnd
 import com.pocketpets.app.domain.speech.Phrase
 import com.pocketpets.app.domain.speech.SpeechBank
+import com.pocketpets.app.sound.SoundCue
+import com.pocketpets.app.sound.SoundCues
 import com.pocketpets.app.util.alongside
 import com.pocketpets.app.util.ticker
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +34,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -124,6 +127,19 @@ class PetViewModel(
         }.alongside {
             launch { chatterWhenIdle() }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), PetUiState())
+
+    /**
+     * What to play as things happen, for a screen that is showing [state]. Like
+     * [behaviorFlow], it doesn't set the cat in motion.
+     */
+    val sounds: Flow<SoundCue> =
+        flow {
+            var before: CatBehavior? = null
+            behaviorFlow.collect { after ->
+                before?.let { SoundCues.between(it, after, state.value.stage) }?.forEach { emit(it) }
+                before = after
+            }
+        }
 
     init {
         // Persist-and-restore the per-pet environment whenever the active pet

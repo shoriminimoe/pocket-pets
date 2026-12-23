@@ -52,7 +52,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.pocketpets.app.R
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Mood
@@ -61,6 +64,7 @@ import com.pocketpets.app.domain.behavior.CatBehavior
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.speech.Phrase
+import com.pocketpets.app.sound.SoundPlayer
 import com.pocketpets.app.ui.inventory.DpRect
 import com.pocketpets.app.ui.inventory.DragController
 import com.pocketpets.app.ui.inventory.DropTarget
@@ -99,8 +103,10 @@ fun PetScreen(
     onOpenSettings: () -> Unit,
     onOpenSelector: () -> Unit,
     modifier: Modifier = Modifier,
+    sounds: SoundPlayer = SoundPlayer.Silent,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    PlaySounds(vm, sounds)
     val pet = state.pet
     val frame = rememberAmbientFrame()
     val dragController = remember { DragController() }
@@ -205,6 +211,17 @@ fun PetScreen(
             )
         }
         behavior?.lure?.let { MouseInHand(it, layout.dpPerArt) }
+    }
+}
+
+@Composable
+private fun PlaySounds(
+    vm: PetViewModel,
+    player: SoundPlayer,
+) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(vm, player, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.sounds.collect(player::play) }
     }
 }
 

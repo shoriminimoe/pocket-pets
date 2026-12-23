@@ -8,6 +8,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -17,6 +18,8 @@ import androidx.navigation.compose.rememberNavController
 import com.pocketpets.app.LocalDeepLinkPetId
 import com.pocketpets.app.PocketPetsApp
 import com.pocketpets.app.domain.speech.CatSpeech
+import com.pocketpets.app.sound.GameSounds
+import com.pocketpets.app.sound.isPhoneSilent
 import com.pocketpets.app.ui.adopt.AdoptPetScreen
 import com.pocketpets.app.ui.adopt.AdoptViewModel
 import com.pocketpets.app.ui.pet.PetScreen
@@ -33,6 +36,13 @@ fun AppNav() {
     val context = LocalContext.current
     val container = (context.applicationContext as PocketPetsApp).container
     val nav = rememberNavController()
+
+    // Silent until the setting has been read, in case it is off.
+    val soundsOn = container.settings.soundsOn.collectAsStateWithLifecycle(initialValue = false)
+    val sounds =
+        remember(context, container) {
+            GameSounds(isOn = { soundsOn.value }, isPhoneSilent = context::isPhoneSilent, out = container.speaker)
+        }
 
     // Decided once, when the first read lands. Until then the themed window
     // background shows, rather than a flash of the adoption screen.
@@ -91,6 +101,7 @@ fun AppNav() {
                 vm = petVm,
                 onOpenSettings = { nav.navigate("settings") },
                 onOpenSelector = { sheetOpen = true },
+                sounds = sounds,
             )
             if (sheetOpen) {
                 PetSelectorSheet(

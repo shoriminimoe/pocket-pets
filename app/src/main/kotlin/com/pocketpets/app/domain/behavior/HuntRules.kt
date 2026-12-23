@@ -128,9 +128,13 @@ object HuntRules {
         rng: Random,
     ): CatBehavior {
         val hunt = b.hunt ?: return enter(b.copy(hunt = Hunt(now), facing = aim.side), CatState.Alert, now, ALERT)
+
+        // Takes the first step of the chase right away, so a cat that needn't run never looks or sounds as if it did.
+        fun goAfterIt(from: CatBehavior) = hunt(chase(from, now), aim, now, dtSeconds, hunter, rng)
+
         return when (b.state) {
             CatState.Alert -> {
-                if (isOver(b, now)) chase(b, now) else b
+                if (isOver(b, now)) goAfterIt(b) else b
             }
 
             CatState.Chasing -> {
@@ -165,7 +169,7 @@ object HuntRules {
                 when {
                     !isOver(b, now) -> held
                     hunt.leaps >= MAX_LEAPS || now - hunt.startedAt >= MAX_ROUND -> wearOut(held, now)
-                    else -> chase(held, now)
+                    else -> goAfterIt(held)
                 }
             }
 

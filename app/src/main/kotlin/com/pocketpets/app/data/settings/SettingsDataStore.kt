@@ -30,6 +30,7 @@ class SettingsDataStore(
         val SAD = booleanPreferencesKey("notif_sad_on")
         val QUIET_START = intPreferencesKey("quiet_start_hour")
         val QUIET_END = intPreferencesKey("quiet_end_hour")
+        val SOUNDS = booleanPreferencesKey("sounds_on")
 
         fun notifyFlag(
             petId: Long,
@@ -58,6 +59,12 @@ class SettingsDataStore(
             it[Keys.QUIET_START] = s.quietStartHour
             it[Keys.QUIET_END] = s.quietEndHour
         }
+    }
+
+    val soundsOn: Flow<Boolean> = context.dataStore.data.map { it[Keys.SOUNDS] ?: true }
+
+    suspend fun setSoundsOn(on: Boolean) {
+        context.dataStore.edit { it[Keys.SOUNDS] = on }
     }
 
     suspend fun isNotifyFlagSet(

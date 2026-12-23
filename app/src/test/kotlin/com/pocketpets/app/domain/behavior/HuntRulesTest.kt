@@ -121,6 +121,12 @@ class HuntRulesTest {
         assertThat(caught.hunt?.catches).isEqualTo(1)
     }
 
+    @Test fun `a cat with the mouse in reach crouches without running first`() {
+        val steps = play(cat(), 30_000) { mouseAt(150f, 100f) }
+        assertThat(steps.last().hunt?.leaps).isAtLeast(3)
+        assertThat(steps.states()).doesNotContain(CatState.Chasing)
+    }
+
     @Test fun `the wiggle lasts between 600 and 1400 ms`() {
         val lengths =
             (0..49).map { seed ->
