@@ -65,6 +65,25 @@ object CatSpeech : SpeechBank {
             Phrase("Mew!", "You moved it! I saw your hand!"),
         )
 
+    private val foundEveryTime =
+        listOf(
+            Phrase("Mrrp?! Mrow!", "You peeked. Nobody is that good."),
+            Phrase("Mew...", "It was my tail, wasn't it. It never listens."),
+            Phrase("Mrow. Mrrp.", "Fine. You may join my detective agency."),
+            Phrase("Brrrt!", "I was invisible! I closed my eyes and everything!"),
+            Phrase("Mrrr. Mrp.", "Very impressive. Now forget all my secret spots."),
+        )
+    private val fooledYou =
+        listOf(
+            Phrase("Mrrrp-hee!", "You looked RIGHT at me. Almost."),
+            Phrase("Prrrt. Prrrt.", "Hide: me. Seek: also me, basically."),
+            Phrase("Mrow-hah!", "I could live back there and you'd never know."),
+            Phrase("Mrrp. *grooms paw*", "I am ninety percent shadow."),
+            Phrase("Brrrt! Brrrt!", "The furniture and I are a team."),
+        )
+
+    override fun afterHiding(foundFirstTry: Boolean): List<Phrase> = if (foundFirstTry) foundEveryTime else fooledYou
+
     override fun afterPlay(caught: Boolean): List<Phrase> = if (caught) caughtIt else missedIt
 
     override fun forMood(mood: Mood): List<Phrase> =

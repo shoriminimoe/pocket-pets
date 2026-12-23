@@ -9,6 +9,7 @@ import com.pocketpets.app.domain.Species
 import com.pocketpets.app.domain.behavior.Anchors
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.HabitatBounds
+import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.domain.behavior.Hunt
 import com.pocketpets.app.domain.behavior.LureRules
 import com.pocketpets.app.domain.behavior.PetEnvironment
@@ -108,6 +109,13 @@ class PetViewModelTest {
             leaps: Int,
         ) {
             calls += "play:$id:$leaps"
+        }
+
+        override suspend fun hideAndSeek(
+            id: Long,
+            rounds: Int,
+        ) {
+            calls += "hide:$id:$rounds"
         }
 
         override suspend fun runDecayTick(id: Long) {
@@ -738,7 +746,11 @@ class PetViewModelTest {
     private fun Stage.enterSmallRoom() =
         vm.setHabitat(
             HabitatBounds(0f, 0f, 200f, 100f),
-            Anchors(bed = Position(180f, 80f), bowl = Position(20f, 80f)),
+            Anchors(
+                bed = Position(180f, 80f),
+                bowl = Position(20f, 80f),
+                hidingSpots = HidingPlace.entries.associateWith { Position(40f * it.ordinal, 0f) },
+            ),
             defaultBowlPosition = Position(20f, 80f),
             home = Position(100f, 50f),
         )
@@ -1088,5 +1100,128 @@ class PetViewModelTest {
             scope.launch { vm.sounds.collect {} }
             time.advanceTimeBy(10.seconds)
             assertThat(catPosition).isEqualTo(from)
+        }
+
+    private val Stage.cat get() = vm.behaviorFlow.value
+
+    /** Starts hide and seek and finds the cat [times] times, ending in the middle of the next round. */
+    private fun Stage.hideAndSeek(times: Int) {
+        show()
+        enterSmallRoom()
+        vm.onHidingPlaceTapped(HidingPlace.Box)
+        repeat(times) {
+            time.advanceTimeBy(4.seconds)
+            vm.onHidingPlaceTapped(checkNotNull(cat.hide).place)
+            assertThat(cat.state).isEqualTo(CatState.Found)
+        }
+        time.advanceTimeBy(4.seconds)
+    }
+
+    @Test fun `tapping the box starts a game and closes the bubble`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            vm.talk()
+            vm.onHidingPlaceTapped(HidingPlace.Box)
+            assertThat(cat.state).isEqualTo(CatState.Counting)
+            assertThat(vm.state.value.activePhrase).isNull()
+        }
+
+    @Test fun `only the box starts a game`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            for (place in HidingPlace.entries - HidingPlace.Box) vm.onHidingPlaceTapped(place)
+            assertThat(cat.state).isEqualTo(CatState.Idle)
+        }
+
+    @Test fun `a meal comes before a game`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            vm.talk()
+            vm.behaviorFlow.value = cat.copy(state = CatState.Eating, stateUntil = clock.now() + 5.seconds)
+            vm.onHidingPlaceTapped(HidingPlace.Box)
+            assertThat(cat.state).isEqualTo(CatState.Eating)
+            assertThat(vm.state.value.activePhrase).isNotNull()
+        }
+
+    @Test fun `a finished game is saved once and the cat has the last word`() =
+        onStage {
+            hideAndSeek(times = 3)
+            time.advanceTimeBy(5.seconds)
+            assertThat(repo.calls).containsExactly("hide:1:3")
+            assertThat(CatSpeech.afterHiding(foundFirstTry = true)).contains(vm.state.value.activePhrase)
+        }
+
+    @Test fun `a cat that fooled the player is smug about it`() =
+        onStage {
+            hideAndSeek(times = 1)
+            vm.onHidingPlaceTapped(HidingPlace.entries.first { it != cat.hide?.place })
+            vm.onItemPickedUp()
+            assertThat(repo.calls).containsExactly("hide:1:1")
+            assertThat(CatSpeech.afterHiding(foundFirstTry = false)).contains(vm.state.value.activePhrase)
+            assertThat(cat.hide).isNull()
+        }
+
+    @Test fun `picking something up before the first round is over costs nothing`() =
+        onStage {
+            hideAndSeek(times = 0)
+            vm.onItemPickedUp()
+            assertThat(cat.state).isEqualTo(CatState.Idle)
+            assertThat(repo.calls).isEmpty()
+            assertThat(vm.state.value.activePhrase).isNull()
+        }
+
+    @Test fun `picking up the mouse ends the game and the cat hunts`() =
+        onStage {
+            hideAndSeek(times = 1)
+            vm.onItemPickedUp()
+            vm.onMousePickedUp(rod)
+            time.advanceTimeBy(100.milliseconds)
+            assertThat(repo.calls).containsExactly("hide:1:1")
+            assertThat(cat.state).isEqualTo(CatState.Alert)
+            assertThat(vm.state.value.activePhrase).isNull()
+        }
+
+    @Test fun `switching pets in the middle of a game credits the first pet, without a comment`() {
+        for (loadTime in listOf(Duration.ZERO, 50.milliseconds)) {
+            onStage(FakeRepo(samplePet(id = 1), loadTime)) {
+                time.advanceTimeBy(100.milliseconds)
+                hideAndSeek(times = 2)
+                repo.activeFlow.value = samplePet(id = 2)
+                time.advanceTimeBy(200.milliseconds)
+                assertThat(repo.calls).containsExactly("hide:1:2")
+                assertThat(vm.state.value.activePhrase).isNull()
+                assertThat(cat.petId).isEqualTo(2L)
+                assertThat(cat.hide).isNull()
+                assertThat(cat.state).isEqualTo(CatState.Idle)
+            }
+        }
+    }
+
+    @Test fun `petting and chatter wait until the game is over`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            time.advanceTimeBy(110.seconds)
+            vm.onHidingPlaceTapped(HidingPlace.Box)
+            time.advanceTimeBy(1.seconds)
+            vm.onCatHeld()
+            time.advanceTimeBy(20.seconds)
+            assertThat(repo.calls).isEmpty()
+            assertThat(vm.state.value.activePhrase).isNull()
+        }
+
+    @Test fun `yarn stays on the floor when a game interrupts play`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            vm.onToyDropped(Position(30f, 40f))
+            time.advanceTimeBy(5.seconds)
+            assertThat(cat.state).isEqualTo(CatState.Playing)
+            vm.onHidingPlaceTapped(HidingPlace.Box)
+            time.advanceTimeBy(1.seconds)
+            assertThat(vm.world.value.toy).isEqualTo(Position(30f, 40f))
         }
 }

@@ -147,6 +147,11 @@ class ScreenRenderTest {
             rounds += leaps
         }
 
+        override suspend fun hideAndSeek(
+            id: Long,
+            rounds: Int,
+        ) = Unit
+
         override suspend fun groom(id: Long) {
             groomed++
         }

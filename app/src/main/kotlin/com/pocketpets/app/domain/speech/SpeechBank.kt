@@ -9,6 +9,9 @@ interface SpeechBank {
     /** What to say after a round with the mouse, depending on whether the cat [caught] it. */
     fun afterPlay(caught: Boolean): List<Phrase>
 
+    /** What to say after hide and seek, depending on whether the player [foundFirstTry] every time. */
+    fun afterHiding(foundFirstTry: Boolean): List<Phrase>
+
     fun random(
         mood: Mood,
         rng: Random = Random.Default,

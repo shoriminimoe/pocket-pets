@@ -42,4 +42,16 @@ class CatSpeechTest {
             assertThat(line.translation).isNotEmpty()
         }
     }
+
+    @Test fun `there are at least four different lines after hide and seek, whoever did better`() {
+        val impressed = CatSpeech.afterHiding(foundFirstTry = true)
+        val smug = CatSpeech.afterHiding(foundFirstTry = false)
+        assertThat(impressed.toSet().size).isAtLeast(4)
+        assertThat(smug.toSet().size).isAtLeast(4)
+        assertThat(impressed.intersect(smug.toSet())).isEmpty()
+        for (line in impressed + smug) {
+            assertThat(line.animal).isNotEmpty()
+            assertThat(line.translation).isNotEmpty()
+        }
+    }
 }

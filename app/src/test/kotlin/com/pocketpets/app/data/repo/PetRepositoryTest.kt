@@ -215,6 +215,18 @@ class PetRepositoryTest {
             assertThat(stats.energy).isEqualTo(75f)
         }
 
+    @Test fun `a game of hide and seek is one care event`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT)
+            val dao = db.petDao()
+            dao.update(dao.getById(id)!!.copy(happiness = 50f, energy = 80f))
+            repo.hideAndSeek(id, rounds = 3)
+            assertThat(careEventKinds(id)).containsExactly("hide")
+            val stats = repo.getById(id)!!.stats
+            assertThat(stats.happiness).isEqualTo(65f)
+            assertThat(stats.energy).isEqualTo(77f)
+        }
+
     private fun careEventKinds(petId: Long): List<String> =
         db.query("SELECT kind FROM care_events WHERE petId = ? ORDER BY id", arrayOf(petId)).use { cursor ->
             buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }

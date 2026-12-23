@@ -8,6 +8,6 @@ import kotlin.time.Instant
 data class CareEventEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val petId: Long,
-    val kind: String, // "feed" | "clean" | "pet" | "talk" | "auto_tick"
+    val kind: String, // "feed" | "clean" | "pet" | "talk" | "groom" | "play" | "hide" | "auto_tick"
     val at: Instant,
 )

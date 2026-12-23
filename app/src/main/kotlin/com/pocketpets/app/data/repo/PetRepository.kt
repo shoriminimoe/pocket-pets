@@ -49,6 +49,12 @@ interface PetRepo {
         leaps: Int,
     )
 
+    /** Records a game of hide and seek in which the cat came out [rounds] times. */
+    suspend fun hideAndSeek(
+        id: Long,
+        rounds: Int,
+    )
+
     suspend fun runDecayTick(id: Long)
 
     /**
@@ -133,6 +139,11 @@ class PetRepository(
         id: Long,
         leaps: Int,
     ) = mutate(id, "play") { StatAdjustments.play(it, leaps) }
+
+    override suspend fun hideAndSeek(
+        id: Long,
+        rounds: Int,
+    ) = mutate(id, "hide") { StatAdjustments.hideAndSeek(it, rounds) }
 
     override suspend fun runDecayTick(id: Long) {
         mutate(id, "auto_tick") { it }
