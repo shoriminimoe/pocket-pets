@@ -1371,4 +1371,29 @@ class PetViewModelTest {
             assertThat(vm.world.value.bowlFilled).isFalse()
         }
     }
+
+    @Test fun `the cat meows in its own voice when tapped, but not when it talks by itself`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            val heard = mutableListOf<SoundCue>()
+            scope.launch { vm.sounds.collect { heard += it } }
+            time.advanceTimeBy(121.seconds)
+            assertThat(said).isNotNull()
+            assertThat(heard).isEmpty()
+            vm.talk()
+            vm.talk()
+            // The cat was born just now.
+            assertThat(heard).containsExactly(SoundCue(Sound.Meow, 1.35f), SoundCue(Sound.Meow, 1.35f))
+        }
+
+    @Test fun `a tap that nobody was listening to isn't heard later`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            vm.talk()
+            val heard = mutableListOf<SoundCue>()
+            scope.launch { vm.sounds.collect { heard += it } }
+            assertThat(heard).isEmpty()
+        }
 }

@@ -16,4 +16,5 @@ enum class Sound(
     Trill(R.raw.trill, isVoice = true),
     Rustle(R.raw.rustle, isVoice = false),
     Giggle(R.raw.giggle, isVoice = true),
+    Meow(R.raw.meow, isVoice = true),
 }

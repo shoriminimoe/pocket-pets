@@ -33,6 +33,7 @@ import com.pocketpets.app.util.ticker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -152,18 +154,24 @@ class PetViewModel(
             launch { chatterWhenIdle() }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), PetUiState())
 
+    /** Answers to taps. Lost if nobody is listening, so that none are heard later. */
+    private val answers = MutableSharedFlow<SoundCue>(extraBufferCapacity = 4)
+
     /**
      * What to play as things happen, for a screen that is showing [state]. Like
      * [behaviorFlow], it doesn't set the cat in motion.
      */
     val sounds: Flow<SoundCue> =
-        flow {
-            var before: CatBehavior? = null
-            behaviorFlow.collect { after ->
-                before?.let { SoundCues.between(it, after, state.value.stage) }?.forEach { emit(it) }
-                before = after
-            }
-        }
+        merge(
+            answers,
+            flow {
+                var before: CatBehavior? = null
+                behaviorFlow.collect { after ->
+                    before?.let { SoundCues.between(it, after, state.value.stage) }?.forEach { emit(it) }
+                    before = after
+                }
+            },
+        )
 
     init {
         // Persist-and-restore the per-pet environment whenever the active pet
@@ -349,6 +357,7 @@ class PetViewModel(
             val now = state.value
             if (isPlaying || now.pet?.id != id) return@withActive
             say(occasion?.let(speech::on) ?: speech.forMood(now.mood))
+            answers.tryEmit(SoundCues.answer(now.stage))
             repo.talk(id)
         }
     }

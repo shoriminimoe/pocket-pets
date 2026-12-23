@@ -140,8 +140,21 @@ def giggle():
     return shaped(x, (0, 1), (1, 0.8))
 
 
+def meow():
+    """ "Mrr-ow?": a rolled start, a bright open middle, and a little question at the end."""
+    pitch = curve(430, (0, 430), (0.18, 520), (0.45, 760), (0.7, 640), (0.88, 520), (1, 560))
+    bright = voice(pitch, duty=0.25, soft=0.25, vibrato=0.012, rate=7)
+    dark = muffled(voice(pitch, duty=0.4, soft=0.6), 16)
+    # The mouth opens for the "ow" and closes again.
+    mouth = np.interp(np.linspace(0, 1, len(pitch) // OVERSAMPLE), (0, 0.15, 0.4, 0.65, 1), (0, 0.1, 1, 0.6, 0))
+    x = dark * (1 - mouth) + bright * mouth
+    n = int(len(x) * 0.22)
+    x[:n] = roll(x[:n], 36, 0.6)
+    return shaped(x, (0, 0.4), (0.2, 0.8), (0.45, 1), (0.75, 0.6), (1, 0.05), fade_ms=8)
+
+
 # Loudness of each sound's peak: paws and thumps sit under the voice.
-SOUNDS = {squeak: 0.4, chirp: 0.55, scamper: 0.3, leap: 0.6, thump: 0.6, trill: 0.55, rustle: 0.35, giggle: 0.5}
+SOUNDS = {squeak: 0.4, chirp: 0.55, scamper: 0.3, leap: 0.6, thump: 0.6, trill: 0.55, rustle: 0.35, giggle: 0.5, meow: 0.5}
 
 
 def main():
