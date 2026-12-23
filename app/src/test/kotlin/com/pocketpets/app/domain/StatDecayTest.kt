@@ -71,7 +71,28 @@ class StatDecayTest {
     @Test fun `energy recovers during the local night even when it is day in UTC`() {
         val fiveAm = Instant.parse("2026-01-02T11:00:00Z")
         val out = StatDecay.tick(pet(energy = 50f, lastTickAt = fiveAm), fiveAm.plusHours(1), chicago)
-        assertThat(out.stats.energy).isWithin(0.01f).of(56f)
+        assertThat(out.stats.energy).isWithin(0.01f).of(62f)
+    }
+
+    /** Half-hourly, as the worker does it. */
+    private fun live(
+        from: Pet,
+        hours: Int,
+    ) = (1..hours * 2).fold(from) { pet, half ->
+        StatDecay.tick(pet, Instant.fromEpochMilliseconds(from.lastTickAt.toEpochMilliseconds() + half * 1_800_000L), TimeZone.UTC)
+    }
+
+    @Test fun `a night's sleep refills even an exhausted cat`() {
+        val bedtime = Instant.parse("2026-01-01T22:00:00Z")
+        assertThat(live(pet(energy = 0f, lastTickAt = bedtime), hours = 9).stats.energy).isEqualTo(100f)
+    }
+
+    @Test fun `a cat is as lively after a month as on its first day`() {
+        val morning = Instant.parse("2026-01-01T07:00:00Z")
+
+        fun eveningAfter(days: Int) = live(pet(lastTickAt = morning), hours = days * 24 + 15).stats.energy
+        assertThat(eveningAfter(days = 30)).isWithin(0.1f).of(eveningAfter(days = 0))
+        assertThat(eveningAfter(days = 30)).isAtLeast(30f)
     }
 
     @Test fun `energy drains in the local evening even when it is night in UTC`() {
