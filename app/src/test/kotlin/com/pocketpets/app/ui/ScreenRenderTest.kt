@@ -96,15 +96,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-/** Paces frames by looper time, so endless animations advance only as far as we idle. */
-private object LooperFrameClock : MonotonicFrameClock {
-    override suspend fun <R> withFrameNanos(onFrame: (frameTimeNanos: Long) -> R): R {
-        delay(16)
-        Snapshot.sendApplyNotifications()
-        return onFrame(SystemClock.uptimeMillis() * 1_000_000)
-    }
-}
-
 /**
  * Draws each screen with real graphics and checks that it isn't blank. The
  * pictures land in app/build/screenshots/ for a human to look at.
@@ -112,127 +103,7 @@ private object LooperFrameClock : MonotonicFrameClock {
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h914dp-420dpi")
-class ScreenRenderTest {
-    private val noon = Instant.parse("2026-01-10T12:00:00Z")
-    private val night = Instant.parse("2026-01-10T23:00:00Z")
-
-    private fun pet(
-        days: Int,
-        now: Instant = noon,
-        stats: PetStats = PetStats(80f, 65f, 90f, 75f),
-        poops: Int = 0,
-        id: Long = 1,
-        name: String = "Biscuit",
-    ) = Pet(
-        id = id,
-        name = name,
-        species = Species.CAT,
-        bornAt = Instant.fromEpochSeconds(now.epochSeconds - days * 86_400L),
-        stats = stats,
-        lastTickAt = now,
-        isActive = id == 1L,
-        poopCount = poops,
-        lastFedAt = null,
-    )
-
-    private class FakeRepo(
-        private val pet: Pet,
-    ) : PetRepo {
-        var groomed = 0
-        val rounds = mutableListOf<Int>()
-
-        override fun observeActive(): Flow<Pet?> = flowOf(pet)
-
-        override fun observeAll(): Flow<List<Pet>> = flowOf(listOf(pet))
-
-        override suspend fun getById(id: Long) = pet
-
-        override suspend fun adopt(
-            name: String,
-            species: Species,
-        ) = 1L
-
-        override suspend fun setActive(id: Long) = Unit
-
-        override suspend fun feed(id: Long) = Unit
-
-        override suspend fun clean(id: Long) = Unit
-
-        override suspend fun pet(id: Long) = Unit
-
-        override suspend fun talk(id: Long) = Unit
-
-        override suspend fun lastCaredForAt(id: Long): Instant? = Instant.DISTANT_FUTURE
-
-        override suspend fun play(
-            id: Long,
-            leaps: Int,
-        ) {
-            rounds += leaps
-        }
-
-        override suspend fun hideAndSeek(
-            id: Long,
-            rounds: Int,
-        ) = Unit
-
-        override suspend fun groom(id: Long) {
-            groomed++
-        }
-
-        override suspend fun walk(result: WalkResult) = Unit
-
-        override suspend fun runDecayTick(id: Long) = Unit
-
-        override suspend fun getEnvironment(id: Long): PetEnvironment? = null
-
-        override suspend fun saveEnvironment(
-            id: Long,
-            env: PetEnvironment,
-        ) = Unit
-    }
-
-    private lateinit var activity: ComponentActivity
-
-    /** Moves on as far as we idle, for tests in which the cat has to move by itself. */
-    private val looperClock =
-        object : Clock {
-            override fun now() = noon + SystemClock.uptimeMillis().milliseconds
-        }
-
-    private fun render(
-        name: String,
-        afterStart: () -> Unit = {},
-        check: (Bitmap) -> Unit = {},
-        content: @Composable () -> Unit,
-    ) {
-        // Compose's default recomposer hangs off process-wide state that goes stale
-        // when Robolectric resets the main looper, so each render gets its own.
-        val job = SupervisorJob()
-        val context = job + Handler(Looper.getMainLooper()).asCoroutineDispatcher() + LooperFrameClock
-        val recomposer = Recomposer(context)
-        CoroutineScope(context).launch { recomposer.runRecomposeAndApplyChanges() }
-        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        val activity = controller.get()
-        this.activity = activity
-        activity.setContent(recomposer) { PocketPetsTheme { Surface(Modifier.fillMaxSize(), content = content) } }
-        val looper = shadowOf(Looper.getMainLooper())
-        looper.idleFor(Duration.ofMillis(400))
-        afterStart()
-        looper.idleFor(Duration.ofMillis(1200))
-
-        val view = activity.window.decorView
-        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(bitmap))
-        val file = File("build/screenshots/$name.png").apply { parentFile?.mkdirs() }
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        val colours = (0 until 400).map { bitmap.getPixel(it * 37 % bitmap.width, it * bitmap.height / 400) }.toSet()
-        assertThat(colours.size).isAtLeast(4)
-        check(bitmap)
-        controller.pause().stop().destroy()
-        job.cancel()
-    }
-
+class ScreenRenderTest : ScreenTest() {
     private fun renderPet(
         name: String,
         pet: Pet,
@@ -516,54 +387,10 @@ class ScreenRenderTest {
         y: Int,
     ) = ArtPoint(x, y + (DRAG_PREVIEW_LIFT_DP / phone(GrowthStage.ADULT).dpPerArt).roundToInt())
 
-    private var downAt = 0L
-
-    /** Sends one touch event. [at] is in art pixels. */
-    private fun touch(
-        action: Int,
-        at: ArtPoint,
-    ) {
-        if (action == MotionEvent.ACTION_DOWN) downAt = SystemClock.uptimeMillis()
-        val event = MotionEvent.obtain(downAt, SystemClock.uptimeMillis(), action, at.x * 6f, at.y * 6f, 0)
-        activity.dispatchTouchEvent(event)
-        event.recycle()
-        idle(20)
-    }
-
-    private fun idle(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
-
-    /** One finger down, held and moved in steps, but not lifted. Points are in art pixels. */
-    private fun carry(
-        from: ArtPoint,
-        to: ArtPoint,
-        holdMs: Long = 0,
-    ) {
-        touch(MotionEvent.ACTION_DOWN, from)
-        idle(holdMs)
-        for (step in 1..10) {
-            touch(MotionEvent.ACTION_MOVE, ArtPoint(from.x + (to.x - from.x) * step / 10, from.y + (to.y - from.y) * step / 10))
-        }
-    }
-
-    private fun tap(at: ArtPoint) {
-        touch(MotionEvent.ACTION_DOWN, at)
-        touch(MotionEvent.ACTION_UP, at)
-        idle(50)
-    }
-
     private fun middleOf(place: HidingPlace): ArtPoint {
         val layout = phone(GrowthStage.ADULT)
         val target = layout.hidingTargets.getValue(place)
         return layout.art(Position((target.left + target.right) / 2, (target.top + target.bottom) / 2))
-    }
-
-    private fun drag(
-        from: ArtPoint,
-        to: ArtPoint,
-        holdMs: Long = 0,
-    ) {
-        carry(from, to, holdMs)
-        touch(MotionEvent.ACTION_UP, to)
     }
 
     @Test
@@ -801,14 +628,6 @@ class ScreenRenderTest {
     private fun tapCat(vm: PetViewModel) {
         val cat = phone(GrowthStage.ADULT).art(vm.behaviorFlow.value.position)
         tap(ArtPoint(cat.x + 32, cat.y + 45))
-    }
-
-    private fun semantics(): List<SemanticsConfiguration> {
-        fun roots(view: View): List<View> = listOf(view) + ((view as? ViewGroup)?.children?.flatMap(::roots)?.toList() ?: emptyList())
-        val root = roots(activity.window.decorView).filterIsInstance<RootForTest>().first()
-        return root.semanticsOwner
-            .getAllSemanticsNodes(mergingEnabled = true)
-            .map { it.config }
     }
 
     private fun catSemantics() =
