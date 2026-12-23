@@ -10,7 +10,10 @@ object StatDecay {
     private const val CLEAN_PER_POOP_HOUR = 5f
     private const val HAPPINESS_PER_HOUR = 2f
     private const val ENERGY_PER_HOUR = 4f
-    private const val ENERGY_RECOVER_PER_HOUR = 6f
+
+    /** Enough for a night (22:00 to 7:00) to refill any cat. Less, and it gets a little more tired every day. */
+    private const val ENERGY_RECOVER_PER_HOUR = 12f
+
     private const val POOP_DELAY_MS = 30L * 60 * 1000
 
     fun tick(
