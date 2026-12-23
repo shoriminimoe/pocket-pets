@@ -1,7 +1,7 @@
 # A walk to the park
 
 **Date:** 2026-12-23
-**Status:** Draft, waiting for approval
+**Status:** Approved 2026-12-23
 **Issue:** #105 (part of #98)
 **Goal:** Take the cat for a walk in the park. It searches where you point, finds small things, and brings one of them home to show on the shelf.
 
