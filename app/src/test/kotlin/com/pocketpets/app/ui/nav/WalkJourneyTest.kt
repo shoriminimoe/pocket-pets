@@ -1,0 +1,147 @@
+package com.pocketpets.app.ui.nav
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.test.core.app.ApplicationProvider
+import com.google.common.truth.Truth.assertThat
+import com.pocketpets.app.PocketPetsApp
+import com.pocketpets.app.data.db.CarriedFindEntity
+import com.pocketpets.app.di.AppContainer
+import com.pocketpets.app.domain.Species
+import com.pocketpets.app.domain.park.Find
+import com.pocketpets.app.ui.ScreenTest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import java.util.TimeZone
+
+/** The whole app, with a real database, from the lead to the shelf. */
+class WalkJourneyTest : ScreenTest() {
+    private val zone = TimeZone.getDefault()
+    private lateinit var container: AppContainer
+    private var cat = 0L
+
+    @Before fun startApp() {
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+        container = AppContainer(ApplicationProvider.getApplicationContext(), looperClock)
+        ApplicationProvider.getApplicationContext<PocketPetsApp>().container = container
+        cat = runBlocking { container.petRepository.adopt("Biscuit", Species.CAT) }
+    }
+
+    @After fun stopApp() {
+        container.database.close()
+        TimeZone.setDefault(zone)
+    }
+
+    private val SemanticsConfiguration.label
+        get() =
+            getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()
+                ?: getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
+
+    private fun sees(label: String) = semantics().any { it.label?.startsWith(label) == true }
+
+    private fun click(label: String) {
+        val node = semantics().firstOrNull { it.label?.startsWith(label) == true && it.getOrNull(SemanticsActions.OnClick) != null }
+        checkNotNull(node?.getOrNull(SemanticsActions.OnClick)?.action) { "no $label among ${semantics().map { it.label }}" }.invoke()
+        idle(100)
+    }
+
+    /** The database has threads of its own, so give those some real time too. */
+    private fun waitFor(
+        what: String,
+        each: () -> Unit = {},
+        condition: () -> Boolean,
+    ) {
+        repeat(1_500) {
+            if (condition()) return
+            each()
+            idle(100)
+            Thread.sleep(2)
+        }
+        error("no $what among ${semantics().map { it.label }}")
+    }
+
+    private fun walkEvents() =
+        runBlocking(Dispatchers.IO) {
+            container.database.query("SELECT COUNT(*) FROM care_events WHERE kind = 'walk'", null).use {
+                it.moveToFirst()
+                it.getInt(0)
+            }
+        }
+
+    private fun finds() =
+        runBlocking {
+            container.database
+                .findDao()
+                .observe()
+                .first()
+        }
+
+    private fun energy() = runBlocking { checkNotNull(container.petRepository.getById(cat)).stats.energy }
+
+    private fun goOut() {
+        waitFor("lead") { sees("Lead") }
+        idle(500)
+        click("Lead")
+        waitFor("park") { sees("6 searches left") }
+    }
+
+    @Test fun `a first walk brings something home, once`() {
+        val before = energy()
+        render("journey_home", afterStart = {
+            waitFor("empty shelf") { sees("Empty shelf") }
+            goOut()
+            // The cat may be distracted on the way, and even find something there.
+            waitFor("searched bush", each = { if (sees("Keep")) click("Keep") else click("Bush") }) { sees("Bush, searched") }
+            idle(1_500)
+            assertThat(finds()).isEmpty()
+            click("Go home")
+            if (sees("6 searches left")) click("Go home")
+            waitFor("shelf with a find") { sees("Shelf, 1 find") }
+            assertThat(finds().single().finder).isEqualTo("Biscuit")
+            assertThat(finds().single().shelf).isEqualTo(0)
+            assertThat(walkEvents()).isEqualTo(1)
+            assertThat(before - energy()).isIn(
+                com.google.common.collect.Range
+                    .closed(14f, 17f),
+            )
+
+            goOut()
+            click("Go home")
+            waitFor("living room") { sees("Shelf, 1 find") }
+            assertThat(walkEvents()).isEqualTo(1)
+            assertThat(finds()).hasSize(1)
+
+            click("Shelf, 1 find")
+        }) { AppNav() }
+    }
+
+    @Test fun `what the cat carried when the app was closed is on the shelf at the next start`() {
+        runBlocking { container.database.findDao().carry(CarriedFindEntity(Find.Marble.name, cat)) }
+        render("journey_restart", afterStart = {
+            waitFor("shelf with a find") { sees("Shelf, 1 find") }
+        }) { AppNav() }
+        assertThat(finds().single().find).isEqualTo("Marble")
+        assertThat(walkEvents()).isEqualTo(0)
+    }
+
+    @Test fun `turning the phone during a walk leaves the find in the cat's mouth`() {
+        runBlocking {
+            container.settle()
+            container.database.findDao().carry(CarriedFindEntity(Find.Marble.name, cat))
+            container.settle()
+            assertThat(
+                container.database
+                    .findDao()
+                    .carried()
+                    ?.find,
+            ).isEqualTo("Marble")
+        }
+        assertThat(finds()).isEmpty()
+    }
+}

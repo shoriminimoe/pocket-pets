@@ -9,15 +9,21 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.pocketpets.app.LocalDeepLinkPetId
 import com.pocketpets.app.PocketPetsApp
+import com.pocketpets.app.domain.park.Find
+import com.pocketpets.app.domain.park.WalkResult
 import com.pocketpets.app.domain.speech.CatSpeech
 import com.pocketpets.app.sound.GameSounds
 import com.pocketpets.app.sound.Sound
@@ -25,6 +31,8 @@ import com.pocketpets.app.sound.SoundCue
 import com.pocketpets.app.sound.isPhoneSilent
 import com.pocketpets.app.ui.adopt.AdoptPetScreen
 import com.pocketpets.app.ui.adopt.AdoptViewModel
+import com.pocketpets.app.ui.park.ParkScreen
+import com.pocketpets.app.ui.park.ParkViewModel
 import com.pocketpets.app.ui.pet.PetScreen
 import com.pocketpets.app.ui.pet.PetViewModel
 import com.pocketpets.app.ui.pixel.LocalClickSound
@@ -32,6 +40,8 @@ import com.pocketpets.app.ui.select.PetSelectorSheet
 import com.pocketpets.app.ui.select.PetSelectorViewModel
 import com.pocketpets.app.ui.settings.SettingsScreen
 import com.pocketpets.app.ui.settings.SettingsViewModel
+import com.pocketpets.app.ui.shelf.CabinetSheet
+import com.pocketpets.app.ui.shelf.ShelfViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.TimeZone
 
@@ -51,6 +61,7 @@ fun AppNav() {
     // Decided once, when the first read lands. Until then the themed window
     // background shows, rather than a flash of the adoption screen.
     val start by produceState<String?>(initialValue = null, container) {
+        container.settle()
         val pets =
             container.petRepository
                 .observeAll()
@@ -75,8 +86,9 @@ fun AppNav() {
                     },
                 )
             }
-            composable("pet") {
+            composable("pet") { entry ->
                 var sheetOpen by remember { mutableStateOf(false) }
+                var cabinetOpen by remember { mutableStateOf(false) }
                 val deepLinkId = LocalDeepLinkPetId.current
                 LaunchedEffect(deepLinkId) {
                     if (deepLinkId != null) container.petRepository.setActive(deepLinkId)
@@ -102,12 +114,30 @@ fun AppNav() {
                                 initializer { PetSelectorViewModel(container.petRepository, container.clock) }
                             },
                     )
+                val shelfVm: ShelfViewModel =
+                    viewModel(
+                        factory =
+                            viewModelFactory {
+                                initializer { ShelfViewModel(container.collection) }
+                            },
+                    )
+                val shelf by shelfVm.shelf.collectAsStateWithLifecycle()
+                LaunchedEffect(entry, petVm) {
+                    entry.savedStateHandle.takeWalk()?.let(petVm::onHomecoming)
+                }
                 PetScreen(
                     vm = petVm,
                     onOpenSettings = { nav.navigate("settings") },
                     onOpenSelector = { sheetOpen = true },
                     sounds = sounds,
+                    shelf = shelf,
+                    onOpenShelf = { cabinetOpen = true },
+                    onGoOut = {
+                        petVm.state.value.pet
+                            ?.let { nav.navigate("park/${it.id}") { launchSingleTop = true } }
+                    },
                 )
+                if (cabinetOpen) CabinetSheet(shelfVm, onDismiss = { cabinetOpen = false })
                 if (sheetOpen) {
                     PetSelectorSheet(
                         vm = selVm,
@@ -119,6 +149,34 @@ fun AppNav() {
                         onDismiss = { sheetOpen = false },
                     )
                 }
+            }
+            composable("park/{petId}", listOf(navArgument("petId") { type = NavType.LongType })) { entry ->
+                val vm: ParkViewModel =
+                    viewModel(
+                        factory =
+                            viewModelFactory {
+                                initializer {
+                                    ParkViewModel(
+                                        petId = checkNotNull(entry.arguments).getLong("petId"),
+                                        repo = container.petRepository,
+                                        collection = container.collection,
+                                        clock = container.clock,
+                                        zone = TimeZone.currentSystemDefault(),
+                                        speech = CatSpeech,
+                                        saved = createSavedStateHandle(),
+                                        appScope = container.appScope,
+                                    )
+                                }
+                            },
+                    )
+                ParkScreen(
+                    vm = vm,
+                    onHome = { walk ->
+                        if (walk != null) nav.previousBackStackEntry?.savedStateHandle?.putWalk(walk)
+                        nav.popBackStack()
+                    },
+                    sounds = sounds,
+                )
             }
             composable("settings") {
                 val vm: SettingsViewModel =
@@ -133,3 +191,13 @@ fun AppNav() {
         }
     }
 }
+
+/** Leaves word of a walk for the living room, which is told once, with [takeWalk]. */
+private fun SavedStateHandle.putWalk(walk: WalkResult) {
+    this["walk"] = arrayListOf(walk.petId.toString(), walk.searches.toString(), walk.find?.name.orEmpty())
+}
+
+private fun SavedStateHandle.takeWalk(): WalkResult? =
+    remove<ArrayList<String>>("walk")?.let { (petId, searches, find) ->
+        WalkResult(petId.toLong(), searches.toInt(), Find.entries.firstOrNull { it.name == find })
+    }

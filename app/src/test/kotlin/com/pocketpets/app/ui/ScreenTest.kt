@@ -290,6 +290,8 @@ abstract class ScreenTest {
     protected fun nodes(): List<SemanticsNode> {
         fun roots(view: View): List<View> = listOf(view) + ((view as? ViewGroup)?.children?.flatMap(::roots)?.toList() ?: emptyList())
         val root = roots(activity.window.decorView).filterIsInstance<RootForTest>().first()
+        // Otherwise that waits for the next touch.
+        root.measureAndLayoutForTest()
         return root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
     }
 }
