@@ -16,7 +16,7 @@ import random
 import numpy as np
 from pixelart import (
     BLUE, BROWN, CREAM, GOLD, GREEN, GREY, INK, ORANGE, OUTLINE, PINK, PLUM, RED, RES, TEAL, WHITE, WOOD,
-    Canvas, bezier, hex_rgba,
+    Canvas, bezier, edge, hex_rgba, near,
 )  # fmt: skip
 
 KEY = {
@@ -154,6 +154,28 @@ def path():
     c.save("park_path")
 
 
+def path_start():
+    """Where the path comes in through the gate and turns along the park. Its right edge meets the left edge of park_path."""
+    c = Canvas(110, 164)
+    rng = random.Random(15)
+    spine = bezier((38, -6), (38, 70), (40, 134), (112, 133.6), 60)
+    lane = c.tube(spine, 11, 14.2)[0]
+    ragged = ((c.xs.astype(int) * 7 + c.ys.astype(int) * 5) % 11) < 4
+    lane &= ~(edge(lane) & ragged)
+    c.px[near(lane) & ~lane] = GRASS[0]
+    c.px[lane] = PATH[2]
+    for y, x in np.argwhere(lane):
+        if y < 3 or x > 106:
+            continue
+        if not lane[max(y - 2, 0), x] or not lane[y, max(x - 2, 0)]:
+            c.dot(x, y, PATH[1])
+        elif not lane[min(y + 2, 163), x] or not lane[y, min(x + 2, 109)]:
+            c.dot(x, y, PATH[3])
+        elif rng.random() < 0.03:
+            c.dot(x, y, rng.choice((PATH[1], PATH[3], PATH[4])))
+    c.save("park_path_start")
+
+
 def tree():
     """Just a tree, for shade."""
     c = Canvas(70, 100)
@@ -176,8 +198,15 @@ def trunk(c, x, top, bottom, r):
 
 
 def gate():
-    """The way in and the way home: two brick posts and an iron gate standing open."""
+    """The way in and the way home: a gap in the hedge, with two brick posts and an iron gate standing open."""
     c = Canvas(64, 70)
+    # The path goes on through the gap and out of sight.
+    for y in range(44, 68):
+        half = 7 + (y - 44) * 0.24
+        c.rect(16, y, 32, 1, GRASS[2 if y > 50 else 1])
+        c.rect(32 - half, y, half * 2, 1, PATH[2])
+        c.rect(32 - half, y, 1, 1, PATH[1])
+        c.rect(32 + half - 1, y, 1, 1, PATH[3])
     for x in (2, 48):
         c.rect(x, 14, 14, 54, RED[1])
         for y in range(14, 68, 5):
@@ -201,6 +230,10 @@ def gate():
         for y in (34, 56):
             c.rect(min(x0, x0 + 8 * step), y, 9, 1, PLUM[1])
     c.outline()
+    # No threshold: the path runs straight through.
+    for y in (43, 68):
+        line = (c.px[y] == OUTLINE).all(axis=1) & (c.xs[0] > 17) & (c.xs[0] < 47)
+        c.px[y, line] = 0
     c.save("park_gate")
 
 
@@ -566,7 +599,7 @@ def finds():
 
 
 def main():
-    for draw in (skies, treeline, grass, path, tree, gate, bush, bench, flowers, log, pond, reeds, leaves, wall, hollow_tree, finds):
+    for draw in (skies, treeline, grass, path, path_start, tree, gate, bush, bench, flowers, log, pond, reeds, leaves, wall, hollow_tree, finds):
         draw()
     print(f"Wrote the park to {RES}")
 
