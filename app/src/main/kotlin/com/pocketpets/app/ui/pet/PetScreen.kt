@@ -62,6 +62,7 @@ import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.behavior.CatBehavior
 import com.pocketpets.app.domain.behavior.CatState
+import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.speech.Phrase
 import com.pocketpets.app.sound.SoundPlayer
@@ -259,6 +260,15 @@ private fun Scene(
     val room = rememberRoomArt(layout, state.timeOfDay)
     val bedBack = rememberArt(R.drawable.bed_back)
     val bedFront = rememberArt(R.drawable.bed_front)
+    val furniture =
+        listOf(
+            Triple(rememberArt(R.drawable.curtain_left), layout.leftCurtain, HidingPlace.LeftCurtain),
+            Triple(rememberArt(R.drawable.curtain_right), layout.rightCurtain, HidingPlace.RightCurtain),
+            Triple(rememberArt(R.drawable.plant), layout.plant, HidingPlace.Plant),
+            Triple(rememberArt(R.drawable.cat_tree), layout.catTree, HidingPlace.Cubby),
+            Triple(rememberArt(R.drawable.box_front), layout.box, HidingPlace.Box),
+        )
+    val boxBack = rememberArt(R.drawable.box_back)
     val poop = rememberArt(R.drawable.poop)
     val yarn = rememberArt(R.drawable.yarn)
     val shadow = rememberArt(if (state.stage == GrowthStage.BABY) R.drawable.shadow_small else R.drawable.shadow)
@@ -292,6 +302,8 @@ private fun Scene(
             sprites += SceneSprite(baseline) { drawArt(image, at.x, at.y, scale, srcOffset, srcSize) }
         }
 
+        for ((image, at, place) in furniture) add(image, at, layout.hidingBaseline(place))
+        add(boxBack, layout.box, layout.box.y + 14)
         add(bedBack, layout.bed, layout.bed.y + 14)
         add(bedFront, layout.bed, layout.bed.y + 34)
         add(bowl, bowlAt, bowlAt.y + HabitatLayout.BOWL_BASELINE)

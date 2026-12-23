@@ -4,7 +4,9 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Pet
+import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.domain.behavior.Position
+import com.pocketpets.app.ui.inventory.DpRect
 import org.junit.Test
 
 class HabitatLayoutTest {
@@ -130,4 +132,63 @@ class HabitatLayoutTest {
             assertThat(grown.leapRange).isEqualTo(90f)
         }
     }
+
+    /** Like [eachLayout], but with the size an art pixel really has on each screen, narrowest window included. */
+    private fun eachRealLayout(check: (HabitatLayout) -> Unit) {
+        val screens = listOf(Triple(176, 320, 2.05f), Triple(180, 400, 2.2857f), Triple(200, 320, 2f), Triple(800, 360, 1f))
+        for ((w, h, dp) in screens) {
+            for (stage in GrowthStage.entries) check(HabitatLayout(w, h, dp, stage, bottomInset = 8))
+        }
+    }
+
+    private fun DpRect.overlaps(other: DpRect) = left < other.right && other.left < right && top < other.bottom && other.top < bottom
+
+    @Test
+    fun `every hiding place can be tapped`() =
+        eachRealLayout { l ->
+            assertThat(l.hidingTargets.keys).containsExactlyElementsIn(HidingPlace.entries)
+            for ((place, target) in l.hidingTargets) {
+                val name = "$place in ${l.width}x${l.height}"
+                assertWithMessage("$name width").that(target.right - target.left).isAtLeast(48f)
+                assertWithMessage("$name height").that(target.bottom - target.top).isAtLeast(48f)
+                assertWithMessage("$name left").that(target.left).isAtLeast(0f)
+                assertWithMessage("$name right").that(target.right).isAtMost(l.width * l.dpPerArt)
+                assertWithMessage("$name bottom").that(target.bottom).isAtMost(l.floorBottom * l.dpPerArt)
+            }
+        }
+
+    @Test
+    fun `hiding places don't overlap`() =
+        eachRealLayout { l ->
+            for ((a, first) in l.hidingTargets) {
+                for ((b, second) in l.hidingTargets) {
+                    if (a < b) assertWithMessage("$a and $b in ${l.width}x${l.height}").that(first.overlaps(second)).isFalse()
+                }
+            }
+        }
+
+    @Test
+    fun `a cat can come out of every hiding place`() =
+        eachRealLayout { l ->
+            assertThat(l.anchors.hidingSpots.keys).containsExactlyElementsIn(HidingPlace.entries)
+            for ((place, spot) in l.anchors.hidingSpots) assertWithMessage("$place").that(l.catBounds.clamp(spot)).isEqualTo(spot)
+        }
+
+    @Test
+    fun `a cat on the floor is in front of the places by the wall`() =
+        eachRealLayout { l ->
+            for (place in HidingPlace.entries - HidingPlace.Box) {
+                val nearestTheWall = l.art(Position(l.catBounds.minX, l.catBounds.minY)).y + HabitatLayout.FEET_Y
+                assertWithMessage("$place").that(l.hidingBaseline(place)).isLessThan(nearestTheWall)
+            }
+        }
+
+    @Test
+    fun `the box is clear of the bed and of the bowl's usual place`() =
+        eachRealLayout { l ->
+            val box = l.hidingTargets.getValue(HidingPlace.Box)
+            assertThat(box.overlaps(l.bowlRect(l.defaultBowl))).isFalse()
+            val bed = Position(l.bed.x * l.dpPerArt, l.bed.y * l.dpPerArt)
+            assertThat(box.overlaps(DpRect(bed.x, bed.y, bed.x + 60 * l.dpPerArt, bed.y + 34 * l.dpPerArt))).isFalse()
+        }
 }

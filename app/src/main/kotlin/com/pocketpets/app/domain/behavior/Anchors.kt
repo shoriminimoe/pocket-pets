@@ -6,4 +6,6 @@ data class Anchors(
     val bowl: Position,
     /** Where the cat stands to eat, relative to the bowl's top-left. */
     val bowlReach: Position = Position(0f, 0f),
+    /** Where the cat is when it comes out of each hiding place. */
+    val hidingSpots: Map<HidingPlace, Position> = emptyMap(),
 )

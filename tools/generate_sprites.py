@@ -194,6 +194,35 @@ def ramp4(*h):
 # -- furniture ---------------------------------------------------------------
 
 
+def curtain_row(c, y, outer, w, left, fold_scale=1.0):
+    """One row of a red curtain in folds, [w] pixels inward from its [outer] edge."""
+    step = 1 if left else -1
+    for i in range(w):
+        fold = math.sin(i * 1.5 * fold_scale + y * 0.05) * 1.3 + (0.6 if left else 0)
+        c.dot(outer + i * step, y, RED[3 if fold > 0.9 else 2 if fold > -0.5 else 1])
+    c.dot(outer + w * step, y, RED[0])
+    c.dot(outer - step, y, RED[0])
+
+
+def curtains():
+    """The curtains from the gold ties down to the floor, wide enough at the bottom for a cat."""
+    for left in (True, False):
+        c = Canvas(36, 66)
+        for y in range(65):
+            # Swells out quickly under the tie, then falls almost straight.
+            spread = 1 - (1 - min(1.0, y / 60)) ** 2.4
+            out = 12 - round(11 * spread)
+            w = 9 + round(24 * spread)
+            curtain_row(c, y, out if left else 35 - out, w, left, fold_scale=1 - 0.55 * spread)
+            if y in (62, 63):
+                for i in range(w):
+                    c.dot(out + i if left else 35 - out - i, y, GOLD[2 + (i + y) % 2])
+        for x in range(36):
+            if c.px[64, x, 3]:
+                c.dot(x, 64, RED[0])
+        c.save("curtain_left" if left else "curtain_right")
+
+
 def window():
     """Curtained window. The panes are left transparent for the sky."""
     c = Canvas(80, 72)
@@ -215,25 +244,14 @@ def window():
     c.rect(71, 62, 1, 5, OUTLINE)
     for x, y, w, h in panes:
         c.rect(x, y, w, h, (0, 0, 0, 0))
-    # Curtains gathered by a gold tie, falling in folds.
+    # Curtains gathered by a gold tie. Below it they are curtains(), which the cat can hide behind.
     for left in (True, False):
-        for y in range(6, 65):
-            t = y / 46
-            reach = 21 - 12 * math.sin(min(t, 1) * math.pi / 2) if y < 46 else 9 + (y - 46) * 0.16
-            w = int(reach)
-            for i in range(w):
-                x = 6 + i if left else 73 - i
-                fold = math.sin(i * 1.5 + y * 0.05) * 1.3 + (0.6 if left else 0)
-                shade = 3 if fold > 0.9 else 2 if fold > -0.5 else 1
-                c.dot(x, y, RED[shade])
-            c.dot(6 + w if left else 73 - w, y, RED[0])
-            c.dot(5 if left else 74, y, RED[0])
+        for y in range(6, 48):
+            reach = 21 - 12 * math.sin(min(y / 46, 1) * math.pi / 2)
+            curtain_row(c, y, 6 if left else 73, int(reach), left)
         x = 6 if left else 64
         c.rect(x - 1, 45, 11, 2, GOLD[3])
         c.rect(x - 1, 47, 11, 1, GOLD[1])
-        for y in (63, 64):
-            for i in range(10):
-                c.dot((6 + i) if left else (73 - i), y, GOLD[2 + (i + y) % 2])
     # Valance
     for x in range(4, 76):
         drop = 11 + int(2.4 * abs(math.sin((x - 4) / 72 * math.pi * 6)))
@@ -257,16 +275,17 @@ def window():
 
 
 def plant():
-    """Big leafy floor plant in a woven pot."""
-    c = Canvas(40, 66)
+    """Big leafy floor plant in a woven pot, bushy enough to hide a cat."""
+    c = Canvas(46, 66)
     # Arching leaves, back to front: (tip x, tip y, arch height, width, shade)
     leaves = [
-        (6, 14, 4, 4.6, -0.2), (33, 12, 4, 4.6, -0.24), (19, 4, 2, 5.0, -0.12), (3, 28, 10, 4.6, -0.1),
-        (37, 27, 10, 4.6, -0.18), (12, 9, 3, 4.8, 0.02), (28, 8, 3, 4.8, -0.04), (5, 40, 18, 4.4, 0.04),
-        (35, 41, 18, 4.4, -0.06), (14, 24, 6, 5.0, 0.12), (26, 26, 6, 5.0, 0.06),
+        (8, 13, 4, 5.0, -0.2), (38, 11, 4, 5.0, -0.24), (22, 4, 2, 5.4, -0.12), (4, 25, 10, 5.2, -0.1),
+        (42, 24, 10, 5.2, -0.18), (14, 9, 3, 5.2, 0.02), (32, 8, 3, 5.2, -0.04), (4, 37, 16, 5.2, 0.0),
+        (42, 38, 16, 5.2, -0.1), (15, 23, 6, 5.6, 0.12), (31, 25, 6, 5.6, 0.06), (7, 46, 20, 4.8, 0.08),
+        (39, 47, 20, 4.8, -0.02), (17, 36, 10, 5.4, 0.16), (29, 38, 10, 5.4, 0.08),
     ]  # fmt: skip
     for tx, ty, arch, wide, tone in leaves:
-        spine = bezier((20, 48), (20 + (tx - 20) * 0.15, 40 - arch), (20 + (tx - 20) * 0.7, ty - arch * 0.4), (tx, ty), 24)
+        spine = bezier((23, 50), (23 + (tx - 23) * 0.15, 40 - arch), (23 + (tx - 23) * 0.7, ty - arch * 0.4), (tx, ty), 24)
         inside = np.zeros((c.h, c.w), dtype=bool)
         lit = np.zeros((c.h, c.w))
         for i, (x, y) in enumerate(spine):
@@ -278,44 +297,56 @@ def plant():
         c.fill((inside, -lit * 0.4, -lit * 0.8), GREEN[1:5], bias=tone - 0.05, line=GREEN[0])
         for x, y in spine[9:23]:
             c.dot(x, y, GREEN[1])
-    pot = c.poly([(9, 47), (31, 47), (28.5, 64), (11.5, 64)])
+    pot = c.poly([(7, 47), (39, 47), (35.5, 64), (10.5, 64)])
     c.fill(pot, [BROWN[3]], line=OUTLINE)
     for y in range(47, 64):
-        for x in range(9, 31):
+        for x in range(7, 40):
             if pot[0][y, x]:
                 weave = ((x + (y // 2) * 2) // 2) % 2
-                lit = 4 if x < 17 else 3 if x < 25 else 2
+                lit = 4 if x < 19 else 3 if x < 31 else 2
                 c.dot(x, y, BROWN[lit + weave * (lit > 2)])
-    c.rect(8, 46, 24, 3, BROWN[5])
-    c.rect(8, 48, 24, 1, BROWN[2])
+    c.rect(6, 46, 34, 3, BROWN[5])
+    c.rect(6, 48, 34, 1, BROWN[2])
     c.outline()
     c.save("plant")
 
 
 def cat_tree():
-    """Scratching post with a perch and a dangling toy."""
+    """Scratching post with a perch, a dangling toy and a cubby to hide in."""
     c = Canvas(44, 74)
-    c.rect(3, 65, 38, 7, PLUM[3])
-    c.rect(3, 65, 38, 2, PLUM[4])
-    c.rect(3, 70, 38, 2, PLUM[2])
-    for x, top in ((11, 12), (29, 38)):
-        for y in range(top, 65):
+    for x, top in ((5, 12), (29, 32)):
+        for y in range(top, 42):
             for i in range(7):
                 rope = (y + i // 3) % 3
                 col = [GOLD[1], hex_rgba("#d9b07a"), hex_rgba("#efd0a0")][rope]
                 if i > 4:
                     col = hex_rgba("#a9764a") if rope == 0 else hex_rgba("#c2935f")
                 c.dot(x + i, y, col)
-        c.rect(x, top, 1, 65 - top, hex_rgba("#a9764a"))
-    for x, y, w in ((2, 7, 25), (20, 35, 23)):
+        c.rect(x, top, 1, 42 - top, hex_rgba("#a9764a"))
+    for x, y, w in ((1, 7, 22), (20, 27, 23)):
         c.rect(x, y, w, 7, PLUM[3])
         c.rect(x, y, w, 3, PLUM[4])
         c.rect(x, y, w, 1, PLUM[5])
         c.rect(x, y + 6, w, 1, PLUM[2])
         for i in range(x, x + w, 3):
             c.dot(i, y + 7, PLUM[3])
-    c.rect(37, 42, 1, 9, WHITE)
-    c.fill(c.ellipse(37.5, 53.5, 3, 3), RED[1:5])
+    # The cubby: a carpeted box with a round door.
+    c.rect(2, 41, 40, 31, PLUM[3])
+    c.rect(2, 41, 40, 3, PLUM[4])
+    c.rect(2, 41, 40, 1, PLUM[5])
+    c.rect(2, 44, 40, 1, PLUM[2])
+    c.rect(39, 45, 3, 27, PLUM[2])
+    c.rect(2, 70, 40, 2, PLUM[2])
+    for x, y in ((5, 48), (9, 66), (6, 58), (36, 49), (34, 67), (37, 60)):
+        c.dot(x, y, PLUM[4])
+    door = c.ellipse(21.5, 58.5, 12.5, 11.5)[0] & (c.ys < 70)
+    inside = c.ellipse(21.5, 58.5, 11, 10)[0] & (c.ys < 70)
+    c.px[door] = PLUM[5]
+    c.px[door & (c.xs > 25)] = PLUM[4]
+    c.px[inside] = PLUM[0]
+    c.px[inside & (c.ys > 67)] = PLUM[1]
+    c.rect(37, 34, 1, 8, WHITE)
+    c.fill(c.ellipse(37.5, 44.5, 3, 3), RED[1:5], line=OUTLINE)
     c.outline()
     c.save("cat_tree")
 
@@ -811,7 +842,7 @@ def launcher():
 
 
 def main():
-    for draw in (wall, floor, skies, window, plant, cat_tree, wall_decor, night_light, glow, rug, bed, bowls, food, scoop, toy, brush, mouse, poop,
+    for draw in (wall, floor, skies, curtains, window, plant, cat_tree, wall_decor, night_light, glow, rug, bed, bowls, food, scoop, toy, brush, mouse, poop,
                  adoption_box, ui, icons, particles, launcher):  # fmt: skip
         draw()
     print(f"Wrote sprites to {RES}")

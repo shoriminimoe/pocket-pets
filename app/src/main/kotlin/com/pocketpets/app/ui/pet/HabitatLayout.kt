@@ -4,10 +4,12 @@ import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.behavior.Anchors
 import com.pocketpets.app.domain.behavior.HabitatBounds
+import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.domain.behavior.HuntRules
 import com.pocketpets.app.domain.behavior.Hunter
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.ui.inventory.DpRect
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
@@ -39,11 +41,18 @@ class HabitatLayout(
     val window = ArtPoint((width - 80) / 2, floorTop - 112)
     val picture = ArtPoint(12, floorTop - 106)
     val shelf = ArtPoint(width - 54, floorTop - 112)
-    val plant = ArtPoint(2, floorTop - 56)
+    val plant = ArtPoint(0, floorTop - 56)
+
+    /** The curtains hang from the window's gold ties down to the floor. */
+    val leftCurtain = ArtPoint(window.x - 6, floorTop - CURTAIN_HEIGHT + 2)
+    val rightCurtain = ArtPoint(window.x + WINDOW_WIDTH + 6 - CURTAIN_WIDTH, leftCurtain.y)
     val catTree = ArtPoint(width - 46, floorTop - 64)
-    val nightLight = ArtPoint(width / 2 + 24, floorTop - 15)
+    val nightLight = ArtPoint(width / 2 - 7, floorTop - 15)
     val rug = ArtPoint((width - 120) / 2, floorTop + (floorBottom - floorTop) * 3 / 10)
     val bed = ArtPoint(width - 64, floorBottom - 80)
+
+    /** The cardboard box the cat came home in. */
+    val box = ArtPoint(4, floorTop + 10)
 
     /** Where the bowl is until someone drags it. */
     val defaultBowl = ArtPoint(10, floorBottom - 42)
@@ -94,7 +103,11 @@ class HabitatLayout(
             bed = catBounds.clamp(Position(dp(bed.x - 3), dp(bed.y + 25 - FEET_Y))),
             bowl = catBounds.clamp(Position(dp(defaultBowl.x + bowlReach.x), dp(defaultBowl.y + bowlReach.y))),
             bowlReach = Position(dp(bowlReach.x), dp(bowlReach.y)),
+            hidingSpots = HidingPlace.entries.associateWith(::hidingSpot),
         )
+
+    /** What to tap to look in each hiding place. */
+    val hidingTargets: Map<HidingPlace, DpRect> = HidingPlace.entries.associateWith(::hidingTarget)
 
     /** On the rug: where the cat is when the screen first opens. */
     val home = catBounds.clamp(Position(dp((width - CELL) / 2), dp(rug.y + 30 - FEET_Y)))
@@ -139,6 +152,62 @@ class HabitatLayout(
     /** Where to draw the yarn for a [playSpot], even one saved when the room was another size. */
     fun toyAt(playSpot: Position): ArtPoint = art(catBounds.clamp(playSpot)).let { ArtPoint(it.x + toyInCell.x, it.y + toyInCell.y) }
 
+    /** Row of a hiding place that touches the floor, for depth sorting. A cat by the wall is in front of it. */
+    fun hidingBaseline(place: HidingPlace): Int =
+        when (place) {
+            HidingPlace.Box -> box.y + BOX_HEIGHT - 1
+            HidingPlace.LeftCurtain, HidingPlace.RightCurtain -> floorTop + 1
+            HidingPlace.Plant, HidingPlace.Cubby -> floorTop + 9
+        }
+
+    /** The column a cat in this hiding place is centered on. */
+    private fun hidingColumn(place: HidingPlace): Int =
+        when (place) {
+            HidingPlace.Box -> box.x + BOX_WIDTH / 2
+            HidingPlace.Plant -> plant.x + PLANT_WIDTH / 2
+            HidingPlace.LeftCurtain -> leftCurtain.x + CURTAIN_WIDTH / 2
+            HidingPlace.RightCurtain -> rightCurtain.x + CURTAIN_WIDTH / 2
+            HidingPlace.Cubby -> catTree.x + CAT_TREE_WIDTH / 2
+        }
+
+    private fun hidingSpot(place: HidingPlace): Position {
+        val feet = if (place == HidingPlace.Box) hidingBaseline(place) - 5 else floorTop + 10
+        return catBounds.clamp(Position(dp(hidingColumn(place) - CELL / 2), dp(feet - FEET_Y)))
+    }
+
+    /** The furniture itself, or more where that is too small for a finger, without reaching into its neighbour. */
+    private fun hidingTarget(place: HidingPlace): DpRect {
+        val finger = ceil(MIN_TARGET_DP / dpPerArt).toInt()
+        val column = hidingColumn(place)
+        val catTreeFrom = minOf(catTree.x, width - finger)
+
+        fun around(
+            artWidth: Int,
+            within: IntRange,
+        ): IntRange {
+            val half = (maxOf(artWidth, finger) + 1) / 2
+            val left = (column - half).coerceAtLeast(within.first)
+            val right = (column + half).coerceAtMost(within.last)
+            return maxOf(minOf(left, right - finger), within.first)..minOf(maxOf(right, left + finger), within.last)
+        }
+        val columns =
+            when (place) {
+                HidingPlace.Box -> around(BOX_WIDTH, 0..width)
+                HidingPlace.Plant -> around(PLANT_WIDTH, 0..width)
+                HidingPlace.LeftCurtain -> around(CURTAIN_WIDTH, PLANT_WIDTH..width / 2)
+                HidingPlace.RightCurtain -> around(CURTAIN_WIDTH, width / 2..catTreeFrom)
+                HidingPlace.Cubby -> around(CAT_TREE_WIDTH, catTreeFrom..width)
+            }
+        val rows =
+            when (place) {
+                HidingPlace.Box -> box.y..box.y + maxOf(BOX_HEIGHT, finger)
+                HidingPlace.LeftCurtain, HidingPlace.RightCurtain -> leftCurtain.y..box.y
+                HidingPlace.Plant -> plant.y..box.y
+                HidingPlace.Cubby -> catTree.y..box.y
+            }
+        return DpRect(dp(columns.first), dp(rows.first), dp(columns.last), dp(rows.last))
+    }
+
     /** Snaps a dp position to the pixel grid. */
     fun art(p: Position): ArtPoint = ArtPoint((p.x / dpPerArt).roundToInt(), (p.y / dpPerArt).roundToInt())
 
@@ -162,6 +231,16 @@ class HabitatLayout(
         const val BOWL_BASELINE = 19
         const val POOP_WIDTH = 20
         const val YARN_SIZE = 18
+        private const val WINDOW_WIDTH = 80
+        private const val CURTAIN_WIDTH = 36
+        private const val CURTAIN_HEIGHT = 66
+        private const val PLANT_WIDTH = 46
+        private const val CAT_TREE_WIDTH = 44
+        private const val BOX_WIDTH = 68
+        private const val BOX_HEIGHT = 46
+
+        /** The smallest thing a finger can be expected to hit. */
+        private const val MIN_TARGET_DP = 48
         private const val SLOP = 5
         private const val MIN_FLOOR = 90
     }
