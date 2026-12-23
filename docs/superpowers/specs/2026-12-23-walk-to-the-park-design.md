@@ -31,7 +31,7 @@ Going for a walk ends any game in the living room, as picking something up from 
 
 ### In the park
 
-The park is three screens wide (my call), with the gate at the left end, and has the light of the time of day.
+The park is a little over three screens wide (my call), with the gate in the hedge at the left end and the path running through it, and has the light of the time of day.
 
 ```
  gate   bush   bench   flowers  |  log   POND   reeds  |  leaves   wall   hollow tree
@@ -46,7 +46,7 @@ The park is three screens wide (my call), with the gate at the left end, and has
 - **Six searches, then the cat is tired.** Six paw prints at the top of the screen fade one by one. With eight places, you can't search everything. After the last one the cat turns for home by itself.
 - **Go home sooner** by tapping the gate, or the home button beside the paw prints, which is always in view.
 
-A walk takes about 3 minutes. There is no clock on it.
+A walk takes about 2 minutes: simulated, the cat is busy for 80 seconds of it. There is no clock on it.
 
 ### Distractions
 
@@ -88,7 +88,7 @@ A duplicate can be brought home but changes nothing. It is there to be left behi
 
 ## 4. At home
 
-- **The shelf** loses its books, fishbowl and plant, and holds up to four finds. It starts out empty.
+- **The shelf** loses its books, fishbowl and plant, and holds up to four finds on two planks. It starts out empty. In a wide window it stands on the floor beside the cat tree, where the stats panel doesn't cover it.
 - **A new find goes on the shelf** while there is room. After that it goes straight to the cabinet.
 - **Tap the shelf to open the cabinet:** everything there is to find, with a dark outline for what is missing. The three fish join it with the pond, so there is never an outline you can't fill. Tap a find to see its name, who found it and when, and to put it on the shelf or take it off. If the shelf is full, you choose which one makes room.
 - **One collection for all your cats.**
@@ -129,7 +129,7 @@ It is a small change with its own pull request, before the park.
 - **Decide what is hidden where when the walk starts,** so that nothing depends on the order of taps.
 - **Only while watched.** The walk moves only while its screen is showing.
 - **`ParkLayout` is the single source** for where things are, as `HabitatLayout` is for the room: drawing, targets and where the cat stands. Every target is at least 48 dp each way, and none overlap. It must work in the narrowest window (176 art pixels) and in landscape.
-- **One pixel grid.** The view scrolls in whole art pixels. Background, path and foreground come from `tools/generate_sprites.py`.
+- **One pixel grid.** The view scrolls in whole art pixels. Background, path and foreground come from `tools/generate_park.py`.
 - **The find is drawn in the mouth of the existing walk drawings,** at a point given per stage and direction. No new walk rows.
 - **One write per walk** through `PetRepository.mutate()`, as a care event of its own kind, for the pet that went, even if another pet is active by then.
 - **Database:** version 3, with a tested migration. A table for finds: which one, which pet, when, and its place on the shelf. One row for the find that is being carried, written when it is picked up and turned into a find on arrival, or at the next start if the app was closed. Never both.
