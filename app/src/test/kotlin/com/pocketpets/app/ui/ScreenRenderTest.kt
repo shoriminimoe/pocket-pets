@@ -12,9 +12,11 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.snapshots.Snapshot
@@ -30,6 +32,7 @@ import androidx.core.view.children
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.pocketpets.app.R
 import com.pocketpets.app.data.repo.PetRepo
 import com.pocketpets.app.data.settings.SettingsDataStore
 import com.pocketpets.app.domain.GrowthStage
@@ -56,6 +59,10 @@ import com.pocketpets.app.ui.pet.ArtPoint
 import com.pocketpets.app.ui.pet.HabitatLayout
 import com.pocketpets.app.ui.pet.PetScreen
 import com.pocketpets.app.ui.pet.PetViewModel
+import com.pocketpets.app.ui.pixel.LocalClickSound
+import com.pocketpets.app.ui.pixel.PixelButton
+import com.pocketpets.app.ui.pixel.PixelIconButton
+import com.pocketpets.app.ui.pixel.PixelToggleRow
 import com.pocketpets.app.ui.pixel.pixelScaleFor
 import com.pocketpets.app.ui.select.PetList
 import com.pocketpets.app.ui.settings.SettingsScreen
@@ -435,6 +442,7 @@ class ScreenRenderTest {
         CoroutineScope(job + main + LooperFrameClock).launch { recomposer.runRecomposeAndApplyChanges() }
         val vm = PetViewModel(FakeRepo(pet(days = 30)), looperClock, TimeZone.UTC, CatSpeech, Random(4), CoroutineScope(job + main))
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        activity = controller.get()
         try {
             controller.get().setContent(recomposer) {
                 PocketPetsTheme { PetScreen(vm, onOpenSettings = {}, onOpenSelector = {}, sounds = sounds) }
@@ -792,13 +800,55 @@ class ScreenRenderTest {
         tap(ArtPoint(cat.x + 32, cat.y + 45))
     }
 
-    private fun catSemantics(): SemanticsConfiguration {
+    private fun semantics(): List<SemanticsConfiguration> {
         fun roots(view: View): List<View> = listOf(view) + ((view as? ViewGroup)?.children?.flatMap(::roots)?.toList() ?: emptyList())
         val root = roots(activity.window.decorView).filterIsInstance<RootForTest>().first()
         return root.semanticsOwner
             .getAllSemanticsNodes(mergingEnabled = true)
             .map { it.config }
-            .first { it.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.startsWith("Biscuit,") == true }
+    }
+
+    private fun catSemantics() =
+        semantics().first { it.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()?.startsWith("Biscuit,") == true }
+
+    @Test
+    fun `every button, switch and pet in the list clicks once`() {
+        var clicks = 0
+        val used = mutableListOf<String>()
+        val useAll = {
+            val actions = semantics().mapNotNull { it.getOrNull(SemanticsActions.OnClick)?.action }
+            assertThat(actions).hasSize(6)
+            actions.forEach { it() }
+        }
+        render("clicks", afterStart = useAll) {
+            CompositionLocalProvider(LocalClickSound provides { clicks++ }) {
+                Column {
+                    PixelButton("Button", onClick = { used += "button" })
+                    PixelIconButton(R.drawable.ic_back, "Icon", onClick = { used += "icon" })
+                    PixelToggleRow("Switch", checked = true, onCheckedChange = { used += "switch" })
+                    val pets = listOf(pet(0), pet(5, id = 2, name = "Marmalade"))
+                    PetList(pets, { GrowthStage.BABY }, { 1 }, onSelect = { used += it.name }, onAdopt = { used += "adopt" })
+                }
+            }
+        }
+        assertThat(used).containsExactly("button", "icon", "switch", "Biscuit", "Marmalade", "adopt")
+        assertThat(clicks).isEqualTo(6)
+    }
+
+    @Test
+    fun `taking the scoop out of the tray pops, and the mouse squeaks instead`() {
+        val heard = mutableListOf<Sound>()
+        inApp(sounds = { heard += it.sound }) { vm, _ ->
+            val nowhere = ArtPoint(90, 5)
+            drag(traySlot(1), nowhere)
+            idle(50)
+            assertThat(heard).containsExactly(Sound.Pickup)
+            carry(traySlot(4), ArtPoint(90, 200))
+            idle(50)
+            assertThat(heard).contains(Sound.Squeak)
+            assertThat(heard.count { it == Sound.Pickup }).isEqualTo(1)
+            vm.onMouseReleased(cancelled = true)
+        }
     }
 
     private fun sniffAt(

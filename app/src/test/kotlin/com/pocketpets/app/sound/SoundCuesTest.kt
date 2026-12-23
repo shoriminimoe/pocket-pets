@@ -134,4 +134,8 @@ class SoundCuesTest {
         val won = hiding(CatState.Won, HideGame(HidingPlace.Plant, rounds = 1, wrongGuesses = 3))
         assertThat(sounds(before, won)).containsExactly(Sound.Rustle, Sound.Trill)
     }
+
+    @Test fun `a full cat sniffs at its bowl`() {
+        assertThat(sounds(cat(CatState.Walking), cat(CatState.Sniffing))).containsExactly(Sound.Snuffle)
+    }
 }

@@ -45,7 +45,7 @@ The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-0
 - `domain/` — pure Kotlin, no Android deps. `StatDecay`, `StatAdjustments` (what each care action does), `Mood`, `GrowthStage`, `CatSpeech`, `Pet`, `PetStats`. Heavily unit-tested.
 - `data/` — Room (`db/`), repository (`repo/PetRepository`), DataStore prefs (`settings/`).
 - `ui/` — Compose screens (`pet/`, `adopt/`, `select/`, `settings/`) + `nav/AppNav` single-NavHost.
-- `sound/` — `SoundCues` (which change in the cat plays what, a pure function), `GameSounds` (the Settings switch and silent mode), `SoundPoolPlayer`.
+- `sound/` — `SoundCues` (what plays when; `between` is a pure function of two states of the cat), `GameSounds` (the Settings switch and silent mode), `SoundPoolPlayer`.
 - `work/` — `PetCareWorker` (periodic), `NotificationHelper`, `WorkScheduler`, `BootReceiver`.
 - `di/AppContainer` — manual DI, hung off `PocketPetsApp.container`. No Hilt.
 
@@ -63,6 +63,10 @@ Care actions (`feed`, `clean`, `pet`, `talk`, `groom`, `play`, `hideAndSeek`) al
 - Everything the cat says goes through `PetViewModel.say`, which never repeats the last line. `occasionFor` picks what a tapped cat talks about: being woken, a meal or brushing in the last 2 minutes, 8 hours without care, or else its mood.
 - The cat eats when a whole meal fits (`StatAdjustments.hasRoomForMeal`), not only when it is `HUNGRY`. The engine gets that as the id of the pet with room, so it never counts for the pet you switch to.
 - `HabitatWorld.bowlJustFilled` brings even a full cat over, to sniff (`CatState.Sniffing`) and turn up its nose. It lasts until the cat has been to look, and isn't saved.
+
+### Sounds
+
+`PetViewModel.sounds` merges three sources: changes in the cat (`SoundCues.between`), bites while it eats, and `actionSounds` for what the player does. A sound that nobody is listening to is dropped, never played late. Buttons click through `LocalClickSound`: use the widgets in `PixelWidgets.kt`, or wrap the action in `clicking`.
 
 ### The mouse on a string
 

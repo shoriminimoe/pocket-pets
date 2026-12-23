@@ -4,6 +4,7 @@ import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.behavior.CatBehavior
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.HideGame
+import kotlin.time.Duration.Companion.milliseconds
 
 /** A sound to play now. A higher [rate] plays it faster and higher. */
 data class SoundCue(
@@ -13,6 +14,14 @@ data class SoundCue(
 
 /** Decides what a change in the cat, or in the mouse it is after, sounds like. */
 object SoundCues {
+    /** From one bite to the next. */
+    val BITE_EVERY = 650.milliseconds
+
+    /** From the first stroke of the brush until the cat starts to purr. */
+    val BRUSHING = 500.milliseconds
+
+    private val BITES = listOf(1f, 0.92f, 1.06f, 0.96f, 1.03f, 0.9f)
+
     fun between(
         before: CatBehavior,
         after: CatBehavior,
@@ -34,6 +43,11 @@ object SoundCues {
     /** What a cat says when it is spoken to. That changes nothing about the cat, so [between] can't tell. */
     fun answer(stage: GrowthStage): SoundCue = cue(Sound.Meow, stage)
 
+    fun purr(stage: GrowthStage): SoundCue = cue(Sound.Purr, stage)
+
+    /** Bite [n] of a meal, each a little different from the last. */
+    fun bite(n: Int): SoundCue = SoundCue(Sound.Crunch, BITES[n % BITES.size])
+
     private fun cue(
         sound: Sound,
         stage: GrowthStage,
@@ -44,6 +58,7 @@ object SoundCues {
             CatState.Alert -> listOf(Sound.Chirp)
             CatState.Chasing -> listOf(Sound.Scamper)
             CatState.Leaping -> listOf(Sound.Leap)
+            CatState.Sniffing -> listOf(Sound.Snuffle)
             CatState.Landed -> listOf(Sound.Thump)
             CatState.Caught -> listOf(Sound.Squeak, Sound.Trill)
             CatState.Hidden -> listOf(Sound.Giggle)

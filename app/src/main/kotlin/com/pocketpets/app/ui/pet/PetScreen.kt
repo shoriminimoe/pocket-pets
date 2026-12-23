@@ -661,9 +661,8 @@ private fun DraggableTray(
                             slotRects.entries.firstOrNull { (_, rect) -> rect.contains(start) }?.key
                                 ?: return@awaitEachGesture
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        currentOnPickUp()
                         controller.start(item, previewCenterFor(start))
-                        if (item == Item.Mouse) currentOnMousePickUp(start)
+                        if (item == Item.Mouse) currentOnMousePickUp(start) else currentOnPickUp()
                         down.consume()
 
                         var released = false

@@ -26,11 +26,13 @@ import com.pocketpets.app.domain.speech.Occasion
 import com.pocketpets.app.domain.speech.Phrase
 import com.pocketpets.app.domain.speech.SpeechBank
 import com.pocketpets.app.domain.speech.pick
+import com.pocketpets.app.sound.Sound
 import com.pocketpets.app.sound.SoundCue
 import com.pocketpets.app.sound.SoundCues
 import com.pocketpets.app.util.alongside
 import com.pocketpets.app.util.ticker
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlin.random.Random
@@ -154,8 +157,8 @@ class PetViewModel(
             launch { chatterWhenIdle() }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), PetUiState())
 
-    /** Answers to taps. Lost if nobody is listening, so that none are heard later. */
-    private val answers = MutableSharedFlow<SoundCue>(extraBufferCapacity = 4)
+    /** What the player's own actions sound like. Lost if nobody is listening, so that none are heard later. */
+    private val actionSounds = MutableSharedFlow<SoundCue>(extraBufferCapacity = 4)
 
     /**
      * What to play as things happen, for a screen that is showing [state]. Like
@@ -163,7 +166,8 @@ class PetViewModel(
      */
     val sounds: Flow<SoundCue> =
         merge(
-            answers,
+            actionSounds,
+            crunching(),
             flow {
                 var before: CatBehavior? = null
                 behaviorFlow.collect { after ->
@@ -172,6 +176,20 @@ class PetViewModel(
                 }
             },
         )
+
+    /** Bite after bite, for as long as the cat eats. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun crunching(): Flow<SoundCue> =
+        behaviorFlow
+            .map { it.state == CatState.Eating }
+            .distinctUntilChanged()
+            .transformLatest { eating ->
+                var bite = 0
+                while (eating) {
+                    emit(SoundCues.bite(bite++))
+                    delay(SoundCues.BITE_EVERY)
+                }
+            }
 
     init {
         // Persist-and-restore the per-pet environment whenever the active pet
@@ -357,7 +375,7 @@ class PetViewModel(
             val now = state.value
             if (isPlaying || now.pet?.id != id) return@withActive
             say(occasion?.let(speech::on) ?: speech.forMood(now.mood))
-            answers.tryEmit(SoundCues.answer(now.stage))
+            actionSounds.tryEmit(SoundCues.answer(now.stage))
             repo.talk(id)
         }
     }
@@ -384,27 +402,39 @@ class PetViewModel(
 
     fun onFoodDroppedOnBowl() {
         _world.value = _world.value.copy(bowlFilled = true, bowlJustFilled = true)
+        actionSounds.tryEmit(SoundCue(Sound.Pour))
         persistEnvironment()
     }
 
     fun onScoopDroppedOnPoop(
         @Suppress("UNUSED_PARAMETER") poopIndex: Int,
-    ) = withActive { repo.clean(it) }
+    ) = withActive {
+        actionSounds.tryEmit(SoundCue(Sound.Scoop))
+        repo.clean(it)
+    }
 
     fun onToyDropped(position: Position) {
         _world.value = _world.value.copy(toy = position)
+        actionSounds.tryEmit(SoundCue(Sound.Bounce))
         persistEnvironment()
     }
 
     fun onBrushDroppedOnCat() =
         withActive {
             news = News(it, Occasion.Brushed, clock.now())
+            actionSounds.tryEmit(SoundCue(Sound.Brush))
             repo.groom(it)
+            delay(SoundCues.BRUSHING)
+            actionSounds.tryEmit(SoundCues.purr(state.value.stage))
         }
 
     /** Petting, which a cat has no time for while it is playing. */
     fun onCatHeld() {
-        if (!isPlaying) withActive { repo.pet(it) }
+        if (isPlaying) return
+        withActive {
+            actionSounds.tryEmit(SoundCues.purr(state.value.stage))
+            repo.pet(it)
+        }
     }
 
     /** The cat is in the middle of a game with the player. */
@@ -419,8 +449,11 @@ class PetViewModel(
         }
     }
 
-    /** Anything from the tray is more interesting than hiding. */
-    fun onItemPickedUp() = engine.stopHiding()
+    /** Anything from the tray is more interesting than hiding. The mouse has [onMousePickedUp]. */
+    fun onItemPickedUp() {
+        engine.stopHiding()
+        actionSounds.tryEmit(SoundCue(Sound.Pickup))
+    }
 
     /** Credits the pet that hid, and lets it have the last word if it is still here. */
     private fun onHideOver(game: HideResult) {

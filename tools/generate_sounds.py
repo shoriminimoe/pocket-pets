@@ -153,8 +153,105 @@ def meow():
     return shaped(x, (0, 0.4), (0.2, 0.8), (0.45, 1), (0.75, 0.6), (1, 0.05), fade_ms=8)
 
 
+def pickup():
+    """A small, round pop as something leaves the tray."""
+    return shaped(voice(curve(75, (0, 420), (1, 900)), duty=0.5, soft=0.7), (0, 1), (0.6, 0.8), (1, 0))
+
+
+def clatter(ms, count, seed, low, high, fall):
+    """Many little hard things landing. Each is a short ping with some grit in it."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros(int(RATE * ms / 1000))
+    for i in range(count):
+        at = (i + rng.uniform(0, 0.8)) / (count + 1)
+        size = rng.uniform(14, 26)
+        pitch = rng.uniform(low, high)
+        ping = voice(curve(size, (0, pitch), (1, pitch * 0.7)), duty=0.4, soft=0.5)
+        bit = ping * 0.6 + noise(size, seed=seed * 100 + i, smooth=2)[: len(ping)] * 0.6
+        bit = shaped(bit, (0, 1), (0.3, 0.45), (1, 0), fade_ms=1.5)
+        start = min(int(at * len(out)), len(out) - len(bit))
+        out[start : start + len(bit)] += bit * rng.uniform(0.6, 1) * (1 - fall * at)
+    return out
+
+
+def pour():
+    """Kibble rattling into the bowl."""
+    return shaped(clatter(520, 22, seed=3, low=700, high=1500, fall=0.5), (0, 1), (0.85, 0.9), (1, 0.2))
+
+
+def crunch():
+    """One bite: a crack, then smaller bits between the teeth."""
+    crack = shaped(noise(60, seed=41, smooth=3), (0, 1), (0.3, 0.5), (1, 0), fade_ms=2)
+    bits = clatter(150, 7, seed=6, low=350, high=800, fall=0.6)
+    out = np.zeros(int(RATE * 0.17))
+    out[: len(crack)] += crack
+    out[-len(bits) :] += bits * 0.8
+    return out
+
+
+def snuffle():
+    """Two short breaths in through the nose."""
+
+    def breath(ms, seed, loud):
+        x = noise(ms, seed=seed, smooth=2) - 0.6 * noise(ms, seed=seed, smooth=9)
+        return shaped(x, (0, 0.1), (0.6, loud), (1, 0), fade_ms=8)
+
+    return np.concatenate([breath(95, 51, 0.8), gap(55), breath(120, 52, 1.0)])
+
+
+def purr():
+    """Breathing out, then in, with the motor running."""
+
+    def breath(ms, pitch, hz, dull):
+        # Well above a real purr's 25 Hz, which phone speakers can't play; that is in the flutter.
+        x = voice(curve(ms, (0, pitch), (0.5, pitch * 1.08), (1, pitch * 0.95)), duty=0.15, soft=0.0)
+        x = muffled(x + noise(ms, seed=int(pitch), smooth=4)[: len(x)] * 0.5, dull)
+        return shaped(roll(x, hz, 0.9), (0, 0.2), (0.3, 1), (0.75, 0.9), (1, 0.1), fade_ms=20)
+
+    return np.concatenate([breath(620, 230, 24, 7), breath(520, 270, 27, 10) * 0.7])
+
+
+def scoop():
+    """A scrape along the floor, and something landing in the scoop."""
+    scrape = noise(190, seed=61, smooth=3)
+    scrape = shaped(roll(scrape, 55, 0.5), (0, 0.2), (0.7, 0.8), (1, 0.1))
+    plop = shaped(voice(curve(110, (0, 460), (0.3, 300), (1, 620)), duty=0.4, soft=0.5), (0, 1), (1, 0))
+    return np.concatenate([scrape * 0.6, gap(25), plop])
+
+
+def brush():
+    """Two strokes through thick fur."""
+
+    def stroke(ms, seed):
+        x = noise(ms, seed=seed, smooth=4)
+        return shaped(roll(x, 85, 0.35), (0, 0.1), (0.35, 1), (1, 0), fade_ms=10)
+
+    return np.concatenate([stroke(200, 71), gap(50), stroke(240, 72)])
+
+
+def bounce():
+    """A ball of yarn: three soft hops, each smaller."""
+
+    def hop(ms, high, loud):
+        return shaped(voice(curve(ms, (0, high), (1, high * 0.55)), duty=0.5, soft=0.85), (0, loud), (1, 0))
+
+    parts = [hop(90, 340, 1), gap(75), hop(75, 380, 0.65), gap(45), hop(60, 420, 0.4)]
+    return muffled(np.concatenate(parts), 10)
+
+
+def tick():
+    """A button: a soft clunk, as if through thick cloth. It is heard the most, so it stays in the background."""
+    body = voice(curve(75, (0, 340), (0.3, 250), (1, 237.5)), duty=0.5, soft=1.0)
+    tap = shaped(noise(26, seed=81, smooth=12), (0, 1), (1, 0))
+    body[: len(tap)] += tap * 0.8
+    return shaped(muffled(body, 30), (0, 1), (0.3, 0.45), (0.65, 0.12), (1, 0), fade_ms=5)
+
+
 # Loudness of each sound's peak: paws and thumps sit under the voice.
-SOUNDS = {squeak: 0.4, chirp: 0.55, scamper: 0.3, leap: 0.6, thump: 0.6, trill: 0.55, rustle: 0.35, giggle: 0.5, meow: 0.5}
+SOUNDS = {
+    squeak: 0.4, chirp: 0.55, scamper: 0.3, leap: 0.6, thump: 0.6, trill: 0.55, rustle: 0.35, giggle: 0.5, meow: 0.5,
+    pickup: 0.3, pour: 0.4, crunch: 0.4, snuffle: 0.3, purr: 0.5, scoop: 0.4, brush: 0.3, bounce: 0.5, tick: 0.15,
+}  # fmt: skip
 
 
 def main():
