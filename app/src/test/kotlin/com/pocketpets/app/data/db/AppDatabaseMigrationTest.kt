@@ -1,9 +1,12 @@
 package com.pocketpets.app.data.db
 
+import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -153,4 +156,70 @@ class AppDatabaseMigrationTest {
 
         helper.close()
     }
+
+    /** Writes a database file as an older version of the app left it, with one pet in it. */
+    private fun oldFile(
+        version: Int,
+        name: String,
+    ) {
+        ctx.deleteDatabase(name)
+        val callback =
+            object : SupportSQLiteOpenHelper.Callback(version) {
+                override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE pets (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, species TEXT NOT NULL, " +
+                            "bornAt INTEGER NOT NULL, hunger REAL NOT NULL, cleanliness REAL NOT NULL, happiness REAL NOT NULL, " +
+                            "energy REAL NOT NULL, lastTickAt INTEGER NOT NULL, isActive INTEGER NOT NULL, poopCount INTEGER NOT NULL, " +
+                            "lastFedAt INTEGER)",
+                    )
+                    db.execSQL(
+                        "CREATE TABLE care_events (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, petId INTEGER NOT NULL, " +
+                            "kind TEXT NOT NULL, at INTEGER NOT NULL)",
+                    )
+                    db.execSQL("INSERT INTO pets VALUES (5, 'Whiskers', 'CAT', 0, 90.0, 80.0, 70.0, 60.0, 0, 1, 2, NULL)")
+                    if (version >= 2) {
+                        AppDatabase.MIGRATION_1_2.migrate(db)
+                        db.execSQL("INSERT INTO pet_environment VALUES (5, 10.0, 20.0, 'WEST', 'Idle', 1.0, 2.0, 1, NULL, NULL)")
+                    }
+                }
+
+                override fun onUpgrade(
+                    db: androidx.sqlite.db.SupportSQLiteDatabase,
+                    oldVersion: Int,
+                    newVersion: Int,
+                ) = Unit
+            }
+        FrameworkSQLiteOpenHelperFactory()
+            .create(
+                SupportSQLiteOpenHelper.Configuration
+                    .builder(ctx)
+                    .name(name)
+                    .callback(callback)
+                    .build(),
+            ).use { it.writableDatabase }
+    }
+
+    /** Opens it like the app does, but without the fallback that would wipe it. Room compares every table with its entity. */
+    private fun openNow(name: String) =
+        Room
+            .databaseBuilder(ctx, AppDatabase::class.java, name)
+            .addMigrations(*AppDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+
+    @Test fun `an update from any older version keeps every pet`() =
+        runTest {
+            for (version in 1..2) {
+                val name = "from_$version.db"
+                oldFile(version, name)
+                val db = openNow(name)
+                val pet = db.petDao().getById(5)!!
+                assertThat(pet.name).isEqualTo("Whiskers")
+                assertThat(pet.energy).isEqualTo(60f)
+                assertThat(pet.isActive).isTrue()
+                assertThat(db.petEnvironmentDao().getByPetId(5)?.catX).isEqualTo(if (version == 2) 10f else null)
+                assertThat(db.findDao().observe().first()).isEmpty()
+                db.close()
+            }
+        }
 }

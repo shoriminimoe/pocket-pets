@@ -3,6 +3,8 @@ package com.pocketpets.app.di
 import android.content.Context
 import androidx.room.Room
 import com.pocketpets.app.data.db.AppDatabase
+import com.pocketpets.app.data.repo.CollectionRepo
+import com.pocketpets.app.data.repo.CollectionRepository
 import com.pocketpets.app.data.repo.PetRepository
 import com.pocketpets.app.data.settings.SettingsDataStore
 import com.pocketpets.app.sound.SoundPlayer
@@ -20,13 +22,17 @@ class AppContainer(
     val database: AppDatabase by lazy {
         Room
             .databaseBuilder(appContext, AppDatabase::class.java, "pocket_pets.db")
-            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .addMigrations(*AppDatabase.MIGRATIONS)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
     }
 
     val petRepository: PetRepository by lazy {
         PetRepository(database, clock, TimeZone.currentSystemDefault())
+    }
+
+    val collection: CollectionRepo by lazy {
+        CollectionRepository(database, clock)
     }
 
     val settings: SettingsDataStore by lazy {
