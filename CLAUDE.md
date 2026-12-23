@@ -26,7 +26,7 @@ The unit-test suite uses Robolectric (`sdk=33` pinned via `app/src/test/resource
 All art and sound is made by code. The scripts are PEP-723 inline-deps Python with pinned versions, runnable directly via `uv`; output is deterministic:
 
 ```bash
-uv run tools/generate_cat.py       # cat_baby.png, cat_juvenile.png, cat_adult.png
+uv run tools/generate_cat.py       # cat_*.png, and tell_*.png for hide and seek, one per stage
 uv run tools/generate_sprites.py   # room, props, UI, particles, launcher icons
 uv run tools/generate_sounds.py    # res/raw/*.wav
 ```
@@ -56,7 +56,7 @@ The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-0
 1. `PetViewModel` calls it inside `petNow`, a `combine(repo.observeActive(), ticker(60s))` flow, so the UI shows always-current stats without writing to the DB on every UI tick (recompute-on-read). `state` then adds the phrase, cat behavior and world, which can change 60 times a second: keep anything worked out from the time in `petNow`. The cat's movement and idle chatter run inside `state`, so everything stops 5 s after the screen goes away. Never collect `state` inside the ViewModel: that keeps everything running in the background. The movement loop belongs to `BehaviorEngine`, which only runs while its `behavior` flow is collected; read `behaviorFlow` to see the cat without setting it in motion.
 2. `PetCareWorker` calls it via `PetRepository.runDecayTick()` every 30 min so background notifications are based on current state.
 
-Care actions (`feed`, `clean`, `pet`, `talk`, `groom`, `play`) all flow through `PetRepository.mutate()`, which runs `StatDecay.tick` first to bring the pet up-to-date, then applies the action, then writes once and records the care event, all in one database transaction so the UI and the worker can't overwrite each other. Don't bypass this — it's the only path that keeps `lastTickAt` consistent.
+Care actions (`feed`, `clean`, `pet`, `talk`, `groom`, `play`, `hideAndSeek`) all flow through `PetRepository.mutate()`, which runs `StatDecay.tick` first to bring the pet up-to-date, then applies the action, then writes once and records the care event, all in one database transaction so the UI and the worker can't overwrite each other. Don't bypass this — it's the only path that keeps `lastTickAt` consistent.
 
 ### The mouse on a string
 
@@ -66,11 +66,20 @@ While the player holds the mouse, `CatBehavior.lure` is set and `CatBehaviorRule
 - A round is counted in `CatBehavior.hunt`, in the same step that moves the cat, because a flow can skip values. `BehaviorEngine` hands each round to `onRoundOver` exactly once, however it ends (let go, worn out, cancelled, pet switched), with the id of the pet that played it. A round without a leap isn't handed in.
 - `position` stays on the floor during a leap; `lift` is how high the cat is drawn above it.
 
+### Hide and seek
+
+Tapping the box starts a game: `CatBehavior.hide` is set, and `CatBehaviorRules.tick` hands over to `HideRules` until three rounds are done. How hard it is depends only on the constants in that file.
+
+- Every part of a round (`Counting`, `Hidden`, `Found`, `StrollingOut`) is timed by `stateUntil`. The game counts itself in `HideGame`, for the same reason as `hunt`, and `BehaviorEngine` hands each game to `onHideOver` exactly once.
+- `HidingPlace` says where the cat is; its coordinates come from `HabitatLayout` through `Anchors.hidingSpots`, so a game survives a rotation. `hidingTargets` is what can be tapped, at least 48 dp each way.
+- A hidden cat isn't drawn. `HideAndSeek.kt` draws what gives it away (`tell_*.png`), just behind the furniture.
+- Only one game at a time: anything picked up from the tray ends hide and seek first.
+
 ### One pixel grid
 
 The look is 16-bit: every sprite shares one art-pixel size. `pixelScaleFor` picks a whole number of device pixels per art pixel (about 180 art pixels across a phone), and everything draws through `drawArt` / `PixelImage` / `Modifier.nineSlice` with filtering off. Never scale a sprite individually or use `painterResource` for pixel art, which blurs it.
 
-`HabitatLayout` is the single source for where things are in the room: drawing, the cat's bounds and anchors, and drop targets all come from it. It works in art pixels and converts to dp for the domain. A cat's `Position` is the top-left of its 64x64 cell, feet at y=60. `PetScreen`'s `Scene` draws the room as one cached bitmap, then sprites sorted by baseline, then the `TimeOfDay` lighting.
+`HabitatLayout` is the single source for where things are in the room: drawing, the cat's bounds and anchors, and drop targets all come from it. It works in art pixels and converts to dp for the domain. A cat's `Position` is the top-left of its 64x64 cell, feet at y=60. `PetScreen`'s `Scene` draws the room as one cached bitmap, then sprites sorted by baseline (the plant, curtains, cat tree and box among them, as the cat hides behind them), then the `TimeOfDay` lighting.
 
 ### Active-pet exclusivity
 
