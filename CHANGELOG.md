@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.8.0](https://github.com/shoriminimoe/pocket-pets/compare/v0.7.0...v0.8.0) (2026-12-23)
+
+
+### Features
+
+* add a rustle and a muffled giggle ([b565798](https://github.com/shoriminimoe/pocket-pets/commit/b5657980c4b3eaae2e071e145c9caa1b20f5eb88))
+* give the living room places to hide in ([db6d80e](https://github.com/shoriminimoe/pocket-pets/commit/db6d80e8af0d6a3fce7db1dc53260f1221d90959))
+* hear the cat hide ([9fa2101](https://github.com/shoriminimoe/pocket-pets/commit/9fa2101750df2d7e278597f8497a7476dfa0a5aa))
+* keep track of hide and seek and reward the cat ([b58a334](https://github.com/shoriminimoe/pocket-pets/commit/b58a334ad8c0323a81e6ef3c313bc1f690d6ba9f))
+* let the cat win at hide and seek ([99cabe6](https://github.com/shoriminimoe/pocket-pets/commit/99cabe67ecda1b7168e6f772e7ca61e9859baa55))
+* play hide and seek in the living room ([7fef034](https://github.com/shoriminimoe/pocket-pets/commit/7fef034236fdb47dbd58db4cf9f12d561c4baa66))
+* start hide and seek at any hiding place, and make it harder ([b2ca93e](https://github.com/shoriminimoe/pocket-pets/commit/b2ca93e2776ad3261f9edf18e1a956ef527c4f48))
+* teach the cat to hide ([982f465](https://github.com/shoriminimoe/pocket-pets/commit/982f46517b520db8ad40cdc1b4926aeec66c1831))
+
+
+### Bug Fixes
+
+* find the cat by its tail, and keep the bowl clear of the box ([2532b1b](https://github.com/shoriminimoe/pocket-pets/commit/2532b1b1ebe97ad45e382bd8742aca4424411b46))
+
 ## [0.7.0](https://github.com/shoriminimoe/pocket-pets/compare/v0.6.2...v0.7.0) (2026-12-23)
 
 
