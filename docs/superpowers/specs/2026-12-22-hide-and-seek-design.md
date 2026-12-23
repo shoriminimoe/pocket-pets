@@ -1,7 +1,7 @@
 # Hide and seek
 
 **Date:** 2026-12-22
-**Status:** Waiting for approval
+**Status:** Approved 2026-12-22
 **Issue:** #104 (part of #98)
 **Goal:** The second real game with the cat: it hides somewhere in the living room, something gives it away, and you find it.
 
