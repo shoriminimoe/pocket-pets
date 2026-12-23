@@ -510,9 +510,9 @@ class PetViewModel(
     /** What the cat has just brought home, for as long as it sparkles. */
     val justFound: StateFlow<Find?> = _justFound.asStateFlow()
 
-    /** The cat is back from the park. Nothing happens if another pet is here by now. */
+    /** The cat is back from the park. Nothing happens if another pet is here by now, which [state] may not know yet. */
     fun onHomecoming(walk: WalkResult) {
-        if (walk.petId != state.value.pet?.id) return
+        if (walk.petId != lastActivePetId) return
         engine.walkIn()
         _justFound.value = walk.find
         scope.launch {

@@ -13,6 +13,8 @@ import com.pocketpets.app.data.db.CarriedFindEntity
 import com.pocketpets.app.di.AppContainer
 import com.pocketpets.app.domain.Species
 import com.pocketpets.app.domain.park.Find
+import com.pocketpets.app.domain.speech.CatSpeech
+import com.pocketpets.app.domain.speech.Occasion
 import com.pocketpets.app.ui.ScreenTest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -163,5 +165,27 @@ class WalkJourneyTest : ScreenTest() {
         }) {
             CompositionLocalProvider(LocalDeepLinkPetId provides cat) { AppNav() }
         }
+    }
+
+    @Test fun `a pet that was switched to during a walk doesn't claim the find`() {
+        val other = runBlocking { container.petRepository.adopt("Marmalade", Species.CAT) }
+        runBlocking { container.petRepository.setActive(cat) }
+        val claims = (CatSpeech.on(Occasion.BroughtHome) + CatSpeech.on(Occasion.BroughtRare)).map { it.animal }
+        render("journey_switched", afterStart = {
+            waitFor("Biscuit") { sees("Biscuit") }
+            goOut()
+            waitFor("searched bush", each = { if (sees("Keep")) click("Keep") else click("Bush") }) { sees("Bush, searched") }
+            runBlocking { container.petRepository.setActive(other) }
+            idle(1_500)
+            click("Go home")
+            waitFor("living room") { sees("Marmalade") && sees("Lead") }
+            waitFor("shelf with a find") { sees("Shelf, 1 find") }
+            repeat(10) {
+                idle(100)
+                Thread.sleep(5)
+                assertThat(claims.filter(::sees)).isEmpty()
+            }
+            assertThat(finds().single().finder).isEqualTo("Biscuit")
+        }) { AppNav() }
     }
 }
