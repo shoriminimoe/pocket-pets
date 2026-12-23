@@ -27,4 +27,14 @@ class CatEffectsTest {
     @Test fun `a worn out cat is happy whatever its mood`() {
         for (mood in Mood.entries) assertThat(pictures(CatState.WornOut, mood)).containsExactly(R.drawable.fx_heart)
     }
+
+    @Test fun `nothing floats over a cat that is hiding or has just given up`() {
+        for (state in listOf(CatState.Counting, CatState.Hidden, CatState.StrollingOut)) {
+            for (mood in Mood.entries) assertWithMessage("$state $mood").that(pictures(state, mood)).isEmpty()
+        }
+    }
+
+    @Test fun `a cat that was found sings`() {
+        assertThat(pictures(CatState.Found, Mood.SAD)).containsExactly(R.drawable.fx_note)
+    }
 }

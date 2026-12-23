@@ -28,7 +28,11 @@ class CatAnimationsTest {
 
     @Test
     fun `each action has its own pose`() {
-        val poses = CatState.entries.map { CatAnimations.forState(it, GrowthStage.ADULT) }
+        // The last four are hide and seek, where the cat is out of sight or on its way.
+        val poses =
+            (CatState.entries - setOf(CatState.Counting, CatState.Hidden, CatState.Found, CatState.StrollingOut)).map {
+                CatAnimations.forState(it, GrowthStage.ADULT)
+            }
         assertThat(poses).containsNoDuplicates()
         assertThat(poses).containsAtLeast(adult.sit, adult.lay, adult.eat, adult.play)
     }
@@ -94,5 +98,19 @@ class CatAnimationsTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `a found cat leaps out and then purrs`() {
+        fun found(moving: Boolean) = CatAnimations.forState(CatState.Found, GrowthStage.ADULT, moving = moving)
+        assertThat(found(moving = true)).isEqualTo(adult.leap(Direction.EAST))
+        assertThat(found(moving = false)).isEqualTo(adult.loved)
+    }
+
+    @Test
+    fun `a bored cat walks out toward the player and sits down`() {
+        fun bored(moving: Boolean) = CatAnimations.forState(CatState.StrollingOut, GrowthStage.ADULT, Mood.SAD, moving = moving)
+        assertThat(bored(moving = true)).isEqualTo(adult.walk)
+        assertThat(bored(moving = false)).isEqualTo(adult.sit)
     }
 }

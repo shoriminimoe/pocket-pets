@@ -27,8 +27,12 @@ import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.PetStats
 import com.pocketpets.app.domain.Species
+import com.pocketpets.app.domain.behavior.CatBehavior
 import com.pocketpets.app.domain.behavior.CatBehaviorRules
 import com.pocketpets.app.domain.behavior.CatState
+import com.pocketpets.app.domain.behavior.HideGame
+import com.pocketpets.app.domain.behavior.HideRules
+import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.domain.behavior.Lure
 import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
@@ -72,6 +76,7 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** Paces frames by looper time, so endless animations advance only as far as we idle. */
@@ -518,6 +523,18 @@ class ScreenRenderTest {
         }
     }
 
+    private fun tap(at: ArtPoint) {
+        touch(MotionEvent.ACTION_DOWN, at)
+        touch(MotionEvent.ACTION_UP, at)
+        idle(50)
+    }
+
+    private fun middleOf(place: HidingPlace): ArtPoint {
+        val layout = phone(GrowthStage.ADULT)
+        val target = layout.hidingTargets.getValue(place)
+        return layout.art(Position((target.left + target.right) / 2, (target.top + target.bottom) / 2))
+    }
+
     private fun drag(
         from: ArtPoint,
         to: ArtPoint,
@@ -553,23 +570,16 @@ class ScreenRenderTest {
         vm: PetViewModel,
         screen: Bitmap,
     ) {
-        val at =
-            vm.state.value.behavior!!
-                .position
+        val cat = vm.state.value.behavior!!
+        if (cat.state == CatState.Counting || cat.state == CatState.Hidden || cat.hide?.behind == true) return
+        val at = cat.position
         val density =
             ApplicationProvider
                 .getApplicationContext<Context>()
                 .resources.displayMetrics.density
         val cell = pixelScaleFor(IntSize(screen.width, screen.height)) * HabitatLayout.CELL
         val left = (at.x * density).toInt()
-        val top =
-            (
-                (
-                    at.y -
-                        vm.state.value.behavior!!
-                            .lift
-                ) * density
-            ).toInt()
+        val top = ((at.y - cat.lift) * density).toInt()
         var fur = 0
         for (x in left until minOf(left + cell, screen.width) step 3) {
             for (y in top until minOf(top + cell, screen.height) step 3) {
@@ -583,4 +593,136 @@ class ScreenRenderTest {
 
     /** The layout PetScreen computes for this class's default device. */
     private fun phone(stage: GrowthStage) = HabitatLayout(width = 180, height = 400, dpPerArt = 6 / 2.625f, stage = stage)
+
+    /** Puts the cat in a game of hide and seek, as [change]d from hiding at [place]. */
+    private fun renderHiding(
+        name: String,
+        place: HidingPlace,
+        days: Int = 30,
+        now: Instant = noon,
+        change: (CatBehavior) -> CatBehavior = { it },
+    ) = renderPet(name, pet(days, now), now) { vm ->
+        val stage = if (days > 7) GrowthStage.ADULT else GrowthStage.BABY
+        val spot = phone(stage).anchors.hidingSpots.getValue(place)
+        val hidden =
+            vm.behaviorFlow.value.copy(
+                state = CatState.Hidden,
+                position = spot,
+                target = spot,
+                facing = Direction.SOUTH,
+                stateUntil = now + 30.seconds,
+                hide = HideGame(place, tellUntil = now + 1.seconds),
+            )
+        vm.behaviorFlow.value = change(hidden)
+    }
+
+    @Test
+    fun `every giveaway of a baby`() {
+        for (place in HidingPlace.entries) renderHiding("hide_baby_$place", place, days = 1)
+    }
+
+    @Test
+    fun `every giveaway of an adult`() {
+        for (place in HidingPlace.entries) renderHiding("hide_adult_$place", place)
+    }
+
+    @Test
+    fun `giveaways at night`() {
+        for (place in HidingPlace.entries) renderHiding("hide_night_$place", place, now = night)
+    }
+
+    /** The cat [ms] milliseconds after it was found, or came out by itself. */
+    private fun comingOut(
+        state: CatState,
+        ms: Int,
+        layout: HabitatLayout,
+    ): (CatBehavior) -> CatBehavior =
+        { b ->
+            val found = b.hide?.copy(rounds = 1, tellUntil = null)
+            val out = b.copy(state = state, stateUntil = noon + (1_500 - ms).milliseconds, hide = found)
+            HideRules.tick(out, noon, layout.catBounds, layout.anchors, Random(1))
+        }
+
+    @Test
+    fun `the cat jumps out from behind the plant and out of the box`() {
+        for (place in listOf(HidingPlace.Plant, HidingPlace.Box)) {
+            for (ms in listOf(100, 200, 900)) {
+                renderHiding("hide_found_${place}_$ms", place, change = comingOut(CatState.Found, ms, phone(GrowthStage.ADULT)))
+            }
+        }
+    }
+
+    @Test
+    fun `a bored cat strolls out of the cubby`() {
+        renderHiding("hide_bored", HidingPlace.Cubby, change = comingOut(CatState.StrollingOut, 300, phone(GrowthStage.ADULT)))
+    }
+
+    @Test
+    fun `tapping the box shuts the player's eyes`() =
+        renderPet("hide_eyes_shut", pet(days = 30), clock = looperClock) { vm ->
+            tap(middleOf(HidingPlace.Box))
+            assertThat(vm.behaviorFlow.value.state).isEqualTo(CatState.Counting)
+        }
+
+    @Test
+    fun `eyes half shut`() =
+        renderPet("hide_eyes_half", pet(days = 30), clock = looperClock) { vm ->
+            // Pictures are taken 1.2 s later, as the eyes open.
+            val b = HideRules.start(vm.behaviorFlow.value, looperClock.now(), Random(1))
+            vm.behaviorFlow.value = b.copy(stateUntil = looperClock.now() + 1_050.milliseconds)
+        }
+
+    @Test
+    fun `tapping where the cat isn't, then where it is`() =
+        renderPet("hide_wrong_guess", pet(days = 30), clock = looperClock) { vm ->
+            tap(middleOf(HidingPlace.Box))
+            idle(2_600)
+            assertThat(vm.behaviorFlow.value.state).isEqualTo(CatState.Hidden)
+            val place =
+                vm.behaviorFlow.value.hide!!
+                    .place
+
+            tap(middleOf(HidingPlace.entries.first { it != place }))
+            val wrong = vm.behaviorFlow.value
+            assertThat(wrong.state).isEqualTo(CatState.Hidden)
+            assertThat(wrong.hide?.wrongGuesses).isEqualTo(1)
+            assertThat(wrong.hide?.tellUntil).isNotNull()
+
+            tap(middleOf(place))
+            assertThat(vm.behaviorFlow.value.state).isEqualTo(CatState.Found)
+        }
+
+    @Test
+    fun `tapping the wall does nothing when there is no game`() =
+        renderPet("hide_no_game", pet(days = 30), clock = looperClock) { vm ->
+            for (place in HidingPlace.entries - HidingPlace.Box) tap(middleOf(place))
+            assertThat(vm.behaviorFlow.value.hide).isNull()
+        }
+
+    @Test
+    fun `a cat in front of the box doesn't keep the player from tapping it`() =
+        renderPet("hide_cat_by_box", pet(days = 30), clock = looperClock) { vm ->
+            val spot = phone(GrowthStage.ADULT).anchors.hidingSpots.getValue(HidingPlace.Box)
+            vm.behaviorFlow.value = vm.behaviorFlow.value.copy(position = spot, target = spot)
+            idle(50)
+            tap(middleOf(HidingPlace.Box))
+            assertThat(vm.behaviorFlow.value.state).isEqualTo(CatState.Counting)
+        }
+
+    @Test
+    fun `picking up food ends the game`() =
+        renderPet("hide_food_out", pet(days = 30), clock = looperClock) { vm ->
+            tap(middleOf(HidingPlace.Box))
+            idle(2_600)
+            carry(from = traySlot(0), to = underPreview(100, 300))
+            assertThat(vm.behaviorFlow.value.hide).isNull()
+        }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
+    fun `eyes shut in landscape`() =
+        renderPet("hide_landscape_shut", pet(days = 30), clock = looperClock) { vm -> vm.onHidingPlaceTapped(HidingPlace.Box) }
+
+    @Test
+    fun `the box twinkles now and then`() = renderPet("hide_box_twinkles", pet(days = 30)) { idle(1_900) }
 }

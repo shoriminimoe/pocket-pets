@@ -20,7 +20,19 @@ data class Particle(
  */
 object CatEffects {
     /** Too busy for its mood to show. */
-    private val HUNTING = setOf(CatState.Alert, CatState.Chasing, CatState.Stalking, CatState.Leaping, CatState.Landed)
+    private val BUSY =
+        setOf(
+            CatState.Alert,
+            CatState.Chasing,
+            CatState.Stalking,
+            CatState.Leaping,
+            CatState.Landed,
+            CatState.Counting,
+            CatState.Hidden,
+            CatState.StrollingOut,
+        )
+
+    private val SINGING = setOf(CatState.Playing, CatState.Caught, CatState.Found)
 
     fun particles(
         state: CatState,
@@ -31,11 +43,11 @@ object CatEffects {
     ): List<Particle> {
         val top = if (state == CatState.Lying || state == CatState.WornOut) headTopLying(stage) else headTop(stage)
         return when {
-            state in HUNTING -> emptyList()
+            state in BUSY -> emptyList()
             state == CatState.WornOut -> forMood(Mood.HAPPY, frame, top)
             loved -> List(5) { i -> rising(R.drawable.fx_heart, frame, i * 5, 24, 12 + (i * 19) % 36, top + 6) }
             state == CatState.Eating -> crumbs(frame)
-            state == CatState.Playing || state == CatState.Caught -> listOf(rising(R.drawable.fx_note, frame, 0, 26, 14, top + 4))
+            state in SINGING -> listOf(rising(R.drawable.fx_note, frame, 0, 26, 14, top + 4))
             else -> forMood(mood, frame, top)
         }
     }

@@ -1,0 +1,63 @@
+package com.pocketpets.app.ui.pet
+
+import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import com.pocketpets.app.domain.GrowthStage
+import com.pocketpets.app.domain.behavior.HidingPlace
+import org.junit.Test
+
+class HideAndSeekTest {
+    @Test fun `open eyes cover nothing`() {
+        for (column in 0 until 180) assertThat(openRows(closed = 0f, column, width = 180, height = 341)).isEqualTo(0 until 341)
+    }
+
+    @Test fun `shut eyes leave no gap`() {
+        for (height in listOf(340, 341)) {
+            for (column in 0 until 180) assertThat(openRows(closed = 1f, column, width = 180, height)).isEmpty()
+        }
+    }
+
+    @Test fun `the lids close steadily from both sides`() {
+        for (column in listOf(0, 90, 179)) {
+            val steps = (0..10).map { openRows(it / 10f, column, width = 180, height = 340) }
+            for ((before, after) in steps.zipWithNext()) {
+                assertThat(after.first).isAtLeast(before.first)
+                assertThat(after.last).isAtMost(before.last)
+                assertThat(after.count()).isLessThan(before.count())
+            }
+        }
+    }
+
+    @Test fun `every place has a giveaway of its own kind, in every cat's size`() {
+        for (stage in GrowthStage.entries) {
+            val rows = HidingPlace.entries.associateWith { tellFor(it, stage).row }
+            assertThat(rows[HidingPlace.LeftCurtain]).isEqualTo(rows[HidingPlace.RightCurtain])
+            assertThat(rows.values.toSet()).hasSize(4)
+        }
+        val sheets = GrowthStage.entries.map { tellFor(HidingPlace.Box, it).sheet.resId }
+        assertThat(sheets).containsNoDuplicates()
+    }
+
+    @Test fun `a giveaway doesn't start over while it lasts`() {
+        val longest = 1_200
+        for (place in HidingPlace.entries) {
+            val tell = tellFor(place, GrowthStage.BABY)
+            assertWithMessage("$place").that(tell.frameCount * tell.frameMs).isAtLeast(longest)
+        }
+    }
+
+    @Test fun `giveaways are drawn on screen, at their own hiding place`() {
+        for ((width, height) in listOf(176 to 320, 180 to 400, 800 to 360)) {
+            val layout = HabitatLayout(width, height, dpPerArt = 1f)
+            for (place in HidingPlace.entries) {
+                val at = tellAt(layout, place)
+                // A tail starts at the left of its cell, everything else is in the middle.
+                val middle = at.x + if (place == HidingPlace.Plant) 0f else TELL_SIZE / 2f
+                val target = layout.hidingTargets.getValue(place)
+                assertWithMessage("$place in $width").that(at.x).isIn(0..width - TELL_SIZE)
+                assertWithMessage("$place in $width").that(middle).isAtLeast(target.left)
+                assertWithMessage("$place in $width").that(middle).isAtMost(target.right)
+            }
+        }
+    }
+}

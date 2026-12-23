@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 
 // Mirrors the ramps in tools/pixelart.py so UI colours match the sprites.
 val Ink = Color(0xFF2B1A33)
+val Eyelid = Color(0xFF46294F)
 val InkSoft = Color(0xFF80493F)
 val Wood = Color(0xFFD9A070)
 val Cream = Color(0xFFFFF3DA)
