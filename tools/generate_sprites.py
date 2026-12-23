@@ -775,7 +775,7 @@ def icons():
         "............", "...XX..XX...", "...XX..XX...", "XX.XX..XX.XX", "XX........XX", "XX..XXXX..XX",
         "...XXXXXX...", "..XXXXXXXX..", "..XXXXXXXX..", "..XXXXXXXX..", "...XX..XX...", "............",
     ]  # fmt: skip
-    art("ic_paw", paw)
+    art("ic_paw", [row.replace("X", "x") for row in paw])
     art("ic_paw_used", [row.replace("X", "d") for row in paw])
     art("ic_home", [
         ".....OO.....", "....OprO....", "...OprrrO...", "..OprrrrrO..", ".OprrrrrrRO.", "OOOOOOOOOOOO",

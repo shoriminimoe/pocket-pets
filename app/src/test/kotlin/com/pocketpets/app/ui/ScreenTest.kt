@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
@@ -247,9 +248,13 @@ abstract class ScreenTest {
     }
 
     protected fun idle(ms: Long) {
-        // Compose only does this by itself in the first test of a process, or while something is animated.
-        Snapshot.sendApplyNotifications()
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+        val until = SystemClock.uptimeMillis() + ms
+        do {
+            // Compose only does this by itself in the first test of a process, or while something is animated.
+            Snapshot.sendApplyNotifications()
+            val left = (until - SystemClock.uptimeMillis()).coerceAtLeast(0)
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(minOf(left, 50)))
+        } while (left > 50)
     }
 
     /** One finger down, held and moved in steps, but not lifted. Points are in art pixels. */
@@ -280,11 +285,11 @@ abstract class ScreenTest {
         touch(MotionEvent.ACTION_UP, to)
     }
 
-    protected fun semantics(): List<SemanticsConfiguration> {
+    protected fun semantics(): List<SemanticsConfiguration> = nodes().map { it.config }
+
+    protected fun nodes(): List<SemanticsNode> {
         fun roots(view: View): List<View> = listOf(view) + ((view as? ViewGroup)?.children?.flatMap(::roots)?.toList() ?: emptyList())
         val root = roots(activity.window.decorView).filterIsInstance<RootForTest>().first()
-        return root.semanticsOwner
-            .getAllSemanticsNodes(mergingEnabled = true)
-            .map { it.config }
+        return root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
     }
 }

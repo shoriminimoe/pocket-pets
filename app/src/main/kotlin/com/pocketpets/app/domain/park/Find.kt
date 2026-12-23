@@ -28,6 +28,10 @@ enum class Find(
     OldCoin("old coin", rare = true),
     Fossil("fossil", rare = true),
     StarStone("star stone", rare = true),
+    ;
+
+    /** For the middle of a sentence. */
+    val withThe get() = "the ${label.replace("half an ", "half ")}"
 }
 
 object Finds {

@@ -75,6 +75,7 @@ fun ParkScene(
     val shadow = rememberArt(if (stage == GrowthStage.BABY) R.drawable.shadow_small else R.drawable.shadow)
     val sparkle = rememberArt(R.drawable.fx_sparkle)
     val butterfly = rememberArt(R.drawable.fx_butterfly)
+    val paw = rememberArt(R.drawable.ic_paw_used)
 
     val animation = animationFor(walk, stage)
     val isWalking = animation.row == 0
@@ -90,6 +91,11 @@ fun ParkScene(
         for (x in -(view / 5) % sky.width until layout.width step sky.width) drawArt(sky, x, layout.horizon - SKY_HEIGHT, scale)
         if (moon != null) drawArt(moon, layout.width - 46, layout.horizon * 3 / 10, scale)
         drawArt(ground, 0, layout.horizon - HEDGE_HEIGHT, scale, IntOffset(view, 0), IntSize(layout.width, ground.height))
+
+        // Paw prints where the cat has been.
+        for ((thing, _) in things) {
+            if (thing.spot in walk.searched) drawArt(paw, thing.x - view + (thing.width - paw.width) / 2, thing.baseline + 1, scale)
+        }
 
         val cell = layout.cell(walk.at).let { ArtPoint(it.x - view, it.y) }
         val feet = cell.y + HabitatLayout.FEET_Y

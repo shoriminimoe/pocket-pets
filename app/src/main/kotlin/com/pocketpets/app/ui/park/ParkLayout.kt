@@ -69,6 +69,12 @@ class ParkLayout(
         look: Int = 0,
     ): Int = (left + cat.x.roundToInt() - width / 2 + look).coerceIn(0, parkWidth - width)
 
+    /** The opposite of [viewFor]: how far along one has to look to see the park from [view]. */
+    fun lookFor(
+        cat: Position,
+        view: Int,
+    ): Int = view - (left + cat.x.roundToInt() - width / 2)
+
     /** The corner of the 64x64 cell to draw a cat in that stands [at] this place in the park. */
     fun cell(at: Position) = ArtPoint(left + at.x.roundToInt() - HabitatLayout.CELL / 2, horizon + at.y.roundToInt() - HabitatLayout.FEET_Y)
 

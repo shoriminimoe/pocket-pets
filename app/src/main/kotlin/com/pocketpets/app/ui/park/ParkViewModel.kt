@@ -78,7 +78,8 @@ class ParkViewModel(
     /** Emits once, when it is time to leave the park: how the walk went, or null if there wasn't one. */
     val home: Flow<WalkResult?> = _home.receiveAsFlow()
 
-    private val engine =
+    /** `internal` so that tests can put a walk in a given state; the UI reads [state]. */
+    internal val engine =
         WalkEngine(
             clock,
             onCarrying = { id, find -> saves.trySend { collection.carry(id, find) } },

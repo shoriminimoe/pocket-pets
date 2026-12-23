@@ -70,6 +70,7 @@ import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.park.Find
 import com.pocketpets.app.domain.speech.Phrase
+import com.pocketpets.app.sound.SoundCue
 import com.pocketpets.app.sound.SoundPlayer
 import com.pocketpets.app.ui.inventory.DpRect
 import com.pocketpets.app.ui.inventory.DragController
@@ -101,6 +102,7 @@ import com.pocketpets.app.ui.theme.RoseLight
 import com.pocketpets.app.ui.theme.Sky
 import com.pocketpets.app.ui.theme.SkyLight
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 
 /** How long the cat basks after being petted. */
 private const val LOVED_MS = 2600L
@@ -121,7 +123,7 @@ fun PetScreen(
 ) {
     val justFound by vm.justFound.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
-    PlaySounds(vm, sounds)
+    PlaySounds(vm.sounds, sounds)
     val pet = state.pet
     val frame = rememberAmbientFrame()
     val dragController = remember { DragController() }
@@ -224,7 +226,7 @@ fun PetScreen(
                 )
             }
             Eyelids(shut = behavior.state == CatState.Counting, layout, scale)
-            CatSpeechBubble(state.activePhrase, vm::dismissPhrase, layout, behavior, scale)
+            CatSpeechBubble(state.activePhrase, vm::dismissPhrase, layout.art(behavior.position), state.stage, scale)
             BuzzWhenCaught(behavior.state)
         }
 
@@ -278,14 +280,15 @@ fun PetScreen(
     }
 }
 
+/** Plays [cues] as long as the app is on screen. */
 @Composable
-private fun PlaySounds(
-    vm: PetViewModel,
+internal fun PlaySounds(
+    cues: Flow<SoundCue>,
     player: SoundPlayer,
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(vm, player, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.sounds.collect(player::play) }
+    LaunchedEffect(cues, player, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { cues.collect(player::play) }
     }
 }
 
@@ -576,46 +579,6 @@ private fun BowlTouchTarget(
                     onDragEnd = { currentOnDragEnd() },
                     onDragCancel = { currentOnDragEnd() },
                 )
-            },
-    )
-}
-
-/** Places the bubble over the cat's head, kept on screen, tail on the cat. */
-@Composable
-private fun CatSpeechBubble(
-    phrase: Phrase?,
-    onDismiss: () -> Unit,
-    layout: HabitatLayout,
-    behavior: CatBehavior,
-    scale: Int,
-) {
-    val cat = layout.art(behavior.position)
-    var tailX by remember { mutableIntStateOf(0) }
-    SpeechBubble(
-        phrase = phrase,
-        onDismiss = onDismiss,
-        tailX = { tailX },
-        modifier =
-            Modifier.layout { measurable, constraints ->
-                val bubble = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                val margin = 4 * scale
-                val placement =
-                    computeSpeechBubblePlacement(
-                        catX = (cat.x * scale).toFloat(),
-                        catY = ((cat.y + CatEffects.headTop(layout.stage)) * scale).toFloat(),
-                        catWidth = (HabitatLayout.CELL * scale).toFloat(),
-                        bubbleWidth = bubble.width.toFloat(),
-                        bubbleHeight = bubble.height.toFloat(),
-                        screenWidth = constraints.maxWidth.toFloat(),
-                        horizontalPadding = margin.toFloat(),
-                        tailMargin = 9f * scale,
-                        tailTipGap = 0f,
-                    )
-                // The tail sprite is 9 art pixels wide with its tip in the middle.
-                tailX = placement.tailX.toInt() - 4 * scale
-                layout(constraints.maxWidth, constraints.maxHeight) {
-                    bubble.place(placement.bubbleX.toInt(), placement.bubbleY.toInt().coerceAtLeast(margin))
-                }
             },
     )
 }
