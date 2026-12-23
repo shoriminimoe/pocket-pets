@@ -770,6 +770,17 @@ def icons():
         ".....OO.....", "....OYYO....", "....OYYO....", "OOOOYYyyOOOO", "OYYYYyyyyyoO", ".OYYyyyyyoO.",
         "..OyyyyyoO..", "..OyyyyyoO..", ".OyyyooyyoO.", ".OyooOOooyO.", ".OOO....OOO.", "............",
     ])  # fmt: skip
+    # One for each place the cat can still search
+    paw = [
+        "............", "...XX..XX...", "...XX..XX...", "XX.XX..XX.XX", "XX........XX", "XX..XXXX..XX",
+        "...XXXXXX...", "..XXXXXXXX..", "..XXXXXXXX..", "..XXXXXXXX..", "...XX..XX...", "............",
+    ]  # fmt: skip
+    art("ic_paw", paw)
+    art("ic_paw_used", [row.replace("X", "d") for row in paw])
+    art("ic_home", [
+        ".....OO.....", "....OprO....", "...OprrrO...", "..OprrrrrO..", ".OprrrrrrRO.", "OOOOOOOOOOOO",
+        ".OCCCCCCCdO.", ".OCCOOOCCdO.", ".OCCOxOCCdO.", ".OCCOxOCCdO.", ".OOOOOOOOOO.", "............",
+    ])  # fmt: skip
 
 
 def particles():
@@ -781,6 +792,11 @@ def particles():
                     "..g....g.g."])  # fmt: skip
     art("fx_crumb", ["Oo.", "ohO", ".O."])
     art("fx_note", ["..OOOOOOO", "..OyyyyyO", "..OyOOOyO", "..OyO.OyO", "OOOyOOOyO", "OyyyOyyyO", "OyyyOyyyO", ".OOO.OOO."])
+    # Butterfly: wings open, wings up, 9x8 each
+    b = Canvas(18, 8)
+    b.stamp(0, 0, [".OO...OO.", "OYYO.OYYO", "OYyOOOyYO", ".OyyOyyO.", "..OOOOO..", ".OyoOoyO.", ".OoO.OoO.", "..O...O.."], KEY)
+    b.stamp(9, 0, ["...O.O...", "..OYOYO..", "..OYOYO..", "..OyOyO..", "...OOO...", "..OoOoO..", "..OoOoO..", "...O.O..."], KEY)
+    b.save("fx_butterfly")
     # Twinkle: 4 frames of 7x7
     s = Canvas(28, 7)
     frames = [
