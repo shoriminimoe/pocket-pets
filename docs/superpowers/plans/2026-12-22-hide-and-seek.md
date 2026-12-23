@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **After the first playtest** the box left the living room, any hiding place starts the game, and the pace changed. The design has the current rules; the tasks below are as they were first built.
+
 **Goal:** Tap the cardboard box in the living room and find the cat, three times, by spotting what gives it away.
 
 **Architecture:** A game in progress (`HideGame`) lives inside `CatBehavior`, next to the mouse's `Hunt`, so the cat and the game always change in one step. `CatBehaviorRules.tick` hands over to a new pure `HideRules` while a game is on. `BehaviorEngine` starts, guesses and stops, and reports each finished game exactly once. The hidden cat isn't drawn; the screen draws a small giveaway sprite behind the furniture, which moves out of the cached room picture and into the depth-sorted sprites.

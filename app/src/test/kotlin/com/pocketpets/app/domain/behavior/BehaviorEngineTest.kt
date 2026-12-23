@@ -292,7 +292,7 @@ class BehaviorEngineTest {
             s.engine.guess(HidingPlace.entries.first { it != s.cat.hide?.place })
             s.engine.stopHiding()
             s.engine.startHiding()
-            advanceTimeBy(50.seconds)
+            advanceTimeBy(63.seconds)
             s.engine.stopHiding()
             assertThat(s.games).containsExactly(
                 HideResult(1L, rounds = 1, foundFirstTry = false, interrupted = false),

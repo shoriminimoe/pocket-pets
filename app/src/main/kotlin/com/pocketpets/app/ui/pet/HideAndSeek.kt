@@ -26,6 +26,7 @@ import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.HideGame
 import com.pocketpets.app.domain.behavior.HidingPlace
+import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.ui.pixel.rememberArt
 import com.pocketpets.app.ui.sprite.Direction
 import com.pocketpets.app.ui.sprite.SpriteAnimation
@@ -61,12 +62,11 @@ fun tellFor(
         }
     val row =
         when (place) {
-            HidingPlace.Box -> 0
-            HidingPlace.Plant -> 1
-            HidingPlace.LeftCurtain, HidingPlace.RightCurtain -> 2
-            HidingPlace.Cubby -> 3
+            HidingPlace.Plant -> 0
+            HidingPlace.LeftCurtain, HidingPlace.RightCurtain -> 1
+            HidingPlace.Cubby -> 2
         }
-    return SpriteAnimation(SpriteSheet(resId, TELL_SIZE, TELL_SIZE, rows = 4, cols = 4), row, TELL_CELLS, frameMs = 90)
+    return SpriteAnimation(SpriteSheet(resId, TELL_SIZE, TELL_SIZE, rows = 3, cols = 4), row, TELL_CELLS, frameMs = 90)
 }
 
 /** Top-left of the giveaway's cell. All but the eyes are drawn behind the hiding place, which covers the rest. */
@@ -75,7 +75,6 @@ fun tellAt(
     place: HidingPlace,
 ): ArtPoint =
     when (place) {
-        HidingPlace.Box -> ArtPoint(layout.box.x + 18, layout.box.y - 12)
         HidingPlace.Plant -> ArtPoint(layout.plant.x + 36, layout.plant.y + 34)
         HidingPlace.LeftCurtain -> ArtPoint(layout.leftCurtain.x + 6, layout.floorTop - 26)
         HidingPlace.RightCurtain -> ArtPoint(layout.rightCurtain.x + 2, layout.floorTop - 26)
@@ -158,12 +157,26 @@ private const val LASH_LENGTH = 11
 private val HidingPlace.label
     get() =
         when (this) {
-            HidingPlace.Box -> "Cardboard box"
             HidingPlace.Plant -> "Plant"
             HidingPlace.LeftCurtain -> "Left curtain"
             HidingPlace.RightCurtain -> "Right curtain"
             HidingPlace.Cubby -> "Cat tree cubby"
         }
+
+/** Where to twinkle now, so the player finds out about the game: another hiding place for a second every half minute. */
+fun hidingHint(
+    layout: HabitatLayout,
+    second: Int,
+): ArtPoint? {
+    if (second % HINT_EVERY != HINT_AT) return null
+    val place = HidingPlace.entries[second / HINT_EVERY % HidingPlace.entries.size]
+    val target = layout.hidingTargets.getValue(place)
+    val middle = layout.art(Position((target.left + target.right) / 2, (target.top + target.bottom) / 2))
+    return ArtPoint(middle.x - 13, middle.y - 5)
+}
+
+private const val HINT_EVERY = 30
+private const val HINT_AT = 3
 
 /** False while the cat is out of sight, when even a screen reader mustn't find it. */
 val CatState.canBeTouched: Boolean get() = this != CatState.Counting && this != CatState.Hidden
@@ -176,7 +189,6 @@ fun HidingTargets(
     onTap: (HidingPlace) -> Unit,
 ) {
     for ((place, target) in layout.hidingTargets) {
-        if (!isPlaying && place != HidingPlace.Box) continue
         Box(
             Modifier
                 // During a game nothing else is worth tapping, so not even the bowl gets in the way.

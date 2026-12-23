@@ -5,6 +5,7 @@ import com.google.common.truth.Truth.assertWithMessage
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.HidingPlace
+import com.pocketpets.app.domain.behavior.Position
 import org.junit.Test
 
 class HideAndSeekTest {
@@ -33,9 +34,9 @@ class HideAndSeekTest {
         for (stage in GrowthStage.entries) {
             val rows = HidingPlace.entries.associateWith { tellFor(it, stage).row }
             assertThat(rows[HidingPlace.LeftCurtain]).isEqualTo(rows[HidingPlace.RightCurtain])
-            assertThat(rows.values.toSet()).hasSize(4)
+            assertThat(rows.values.toSet()).hasSize(3)
         }
-        val sheets = GrowthStage.entries.map { tellFor(HidingPlace.Box, it).sheet.resId }
+        val sheets = GrowthStage.entries.map { tellFor(HidingPlace.Plant, it).sheet.resId }
         assertThat(sheets).containsNoDuplicates()
     }
 
@@ -64,5 +65,21 @@ class HideAndSeekTest {
 
     @Test fun `there is no cat to touch while the eyes are shut or it is hidden`() {
         assertThat(CatState.entries.filterNot { it.canBeTouched }).containsExactly(CatState.Counting, CatState.Hidden)
+    }
+
+    @Test fun `every half minute another hiding place twinkles for a second`() {
+        val layout = HabitatLayout(180, 400, dpPerArt = 1f)
+        val hints = (0 until 120).mapNotNull { second -> hidingHint(layout, second)?.let { second to it } }
+        assertThat(hints).hasSize(HidingPlace.entries.size)
+        assertThat(hints.zipWithNext { (a, _), (b, _) -> b - a }.toSet()).containsExactly(30)
+        // Not right away, when there is so much else to look at.
+        assertThat(hints.first().first).isIn(2..5)
+        val twinkling =
+            hints.map { (_, at) ->
+                layout.hidingTargets.entries
+                    .single { (_, target) -> Position(at.x + 13f, at.y + 5f) in target }
+                    .key
+            }
+        assertThat(twinkling).containsExactlyElementsIn(HidingPlace.entries)
     }
 }

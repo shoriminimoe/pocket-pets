@@ -183,51 +183,112 @@ class HideRulesTest {
     @Test
     fun `each round has its own pace`() {
         for (seed in 1..20) {
-            checkPace("round 1", Game(seed).apply { runToRound(1) }.giveaways(14.seconds), 1_200, 1_500..2_500)
-            checkPace("round 2", Game(seed).apply { runToRound(2) }.giveaways(14.seconds), 900, 2_000..3_500)
-            checkPace("round 3", Game(seed).apply { runToRound(3) }.giveaways(14.seconds), 600, 3_000..5_000)
+            checkPace("round 1", Game(seed).apply { runToRound(1) }.giveaways(29.seconds), 900, 6_000..8_000)
+            checkPace("round 2", Game(seed).apply { runToRound(2) }.giveaways(29.seconds), 700, 9_000..11_000)
+            checkPace("round 3", Game(seed).apply { runToRound(3) }.giveaways(29.seconds), 500, 12_000..14_000)
         }
     }
 
     @Test
-    fun `gets easier after two wrong guesses`() {
-        val game = Game().apply { runToRound(3) }
+    fun `gets easier after 30 seconds, without a last long wait`() {
+        for (seed in 1..20) {
+            for (round in 1..3) {
+                val game = Game(seed).apply { runToRound(round) }
+                // Lets a giveaway that is already under way finish.
+                game.run(31.seconds)
+                val late = game.giveaways(25.seconds)
+                assertWithMessage("round $round").that(late.size).isAtLeast(5)
+                for ((shown, quiet) in late.drop(1)) {
+                    assertThat(shown.inWholeMilliseconds.toInt()).isIn(Range.closed(1_200, 1_232))
+                    assertThat(quiet.inWholeMilliseconds.toInt()).isIn(Range.closed(1_968, 3_032))
+                }
+                assertThat(late.first().second).isLessThan(3_100.milliseconds)
+            }
+        }
+    }
+
+    @Test
+    fun `a wrong guess gives nothing away`() {
+        val game = Game().apply { runToRound(1) }
+        val next = game.hide.nextTellAt
+        game.guessWrong()
+        assertThat(game.b.state).isEqualTo(CatState.Hidden)
+        assertThat(game.hide.tellUntil).isNull()
+        assertThat(game.hide.nextTellAt).isEqualTo(next)
+        assertThat(game.hide.wrongGuesses).isEqualTo(1)
+        assertThat(game.hide.wrongThisRound).isEqualTo(1)
+    }
+
+    @Test
+    fun `one wrong guess doesn't make the cat move`() {
+        val game = Game().apply { runToRound(1) }
+        val place = game.hide.place
+        game.guessWrong()
+        game.run(5.seconds)
+        assertThat(game.hide.place).isEqualTo(place)
+        assertThat(game.hide.pawsteps).isEqualTo(3)
+    }
+
+    @Test
+    fun `the cat sneaks to another place after every second wrong guess`() {
+        for (seed in 1..30) {
+            val game = Game(seed).apply { runToRound(1) }
+            repeat(3) { times ->
+                val before = game.hide.place
+                game.guessWrong()
+                game.guessWrong()
+                // The giggle comes first, then the paws.
+                game.run(400.milliseconds)
+                assertThat(game.hide.place).isEqualTo(before)
+                assertThat(game.hide.pawsteps).isEqualTo(3 + times)
+                game.run(400.milliseconds)
+                assertThat(game.hide.place).isNotEqualTo(before)
+                assertThat(game.hide.pawsteps).isEqualTo(4 + times)
+                assertThat(game.b.position).isEqualTo(spots.getValue(game.hide.place))
+                assertThat(game.b.state).isEqualTo(CatState.Hidden)
+            }
+        }
+    }
+
+    @Test
+    fun `a cat that sneaked away keeps still for a while, wherever it was seen before`() {
+        val game = Game().apply { runToRound(1) }
+        while (game.hide.tellUntil == null) game.step()
+        game.guessWrong()
         game.guessWrong()
         game.run(700.milliseconds)
         assertThat(game.hide.tellUntil).isNull()
-        game.guessWrong()
-        checkPace("after two wrong guesses", game.giveaways(10.seconds).drop(1), 1_200, 1_500..2_500)
+        checkPace("after sneaking", game.giveaways(9.seconds), 900, 6_000..8_000)
     }
 
     @Test
-    fun `gets easier after 15 seconds`() {
-        val game = Game().apply { runToRound(3) }
-        game.run(15.seconds)
-        // The first two may have been under way or planned already.
-        checkPace("late in the round", game.giveaways(20.seconds).drop(2), 1_200, 1_500..2_500)
+    fun `sneaking doesn't make the cat wait any longer`() {
+        val game = Game().apply { runToRound(1) }
+        game.run(40.seconds)
+        game.guessWrong()
+        game.guessWrong()
+        game.run(19.seconds)
+        assertThat(game.b.state).isEqualTo(CatState.Hidden)
+        game.run(1_100.milliseconds)
+        assertThat(game.b.state).isEqualTo(CatState.StrollingOut)
     }
 
     @Test
-    fun `the next round is hard again`() {
-        val game = Game().apply { runToRound(2) }
+    fun `a cat found just before it sneaks away stays found`() {
+        val game = Game().apply { runToRound(1) }
         game.guessWrong()
         game.guessWrong()
-        game.find()
+        val place = game.hide.place
+        game.guess(place)
+        game.run(1.seconds)
+        assertThat(game.b.state).isEqualTo(CatState.Found)
+        assertThat(game.hide.place).isEqualTo(place)
         game.runTo(CatState.Hidden)
+        val next = game.hide.place
+        game.run(2.seconds)
+        assertThat(game.hide.place).isEqualTo(next)
         assertThat(game.hide.wrongThisRound).isEqualTo(0)
         assertThat(game.hide.wrongGuesses).isEqualTo(2)
-        checkPace("round 3", game.giveaways(14.seconds), 600, 3_000..5_000)
-    }
-
-    @Test
-    fun `a wrong guess gives the cat away at once`() {
-        val game = Game().apply { runToRound(1) }
-        assertThat(game.hide.tellUntil).isNull()
-        game.guessWrong()
-        assertThat(game.b.state).isEqualTo(CatState.Hidden)
-        assertThat(game.hide.tellUntil).isEqualTo(game.now + 1_200.milliseconds)
-        assertThat(game.hide.wrongGuesses).isEqualTo(1)
-        assertThat(game.hide.wrongThisRound).isEqualTo(1)
     }
 
     @Test
@@ -239,7 +300,7 @@ class HideRulesTest {
         game.find()
         val found = game.b
         for (place in HidingPlace.entries) assertThat(HideRules.guess(found, place, game.now)).isEqualTo(found)
-        assertThat(HideRules.guess(cat, HidingPlace.Box, start)).isEqualTo(cat)
+        assertThat(HideRules.guess(cat, HidingPlace.Plant, start)).isEqualTo(cat)
     }
 
     @Test
@@ -263,9 +324,9 @@ class HideRulesTest {
     }
 
     @Test
-    fun `a cat nobody finds strolls out after 45 seconds`() {
+    fun `a cat nobody finds strolls out after a minute`() {
         val game = Game().apply { runToRound(1) }
-        game.run(44.seconds)
+        game.run(59.seconds)
         assertThat(game.b.state).isEqualTo(CatState.Hidden)
         game.run(1_100.milliseconds)
         assertThat(game.b.state).isEqualTo(CatState.StrollingOut)
@@ -285,7 +346,7 @@ class HideRulesTest {
         assertThat(game.b.state).isEqualTo(CatState.StrollingOut)
         game.runTo(CatState.Hidden)
         assertThat(game.hide.rounds).isEqualTo(1)
-        game.run(44.seconds)
+        game.run(59.seconds)
         assertThat(game.b.state).isEqualTo(CatState.Hidden)
     }
 

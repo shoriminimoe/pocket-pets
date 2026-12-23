@@ -51,9 +51,6 @@ class HabitatLayout(
     val rug = ArtPoint((width - 120) / 2, floorTop + (floorBottom - floorTop) * 3 / 10)
     val bed = ArtPoint(width - 64, floorBottom - 80)
 
-    /** The cardboard box the cat came home in. */
-    val box = ArtPoint(4, floorTop + 10)
-
     /** Where the bowl is until someone drags it. */
     val defaultBowl = ArtPoint(10, floorBottom - 42)
 
@@ -115,17 +112,13 @@ class HabitatLayout(
     /** The visible floor, where a toy may be dropped. */
     val floor = DpRect(0f, dp(floorTop), dp(width), dp(floorBottom))
 
-    /** Where the bowl may be dragged: on the floor, clear of the box, and only where the cat can reach to eat. */
+    /** Where the bowl may be dragged: on the floor, and only where the cat can reach to eat. */
     val bowlBounds =
         HabitatBounds(
             minX = dp((-bowlReach.x).coerceAtLeast(0)),
             minY = dp(floorTop),
             maxX = dp(width - CELL - bowlReach.x),
             maxY = dp(floorBottom - BOWL_HEIGHT),
-            keepClear =
-                hidingTargets.getValue(HidingPlace.Box).let {
-                    HabitatBounds(it.left - dp(BOWL_WIDTH), it.top - dp(BOWL_HEIGHT), it.right, it.bottom)
-                },
         )
 
     val defaultBowlPosition = Position(dp(defaultBowl.x), dp(defaultBowl.y))
@@ -159,7 +152,6 @@ class HabitatLayout(
     /** Row of a hiding place that touches the floor, for depth sorting. A cat by the wall is in front of it. */
     fun hidingBaseline(place: HidingPlace): Int =
         when (place) {
-            HidingPlace.Box -> box.y + BOX_HEIGHT - 1
             HidingPlace.LeftCurtain, HidingPlace.RightCurtain -> floorTop + 1
             HidingPlace.Plant, HidingPlace.Cubby -> floorTop + 9
         }
@@ -167,17 +159,14 @@ class HabitatLayout(
     /** The column a cat in this hiding place is centered on. */
     private fun hidingColumn(place: HidingPlace): Int =
         when (place) {
-            HidingPlace.Box -> box.x + BOX_WIDTH / 2
             HidingPlace.Plant -> plant.x + PLANT_WIDTH / 2
             HidingPlace.LeftCurtain -> leftCurtain.x + CURTAIN_WIDTH / 2
             HidingPlace.RightCurtain -> rightCurtain.x + CURTAIN_WIDTH / 2
             HidingPlace.Cubby -> catTree.x + CAT_TREE_WIDTH / 2
         }
 
-    private fun hidingSpot(place: HidingPlace): Position {
-        val feet = if (place == HidingPlace.Box) hidingBaseline(place) - 5 else floorTop + 10
-        return catBounds.clamp(Position(dp(hidingColumn(place) - CELL / 2), dp(feet - FEET_Y)))
-    }
+    private fun hidingSpot(place: HidingPlace): Position =
+        catBounds.clamp(Position(dp(hidingColumn(place) - CELL / 2), dp(floorTop + 10 - FEET_Y)))
 
     /** The furniture itself, or more where that is too small for a finger, without reaching into its neighbour. */
     private fun hidingTarget(place: HidingPlace): DpRect {
@@ -196,20 +185,27 @@ class HabitatLayout(
         }
         val columns =
             when (place) {
-                HidingPlace.Box -> around(BOX_WIDTH, 0..width)
                 HidingPlace.Plant -> plant.x..plant.x + PLANT_WIDTH + TAIL_WIDTH
                 HidingPlace.LeftCurtain -> around(CURTAIN_WIDTH, PLANT_WIDTH + TAIL_WIDTH..width / 2)
                 HidingPlace.RightCurtain -> around(CURTAIN_WIDTH, width / 2..catTreeFrom)
                 HidingPlace.Cubby -> around(CAT_TREE_WIDTH, catTreeFrom..width)
             }
-        val rows =
+        val top =
             when (place) {
-                HidingPlace.Box -> box.y..box.y + maxOf(BOX_HEIGHT, finger)
-                HidingPlace.LeftCurtain, HidingPlace.RightCurtain -> leftCurtain.y..box.y
-                HidingPlace.Plant -> plant.y..box.y
-                HidingPlace.Cubby -> catTree.y..box.y
+                HidingPlace.LeftCurtain, HidingPlace.RightCurtain -> leftCurtain.y
+                HidingPlace.Plant -> plant.y
+                HidingPlace.Cubby -> catTree.y
             }
-        return DpRect(dp(columns.first), dp(rows.first), dp(columns.last), dp(rows.last))
+        return DpRect(dp(columns.first), dp(top), dp(columns.last), dp(floorTop + 10))
+    }
+
+    /** The hiding place at [at], unless that is on the [cat], which is smaller than its cell. */
+    fun hidingPlaceBeside(
+        cat: Position,
+        at: Position,
+    ): HidingPlace? {
+        val body = DpRect(cat.x + dp(CAT_LEFT), cat.y + dp(CatEffects.headTop(stage)), cat.x + dp(CELL - CAT_LEFT), cat.y + dp(CELL))
+        return if (at in body) null else hidingTargets.entries.firstOrNull { (_, target) -> at in target }?.key
     }
 
     /** Snaps a dp position to the pixel grid. */
@@ -227,6 +223,9 @@ class HabitatLayout(
     companion object {
         const val CELL = 64
         const val FEET_Y = 60
+
+        /** First column of the cell that a sitting cat reaches. */
+        private const val CAT_LEFT = 16
         const val TRAY_HEIGHT = 52
         const val BOWL_WIDTH = 32
         const val BOWL_HEIGHT = 20
@@ -243,8 +242,6 @@ class HabitatLayout(
         /** How far a tail sticks out from behind the plant, over the edge of the curtain. */
         private const val TAIL_WIDTH = 8
         private const val CAT_TREE_WIDTH = 44
-        private const val BOX_WIDTH = 68
-        private const val BOX_HEIGHT = 46
 
         /** The smallest thing a finger can be expected to hit. */
         private const val MIN_TARGET_DP = 48

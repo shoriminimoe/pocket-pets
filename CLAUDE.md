@@ -68,10 +68,11 @@ While the player holds the mouse, `CatBehavior.lure` is set and `CatBehaviorRule
 
 ### Hide and seek
 
-Tapping the box starts a game: `CatBehavior.hide` is set, and `CatBehaviorRules.tick` hands over to `HideRules` until three rounds are done. How hard it is depends only on the constants in that file.
+Tapping any hiding place starts a game: `CatBehavior.hide` is set, and `CatBehaviorRules.tick` hands over to `HideRules` until three rounds are done. How hard it is depends only on the constants in that file.
 
 - Every part of a round (`Counting`, `Hidden`, `Found`, `StrollingOut`) is timed by `stateUntil`. The game counts itself in `HideGame`, for the same reason as `hunt`, and `BehaviorEngine` hands each game to `onHideOver` exactly once.
 - `HidingPlace` says where the cat is; its coordinates come from `HabitatLayout` through `Anchors.hidingSpots`, so a game survives a rotation. `hidingTargets` is what can be tapped, at least 48 dp each way.
+- A wrong guess gives nothing away, and after every second one in a round the cat sneaks to another place (`sneaksAt`), so tapping them all in turn doesn't work.
 - A hidden cat isn't drawn. `HideAndSeek.kt` draws what gives it away (`tell_*.png`), just behind the furniture.
 - Only one game at a time: anything picked up from the tray ends hide and seek first.
 
@@ -79,7 +80,7 @@ Tapping the box starts a game: `CatBehavior.hide` is set, and `CatBehaviorRules.
 
 The look is 16-bit: every sprite shares one art-pixel size. `pixelScaleFor` picks a whole number of device pixels per art pixel (about 180 art pixels across a phone), and everything draws through `drawArt` / `PixelImage` / `Modifier.nineSlice` with filtering off. Never scale a sprite individually or use `painterResource` for pixel art, which blurs it.
 
-`HabitatLayout` is the single source for where things are in the room: drawing, the cat's bounds and anchors, and drop targets all come from it. It works in art pixels and converts to dp for the domain. A cat's `Position` is the top-left of its 64x64 cell, feet at y=60. `PetScreen`'s `Scene` draws the room as one cached bitmap, then sprites sorted by baseline (the plant, curtains, cat tree and box among them, as the cat hides behind them), then the `TimeOfDay` lighting.
+`HabitatLayout` is the single source for where things are in the room: drawing, the cat's bounds and anchors, and drop targets all come from it. It works in art pixels and converts to dp for the domain. A cat's `Position` is the top-left of its 64x64 cell, feet at y=60. `PetScreen`'s `Scene` draws the room as one cached bitmap, then sprites sorted by baseline (the plant, curtains and cat tree among them, as the cat hides behind them), then the `TimeOfDay` lighting.
 
 ### Active-pet exclusivity
 

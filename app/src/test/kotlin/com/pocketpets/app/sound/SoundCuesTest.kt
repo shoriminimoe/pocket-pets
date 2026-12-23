@@ -106,7 +106,7 @@ class SoundCuesTest {
 
     @Test fun `the next round starts in silence, and so does the end of a game`() {
         val found = hiding(CatState.Found, HideGame(HidingPlace.Plant, rounds = 1, pawsteps = 3, wrongGuesses = 2))
-        val next = hiding(CatState.Counting, HideGame(HidingPlace.Box, rounds = 1, pawsteps = 0, wrongGuesses = 2))
+        val next = hiding(CatState.Counting, HideGame(HidingPlace.Cubby, rounds = 1, pawsteps = 0, wrongGuesses = 2))
         assertThat(sounds(found, next)).isEmpty()
         assertThat(sounds(found, cat(CatState.Idle).copy(lure = null))).isEmpty()
     }
@@ -117,9 +117,15 @@ class SoundCuesTest {
         assertThat(sounds(cat(CatState.Idle, petId = 2), before)).isEmpty()
     }
 
-    @Test fun `a baby giggles higher, but its box rustles like any other`() {
+    @Test fun `a baby giggles higher, but its plant rustles like any other`() {
         val wrong = hiding(CatState.Hidden, HideGame(HidingPlace.Plant, wrongGuesses = 1))
         val cues = SoundCues.between(hiding(CatState.Hidden), wrong, GrowthStage.BABY).associate { it.sound to it.rate }
         assertThat(cues).containsExactly(Sound.Rustle, 1f, Sound.Giggle, 1.35f)
+    }
+
+    @Test fun `paws scamper when the cat sneaks to another place`() {
+        val sneaked = hiding(CatState.Hidden, HideGame(HidingPlace.Cubby, wrongGuesses = 2, pawsteps = 4))
+        val before = hiding(CatState.Hidden, HideGame(HidingPlace.Plant, wrongGuesses = 2, pawsteps = 3))
+        assertThat(sounds(before, sneaked)).containsExactly(Sound.Scamper)
     }
 }

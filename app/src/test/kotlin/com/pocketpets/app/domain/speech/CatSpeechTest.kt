@@ -54,4 +54,10 @@ class CatSpeechTest {
             assertThat(line.translation).isNotEmpty()
         }
     }
+
+    @Test fun `a cat in the mood for it mentions hide and seek`() {
+        for (mood in listOf(Mood.HAPPY, Mood.IDLE)) {
+            assertThat(CatSpeech.forMood(mood).any { "hid" in it.translation || "find me" in it.translation }).isTrue()
+        }
+    }
 }

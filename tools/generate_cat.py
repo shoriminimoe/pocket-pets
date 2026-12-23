@@ -21,8 +21,8 @@ sheet of 64x64 cells with the feet on y=60. Rows (see CatAnimations.kt):
     13    play, facing west                  8 frames, as row 7
     14    worn out: flopped on its side      4 frames
 
-Also writes tell_baby.png, tell_juvenile.png and tell_adult.png: 4x4 cells of
-32x32 with what shows of a cat that is hiding. See tells().
+Also writes tell_baby.png, tell_juvenile.png and tell_adult.png: 3 rows of 4
+cells of 32x32 with what shows of a cat that is hiding. See tells().
 
 The cat is a small rig: every pose is built from the same parts, and the
 stages differ only in the proportions in STAGES.
@@ -495,16 +495,6 @@ def sheet(b: Build) -> Canvas:
 TELL = 32
 
 
-def tell_ears(b, i):
-    """The top of the head rising over a rim at the bottom of the cell."""
-    c = Canvas(TELL, TELL)
-    up = (0.6, 1, 1, 1)[i]
-    # Just the ears and the crown: the eyes stay below the rim.
-    head(c, b, 16, TELL + b.head[1] * 0.45 + (1 - up) * b.ear, eyes="shut", flick=(0, 0, 0.9, 0)[i])
-    c.outline()
-    return c
-
-
 def tell_tail(b, i):
     """A tail curling out to the right from behind something."""
     c = Canvas(TELL, TELL)
@@ -551,9 +541,9 @@ def tell_eyes(b, i):
 
 
 def tells(b):
-    """What gives a hidden cat away: one row each of ears, tail, paws and eyes. See HideAndSeek.kt."""
-    s = Canvas(TELL * 4, TELL * 4)
-    for row, draw in enumerate((tell_ears, tell_tail, tell_paws, tell_eyes)):
+    """What gives a hidden cat away: one row each of tail, paws and eyes. See HideAndSeek.kt."""
+    s = Canvas(TELL * 4, TELL * 3)
+    for row, draw in enumerate((tell_tail, tell_paws, tell_eyes)):
         for i in range(4):
             s.paste(draw(b, i), i * TELL, row * TELL)
     return s

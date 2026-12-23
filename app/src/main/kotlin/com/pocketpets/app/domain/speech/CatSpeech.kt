@@ -31,6 +31,7 @@ object CatSpeech : SpeechBank {
             Phrase("Mrrrt!", "Today is officially the best day."),
             Phrase("Brrrr-mrow!", "I'd like to declare you Employee of the Month."),
             Phrase("Prrrrrt prrrrrt!", "I have decided to allow you to continue existing."),
+            Phrase("Mrrrp-mrow?", "Bet you can't find me. Tap the curtains and count."),
         )
     private val idle =
         listOf(
@@ -39,6 +40,7 @@ object CatSpeech : SpeechBank {
             Phrase("...", "Thinking deeply about the wallpaper."),
             Phrase("Brrrt?", "Statistically, there should be a snack here."),
             Phrase("Mrrrrr.", "I am content. Suspicious, but content."),
+            Phrase("Brrrp.", "I know four excellent hiding spots. Tap one and see."),
         )
     private val sleepy =
         listOf(

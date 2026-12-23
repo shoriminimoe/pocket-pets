@@ -177,11 +177,8 @@ fun PetScreen(
                             vm.onCatHeld()
                             if (!vm.isPlaying) pettings++
                         },
-                        // The cat's touch area is bigger than the cat, and shouldn't get in the way of the box.
-                        onTap = { at ->
-                            val box = layout.hidingTargets.getValue(HidingPlace.Box)
-                            if (at in box) onHidingPlaceTapped(HidingPlace.Box)
-                        },
+                        // The cat's touch area is bigger than the cat, and shouldn't get in the way of what is behind it.
+                        onTap = { at -> layout.hidingPlaceBeside(vm.behaviorFlow.value.position, at)?.let(onHidingPlaceTapped) },
                     )
                 }
                 BowlTouchTarget(
@@ -301,9 +298,7 @@ private fun Scene(
             Triple(rememberArt(R.drawable.curtain_right), layout.rightCurtain, HidingPlace.RightCurtain),
             Triple(rememberArt(R.drawable.plant), layout.plant, HidingPlace.Plant),
             Triple(rememberArt(R.drawable.cat_tree), layout.catTree, HidingPlace.Cubby),
-            Triple(rememberArt(R.drawable.box_front), layout.box, HidingPlace.Box),
         )
-    val boxBack = rememberArt(R.drawable.box_back)
     val poop = rememberArt(R.drawable.poop)
     val yarn = rememberArt(R.drawable.yarn)
     val shadow = rememberArt(if (state.stage == GrowthStage.BABY) R.drawable.shadow_small else R.drawable.shadow)
@@ -357,7 +352,6 @@ private fun Scene(
             } else {
                 add(image, shaken, layout.hidingBaseline(place))
             }
-            if (place == HidingPlace.Box) add(boxBack, ArtPoint(layout.box.x + shake, layout.box.y), layout.box.y + 14)
         }
         if (tell != null && tell.place != HidingPlace.Cubby) {
             val justBehind = layout.hidingBaseline(tell.place) - 1
@@ -415,7 +409,7 @@ private fun Scene(
         }
         val hints =
             dropHints(dragging, bowlAt, poops, behavior?.let { layout.art(it.position) }, state.stage) +
-                listOfNotNull(boxHint(layout, frame).takeIf { behavior?.hide == null && dragging == null })
+                listOfNotNull(hidingHint(layout, frame / AMBIENT_FPS).takeIf { behavior?.hide == null && dragging == null })
         for (spot in hints) {
             repeat(3) { i ->
                 val x = spot.x + listOf(-2, 22, 10)[i]
@@ -440,12 +434,6 @@ private fun dropHints(
         Item.Brush -> listOfNotNull(cat?.let { ArtPoint(it.x + 20, it.y + CatEffects.headTop(stage)) })
         Item.Toy, Item.Mouse, null -> emptyList()
     }
-
-/** The box twinkles for a second every half minute, starting soon after the screen opens. */
-private fun boxHint(
-    layout: HabitatLayout,
-    frame: Int,
-): ArtPoint? = ArtPoint(layout.box.x + 22, layout.box.y + 16).takeIf { frame / AMBIENT_FPS % 30 == 3 }
 
 @Composable
 private fun CatTouchTarget(

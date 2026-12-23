@@ -177,45 +177,22 @@ class HabitatLayoutTest {
     @Test
     fun `a cat on the floor is in front of the places by the wall`() =
         eachRealLayout { l ->
-            for (place in HidingPlace.entries - HidingPlace.Box) {
+            for (place in HidingPlace.entries) {
                 val nearestTheWall = l.art(Position(l.catBounds.minX, l.catBounds.minY)).y + HabitatLayout.FEET_Y
                 assertWithMessage("$place").that(l.hidingBaseline(place)).isLessThan(nearestTheWall)
             }
         }
 
     @Test
-    fun `the box is clear of the bed and of the bowl's usual place`() =
+    fun `tapping next to a cat by the wall finds the hiding place, tapping the cat doesn't`() =
         eachRealLayout { l ->
-            val box = l.hidingTargets.getValue(HidingPlace.Box)
-            assertThat(box.overlaps(l.bowlRect(l.defaultBowl))).isFalse()
-            val bed = Position(l.bed.x * l.dpPerArt, l.bed.y * l.dpPerArt)
-            assertThat(box.overlaps(DpRect(bed.x, bed.y, bed.x + 60 * l.dpPerArt, bed.y + 34 * l.dpPerArt))).isFalse()
-        }
-
-    @Test
-    fun `the bowl can't be put where the box would hide it`() =
-        eachRealLayout { l ->
-            val box = l.hidingTargets.getValue(HidingPlace.Box)
-            for (x in 0..l.width step 3) {
-                for (y in l.floorTop..l.floorBottom step 3) {
-                    val bowl = l.bowlBounds.clamp(Position(x * l.dpPerArt, y * l.dpPerArt))
-                    val name = "dropped at $x, $y in ${l.width}x${l.height}"
-                    assertWithMessage(name).that(box.overlaps(l.bowlRect(l.art(bowl)))).isFalse()
-                    assertWithMessage(name).that(l.bowlBounds.clamp(bowl)).isEqualTo(bowl)
-                }
+            for ((place, spot) in l.anchors.hidingSpots) {
+                val target = l.hidingTargets.getValue(place)
+                val overTheCat = Position((target.left + target.right) / 2, target.top + 1f)
+                assertWithMessage("over the cat, $place").that(l.hidingPlaceBeside(spot, overTheCat)).isEqualTo(place)
+                val face = Position(spot.x + 32 * l.dpPerArt, spot.y + 45 * l.dpPerArt)
+                assertWithMessage("the cat at $place").that(l.hidingPlaceBeside(spot, face)).isNull()
             }
+            assertThat(l.hidingPlaceBeside(l.home, Position(l.home.x, l.home.y + 63 * l.dpPerArt))).isNull()
         }
-
-    @Test
-    fun `a bowl left on the box only moves as far as it must`() {
-        val l = HabitatLayout(180, 400, dpPerArt)
-
-        fun pushed(
-            x: Int,
-            y: Int,
-        ) = l.art(l.bowlBounds.clamp(Position(x * dpPerArt, y * dpPerArt)))
-        assertThat(pushed(22, l.box.y + 40)).isEqualTo(ArtPoint(22, l.box.y + 46))
-        assertThat(pushed(65, l.box.y)).isEqualTo(ArtPoint(72, l.box.y))
-        assertThat(pushed(100, l.box.y)).isEqualTo(ArtPoint(100, l.box.y))
-    }
 }

@@ -1108,7 +1108,7 @@ class PetViewModelTest {
     private fun Stage.hideAndSeek(times: Int) {
         show()
         enterSmallRoom()
-        vm.onHidingPlaceTapped(HidingPlace.Box)
+        vm.onHidingPlaceTapped(HidingPlace.Plant)
         repeat(times) {
             time.advanceTimeBy(4.seconds)
             vm.onHidingPlaceTapped(checkNotNull(cat.hide).place)
@@ -1117,23 +1117,18 @@ class PetViewModelTest {
         time.advanceTimeBy(4.seconds)
     }
 
-    @Test fun `tapping the box starts a game and closes the bubble`() =
-        onStage {
-            show()
-            enterSmallRoom()
-            vm.talk()
-            vm.onHidingPlaceTapped(HidingPlace.Box)
-            assertThat(cat.state).isEqualTo(CatState.Counting)
-            assertThat(vm.state.value.activePhrase).isNull()
+    @Test fun `tapping any hiding place starts a game and closes the bubble`() {
+        for (place in HidingPlace.entries) {
+            onStage {
+                show()
+                enterSmallRoom()
+                vm.talk()
+                vm.onHidingPlaceTapped(place)
+                assertThat(cat.state).isEqualTo(CatState.Counting)
+                assertThat(vm.state.value.activePhrase).isNull()
+            }
         }
-
-    @Test fun `only the box starts a game`() =
-        onStage {
-            show()
-            enterSmallRoom()
-            for (place in HidingPlace.entries - HidingPlace.Box) vm.onHidingPlaceTapped(place)
-            assertThat(cat.state).isEqualTo(CatState.Idle)
-        }
+    }
 
     @Test fun `a meal comes before a game`() =
         onStage {
@@ -1141,7 +1136,7 @@ class PetViewModelTest {
             enterSmallRoom()
             vm.talk()
             vm.behaviorFlow.value = cat.copy(state = CatState.Eating, stateUntil = clock.now() + 5.seconds)
-            vm.onHidingPlaceTapped(HidingPlace.Box)
+            vm.onHidingPlaceTapped(HidingPlace.Plant)
             assertThat(cat.state).isEqualTo(CatState.Eating)
             assertThat(vm.state.value.activePhrase).isNotNull()
         }
@@ -1205,7 +1200,7 @@ class PetViewModelTest {
             show()
             enterSmallRoom()
             time.advanceTimeBy(110.seconds)
-            vm.onHidingPlaceTapped(HidingPlace.Box)
+            vm.onHidingPlaceTapped(HidingPlace.Plant)
             time.advanceTimeBy(1.seconds)
             vm.onCatHeld()
             time.advanceTimeBy(20.seconds)
@@ -1220,7 +1215,7 @@ class PetViewModelTest {
             vm.onToyDropped(Position(30f, 40f))
             time.advanceTimeBy(5.seconds)
             assertThat(cat.state).isEqualTo(CatState.Playing)
-            vm.onHidingPlaceTapped(HidingPlace.Box)
+            vm.onHidingPlaceTapped(HidingPlace.Plant)
             time.advanceTimeBy(1.seconds)
             assertThat(vm.world.value.toy).isEqualTo(Position(30f, 40f))
         }

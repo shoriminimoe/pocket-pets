@@ -18,11 +18,13 @@ data class HideGame(
     val wrongThisRound: Int = 0,
     /** True once the cat has come out by itself because nobody found it. */
     val gaveUpWaiting: Boolean = false,
-    /** How often its paws have been heard this round, while the eyes were shut. */
+    /** How often its paws have been heard this round: while the eyes were shut, and each time it sneaked away. */
     val pawsteps: Int = 0,
     /** Set while something gives the cat away. */
     val tellUntil: Instant? = null,
     val nextTellAt: Instant? = null,
+    /** Set while the cat is about to sneak to another place. */
+    val sneaksAt: Instant? = null,
     /** On its way out, but still behind what it hid behind. */
     val behind: Boolean = false,
 )
@@ -43,11 +45,14 @@ object HideRules {
     private val PAWSTEPS = listOf(400.milliseconds, 850.milliseconds, 1_300.milliseconds)
 
     /** The cat gets bored after this long. */
-    private val PATIENCE = 45.seconds
+    private val PATIENCE = 60.seconds
 
-    /** After this long, or this many wrong guesses, a round gets as easy as the first. */
-    private val STUCK_AFTER = 15.seconds
-    private const val STUCK_GUESSES = 2
+    /** After this long a round gets easy, so nobody stays stuck. */
+    private val STUCK_AFTER = 30.seconds
+
+    /** Every so many wrong guesses in a round the cat sneaks to another place, once it is done giggling. */
+    private const val GUESSES_PER_SNEAK = 2
+    private val SNEAK_DELAY = 600.milliseconds
 
     /** How long the cat is on show before the next round. */
     private val SHOW = 1_500.milliseconds
@@ -69,10 +74,11 @@ object HideRules {
 
     private val PACES =
         listOf(
-            Pace(1_200.milliseconds, 1_500L..2_500L),
-            Pace(900.milliseconds, 2_000L..3_500L),
-            Pace(600.milliseconds, 3_000L..5_000L),
+            Pace(900.milliseconds, 6_000L..8_000L),
+            Pace(700.milliseconds, 9_000L..11_000L),
+            Pace(500.milliseconds, 12_000L..14_000L),
         )
+    private val EASY = Pace(1_200.milliseconds, 2_000L..3_000L)
 
     fun isPlaying(b: CatBehavior): Boolean = b.hide != null && !isFinished(b)
 
@@ -100,7 +106,8 @@ object HideRules {
         if (hide == null || b.state != CatState.Hidden) return b
         if (place == hide.place) return comeOut(b, hide, CatState.Found, now)
         val wrong = hide.copy(wrongGuesses = hide.wrongGuesses + 1, wrongThisRound = hide.wrongThisRound + 1)
-        return b.copy(hide = wrong.copy(tellUntil = now + paceOf(b, wrong, now).tell))
+        val isUneasy = wrong.wrongThisRound % GUESSES_PER_SNEAK == 0
+        return b.copy(hide = if (isUneasy) wrong.copy(sneaksAt = now + SNEAK_DELAY) else wrong)
     }
 
     /** Brings the cat out at once, to wait for the player. One that hadn't left its place yet, maybe its bed, needn't wait. */
@@ -137,10 +144,10 @@ object HideRules {
             }
 
             CatState.Hidden -> {
-                if (now >= until) {
-                    comeOut(b, hide.copy(gaveUpWaiting = true), CatState.StrollingOut, now)
-                } else {
-                    b.copy(hide = giveAway(b, hide, now, rng))
+                when {
+                    now >= until -> comeOut(b, hide.copy(gaveUpWaiting = true), CatState.StrollingOut, now)
+                    hide.sneaksAt != null && now >= hide.sneaksAt -> sneak(b, hide, anchors, now, rng)
+                    else -> b.copy(hide = giveAway(b, hide, now, rng))
                 }
             }
 
@@ -154,9 +161,11 @@ object HideRules {
         }
     }
 
+    private fun HideGame.elsewhere(rng: Random) = (HidingPlace.entries - place).random(rng)
+
     private fun HideGame.next(rng: Random) =
         copy(
-            place = (HidingPlace.entries - place).random(rng),
+            place = elsewhere(rng),
             wrongThisRound = 0,
             pawsteps = 0,
             behind = false,
@@ -179,6 +188,27 @@ object HideRules {
         return hidden.copy(hide = hide.copy(nextTellAt = now + gapOf(hidden, hide, now, rng)))
     }
 
+    /** Off to another place in the blink of an eye. Only its paws are heard, and then it keeps still again. */
+    private fun sneak(
+        b: CatBehavior,
+        hide: HideGame,
+        anchors: Anchors,
+        now: Instant,
+        rng: Random,
+    ): CatBehavior {
+        val place = hide.elsewhere(rng)
+        val spot = anchors.hidingSpots[place] ?: b.position
+        val moved =
+            hide.copy(
+                place = place,
+                pawsteps = hide.pawsteps + 1,
+                sneaksAt = null,
+                tellUntil = null,
+                nextTellAt = now + gapOf(b, hide, now, rng),
+            )
+        return b.copy(position = spot, target = spot, hide = moved)
+    }
+
     /** Shows something of the cat every now and then. */
     private fun giveAway(
         b: CatBehavior,
@@ -189,8 +219,14 @@ object HideRules {
         val next = hide.nextTellAt
         return when {
             hide.tellUntil != null && now < hide.tellUntil -> hide
+
             hide.tellUntil != null -> hide.copy(tellUntil = null, nextTellAt = now + gapOf(b, hide, now, rng))
+
             next == null || now >= next -> hide.copy(tellUntil = now + paceOf(b, hide, now).tell)
+
+            // The round just got easier, so the long wait it was in the middle of is cut short.
+            next - now > paceOf(b, hide, now).gapMs.last.milliseconds -> hide.copy(nextTellAt = now + gapOf(b, hide, now, rng))
+
             else -> hide
         }
     }
@@ -208,8 +244,7 @@ object HideRules {
         now: Instant,
     ): Pace {
         val hiddenFor = b.stateUntil?.let { now - (it - PATIENCE) } ?: Duration.ZERO
-        val stuck = hide.wrongThisRound >= STUCK_GUESSES || hiddenFor >= STUCK_AFTER
-        return PACES[if (stuck) 0 else hide.rounds.coerceAtMost(PACES.lastIndex)]
+        return if (hiddenFor >= STUCK_AFTER) EASY else PACES[hide.rounds.coerceAtMost(PACES.lastIndex)]
     }
 
     private fun comeOut(
@@ -220,7 +255,7 @@ object HideRules {
     ) = b.copy(
         state = state,
         stateUntil = now + SHOW,
-        hide = hide.copy(rounds = hide.rounds + 1, tellUntil = null, nextTellAt = null, behind = true),
+        hide = hide.copy(rounds = hide.rounds + 1, tellUntil = null, nextTellAt = null, sneaksAt = null, behind = true),
     )
 
     /** Jumps or strolls from [spot] onto the floor, and stays there. */

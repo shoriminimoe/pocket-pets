@@ -343,11 +343,11 @@ class PetViewModel(
     /** The cat is in the middle of a game with the player. */
     val isPlaying: Boolean get() = behaviorFlow.value.let { it.lure != null || it.hide != null }
 
-    /** Tapping the box starts hide and seek. During a game, tapping any hiding place looks there. */
+    /** Tapping any hiding place starts hide and seek. During a game, it looks there. */
     fun onHidingPlaceTapped(place: HidingPlace) {
         if (behaviorFlow.value.hide != null) {
             engine.guess(place)
-        } else if (place == HidingPlace.Box && engine.startHiding()) {
+        } else if (engine.startHiding()) {
             dismissPhrase()
         }
     }
