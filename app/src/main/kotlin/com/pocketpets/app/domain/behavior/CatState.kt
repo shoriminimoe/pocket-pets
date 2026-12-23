@@ -17,6 +17,9 @@ enum class CatState(
     Eating(momentary = true),
     Playing(momentary = true),
 
+    /** Has come to look at a full bowl, but isn't hungry. */
+    Sniffing(momentary = true),
+
     /** Has just noticed the mouse on a string. */
     Alert(momentary = true),
     Chasing(momentary = true),

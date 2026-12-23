@@ -45,6 +45,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,6 +62,7 @@ import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.behavior.CatBehavior
+import com.pocketpets.app.domain.behavior.CatBehaviorRules
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.HideRules
 import com.pocketpets.app.domain.behavior.HidingPlace
@@ -180,7 +182,11 @@ fun PetScreen(
                             if (!vm.isPlaying) pettings++
                         },
                         // The cat's touch area is bigger than the cat, and shouldn't get in the way of what is behind it.
-                        onTap = { at -> layout.hidingPlaceBeside(vm.behaviorFlow.value.position, at)?.let(onHidingPlaceTapped) },
+                        onTap = { at ->
+                            val beside = layout.hidingPlaceBeside(vm.behaviorFlow.value.position, at)
+                            if (beside == null) vm.talk() else onHidingPlaceTapped(beside)
+                        },
+                        onTalk = vm::talk,
                     )
                 }
                 BowlTouchTarget(
@@ -313,7 +319,8 @@ private fun Scene(
     val bowl = rememberArt(if (foodInBowl) R.drawable.bowl_full else R.drawable.bowl)
     val catFacing = behavior?.facing ?: Direction.SOUTH
     val moving = behavior != null && (behavior.position != behavior.target || behavior.hide?.behind == true)
-    val animation = CatAnimations.forState(catState, state.stage, state.mood, loved, catFacing, moving)
+    val trotting = CatBehaviorRules.isEager(state.mood, state.world)
+    val animation = CatAnimations.forState(catState, state.stage, state.mood, loved, catFacing, moving, trotting)
     val catSheet = rememberArt(animation.sheet.resId)
     val catFrame = rememberSpriteFrame(animation)
     val facing = CatAnimations.facingFor(catState, catFacing)
@@ -445,10 +452,12 @@ private fun CatTouchTarget(
     behavior: CatBehavior,
     onHold: () -> Unit,
     onTap: (at: Position) -> Unit,
+    onTalk: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
     val currentOnHold by rememberUpdatedState(onHold)
     val currentOnTap by rememberUpdatedState(onTap)
+    val currentOnTalk by rememberUpdatedState(onTalk)
     val currentPosition by rememberUpdatedState(behavior.position)
     Box(
         Modifier
@@ -463,6 +472,10 @@ private fun CatTouchTarget(
             }.size(artDp(HabitatLayout.CELL))
             .semantics {
                 contentDescription = "${pet.name}, ${moodLabel(mood)}"
+                onClick(label = "Talk") {
+                    currentOnTalk()
+                    true
+                }
                 onLongClick(label = "Pet") {
                     currentOnHold()
                     true

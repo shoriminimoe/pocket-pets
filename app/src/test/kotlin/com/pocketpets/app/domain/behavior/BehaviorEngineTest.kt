@@ -32,6 +32,7 @@ class BehaviorEngineTest {
 
     private val mood = MutableStateFlow(Mood.IDLE)
     private val world = MutableStateFlow(HabitatWorld())
+    private val petWithRoom = MutableStateFlow<Long?>(null)
 
     private class Setup(
         private val test: TestScope,
@@ -53,7 +54,11 @@ class BehaviorEngineTest {
                 }
             val rounds = mutableListOf<Round>()
             val games = mutableListOf<HideResult>()
-            val engine = BehaviorEngine(mood, world, clock, Random(0), onRoundOver = { rounds += it }, onHideOver = { games += it })
+            val engine =
+                BehaviorEngine(mood, world, clock, Random(0), petWithRoom, onRoundOver = { rounds += it }, onHideOver = {
+                    games +=
+                        it
+                })
             test(Setup(this, engine, rounds, games))
         }
 
@@ -138,9 +143,11 @@ class BehaviorEngineTest {
 
     @Test fun `a hungry cat eats once there is food, then stops`() =
         engineTest { s ->
+            s.engine.load(1L, null)
             s.engine.placeIn(room)
             s.watch()
             mood.value = Mood.HUNGRY
+            petWithRoom.value = 1L
             advanceTimeBy(3.seconds)
             assertThat(s.cat.state).isEqualTo(CatState.Idle)
 
@@ -367,5 +374,29 @@ class BehaviorEngineTest {
             assertThat(s.cat.hide?.rounds).isEqualTo(1)
             advanceTimeBy(35.seconds)
             assertThat(s.cat.state).isEqualTo(CatState.Hidden)
+        }
+
+    @Test fun `a sniffing cat stays with the bowl`() =
+        engineTest { s ->
+            s.engine.placeIn(room)
+            s.engine.current.value = s.cat.copy(state = CatState.Sniffing)
+            world.value = HabitatWorld(bowlPosition = Position(70f, 60f), bowlFilled = true)
+            s.engine.placeIn(room)
+            assertThat(s.cat.position).isEqualTo(Position(70f, 60f))
+        }
+
+    @Test fun `room in the last pet's stomach doesn't count for the next pet`() =
+        engineTest { s ->
+            s.engine.load(1L, null)
+            petWithRoom.value = 1L
+            s.engine.load(2L, null)
+            s.engine.placeIn(room)
+            world.value = HabitatWorld(bowlFilled = true)
+            s.watch()
+            advanceTimeBy(5.seconds)
+            assertThat(s.cat.state).isEqualTo(CatState.Idle)
+            petWithRoom.value = 2L
+            advanceTimeBy(5.seconds)
+            assertThat(s.cat.state).isEqualTo(CatState.Eating)
         }
 }

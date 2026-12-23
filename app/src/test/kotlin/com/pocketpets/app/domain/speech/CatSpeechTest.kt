@@ -6,12 +6,6 @@ import org.junit.Test
 import kotlin.random.Random
 
 class CatSpeechTest {
-    @Test fun `every mood has at least 4 phrases`() {
-        Mood.values().forEach { mood ->
-            assertThat(CatSpeech.forMood(mood).size).isAtLeast(4)
-        }
-    }
-
     @Test fun `phrases have non-blank animal and translation`() {
         Mood.values().forEach { mood ->
             CatSpeech.forMood(mood).forEach { p ->
@@ -21,14 +15,37 @@ class CatSpeechTest {
         }
     }
 
-    @Test fun `random returns a phrase from the mood category`() {
-        val rng = Random(42)
-        val mood = Mood.HUNGRY
-        val pool = CatSpeech.forMood(mood)
-        repeat(20) {
-            val picked = CatSpeech.random(mood, rng)
-            assertThat(pool).contains(picked)
+    @Test fun `every mood has at least 7 phrases`() {
+        for (mood in Mood.entries) assertThat(CatSpeech.forMood(mood).toSet().size).isAtLeast(7)
+    }
+
+    @Test fun `every occasion has at least 4 lines of its own`() {
+        val all = Occasion.entries.flatMap { CatSpeech.on(it) } + Mood.entries.flatMap { CatSpeech.forMood(it) }
+        assertThat(all).containsNoDuplicates()
+        for (occasion in Occasion.entries) assertThat(CatSpeech.on(occasion).size).isAtLeast(4)
+        for (line in all) {
+            assertThat(line.animal).isNotEmpty()
+            assertThat(line.translation).isNotEmpty()
         }
+    }
+
+    @Test fun `the same line never comes twice in a row`() {
+        val pool = CatSpeech.forMood(Mood.HUNGRY)
+        val rng = Random(42)
+        var last: Phrase? = null
+        val said =
+            List(300) {
+                val next = pool.pick(last, rng)
+                assertThat(next).isNotEqualTo(last)
+                last = next
+                next
+            }
+        assertThat(said.toSet()).containsExactlyElementsIn(pool)
+    }
+
+    @Test fun `a cat with only one line repeats itself`() {
+        val only = CatSpeech.forMood(Mood.SAD).take(1)
+        assertThat(only.pick(only.single(), Random(1))).isEqualTo(only.single())
     }
 
     @Test fun `there are at least four different lines for winning and for losing`() {

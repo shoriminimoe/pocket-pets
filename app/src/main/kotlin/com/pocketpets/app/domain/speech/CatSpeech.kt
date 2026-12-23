@@ -10,6 +10,9 @@ object CatSpeech : SpeechBank {
             Phrase("MEEOOOWWW.", "Refrigerate me a fish, immediately."),
             Phrase("Mrow. Mrow. Mrow.", "Hunger update: critical. Snack me."),
             Phrase("Mrrrrrr-OWW.", "Did the food disappear? Magic? Tragedy?"),
+            Phrase("Mrow? Mrrrow?", "I can see my ribs. Under the fluff. Trust me."),
+            Phrase("Mrrrp. *stares at bowl*", "If I look at it long enough, it fills up. Any minute now."),
+            Phrase("MROW!", "I just licked a chair. This is what you've driven me to."),
         )
     private val grossedOut =
         listOf(
@@ -17,6 +20,9 @@ object CatSpeech : SpeechBank {
             Phrase("Mrow? *sniff* Hrk.", "Who left this here. Was it me? It was me."),
             Phrase("Brrrt. Mrowww.", "I am too dignified for this filth."),
             Phrase("Mrrrr...", "Please address the situation. I will not name names."),
+            Phrase("Hrrrk. Mrow.", "I'm breathing through my ears until this is fixed."),
+            Phrase("Mrrp! Mrrp!", "There's a scoop. You have thumbs. Think about it."),
+            Phrase("Pfft. *shakes paw*", "I stepped in something. We both know what."),
         )
     private val sad =
         listOf(
@@ -24,6 +30,9 @@ object CatSpeech : SpeechBank {
             Phrase("Mrrrr...", "I miss you. Even though you're right there."),
             Phrase("Mrp.", "I'm being brave. But it's hard."),
             Phrase("Mew?", "Did I do something wrong? Was it the curtains?"),
+            Phrase("Mrrrow...", "I told the plant everything. It's a good listener."),
+            Phrase("Mew. *flops*", "This is my spot now. The sad spot."),
+            Phrase("Mrrp...", "I practiced purring alone today. It's not the same."),
         )
     private val happy =
         listOf(
@@ -32,6 +41,9 @@ object CatSpeech : SpeechBank {
             Phrase("Brrrr-mrow!", "I'd like to declare you Employee of the Month."),
             Phrase("Prrrrrt prrrrrt!", "I have decided to allow you to continue existing."),
             Phrase("Mrrrp-mrow?", "Bet you can't find me. Tap the curtains and count."),
+            Phrase("Mrrrow! Prrr.", "I knocked nothing over today. That was my gift to you."),
+            Phrase("Prrrp!", "If I had a tail to wag... wait, I do. Look!"),
+            Phrase("Mrow-mrow-mrow!", "I wrote you a song. That was all of it."),
         )
     private val idle =
         listOf(
@@ -41,6 +53,9 @@ object CatSpeech : SpeechBank {
             Phrase("Brrrt?", "Statistically, there should be a snack here."),
             Phrase("Mrrrrr.", "I am content. Suspicious, but content."),
             Phrase("Brrrp.", "I know four excellent hiding spots. Tap one and see."),
+            Phrase("Mrow? Mrp.", "I heard a noise in 2019. Still looking into it."),
+            Phrase("Mrrp.", "One of us should do something. Not me."),
+            Phrase("*blinks*", "That was a staring contest. You lost."),
         )
     private val sleepy =
         listOf(
@@ -48,6 +63,9 @@ object CatSpeech : SpeechBank {
             Phrase("Mrrrr... zzz.", "Do not disturb the sacred nap."),
             Phrase("Prrr... prr...", "I'll dream of mice. The good ones."),
             Phrase("Mrp. *blinks slowly*", "Loading new dream. Please wait."),
+            Phrase("Mrrf. Mrrf.", "Five more minutes. Or hours. Whichever is longer."),
+            Phrase("Yaaawn-ow.", "I did nothing all day and I'm exhausted."),
+            Phrase("Prrr... mrp?", "Is the bed warm? I'm asking for me."),
         )
 
     private val caughtIt =
@@ -83,6 +101,56 @@ object CatSpeech : SpeechBank {
             Phrase("Mrrp. *grooms paw*", "I am ninety percent shadow."),
             Phrase("Brrrt! Brrrt!", "The furniture and I are a team."),
         )
+
+    private val asleep =
+        listOf(
+            Phrase("Mrrf. *one eye opens*", "This had better be about fish."),
+            Phrase("Hrrrmph.", "I was winning that dream."),
+            Phrase("Zzz... mrow... zzz.", "The cat you are trying to reach is unavailable."),
+            Phrase("Mrrrgh.", "Poke me again and I'm telling the plant."),
+            Phrase("*tail flicks*", "That was a no."),
+        )
+    private val fed =
+        listOf(
+            Phrase("Mrrrow. *burp*", "Compliments to the can."),
+            Phrase("Prrrt! Nom.", "That was lunch. When is second lunch?"),
+            Phrase("Mrrp. *licks lips*", "Notes of tuna, with a hint of bowl. Exquisite."),
+            Phrase("Brrrt.", "I have eaten. You may now carry me everywhere."),
+            Phrase("Mrow-nom.", "I left you a crumb. No I didn't."),
+        )
+    private val brushed =
+        listOf(
+            Phrase("Prrrr. *poses*", "I'm gorgeous. You just brought it out."),
+            Phrase("Mrrrow!", "You missed a spot. It's all of me. Go again."),
+            Phrase("Mrrp?", "Keep the fluff. Knit another me."),
+            Phrase("Brrrrr-prrr.", "So shiny. The neighbors will need sunglasses."),
+            Phrase("Prrrp. *shakes*", "I let you do that. Remember who's in charge."),
+        )
+    private val fullUp =
+        listOf(
+            Phrase("*sniff* Mrp.", "I shall allow it to remain there."),
+            Phrase("*sniff sniff* Hmf.", "Is this the same as yesterday's? I noticed."),
+            Phrase("Mrow. *looks away*", "I'm full. Admire me instead."),
+            Phrase("*sniff* Pfft.", "Leave it. I might be hungry at 3 a.m."),
+            Phrase("Mrrrp.", "The chef may go. I'm only here to inspect."),
+        )
+    private val leftAlone =
+        listOf(
+            Phrase("MROW! Mrow mrow MROW!", "WHERE have you BEEN? I aged. Look at me."),
+            Phrase("Mrrow?", "Oh, you live here too? Lovely to meet you."),
+            Phrase("Mrrrp! Mrrrp!", "I counted every minute. I can only count to four."),
+            Phrase("Mew! *headbutt*", "I wasn't worried. The plant was worried."),
+            Phrase("Mrow. Hmf.", "I sat by the door for ages. By coincidence."),
+        )
+
+    override fun on(occasion: Occasion): List<Phrase> =
+        when (occasion) {
+            Occasion.Asleep -> asleep
+            Occasion.Fed -> fed
+            Occasion.Brushed -> brushed
+            Occasion.FullUp -> fullUp
+            Occasion.LeftAlone -> leftAlone
+        }
 
     override fun afterHiding(foundFirstTry: Boolean): List<Phrase> = if (foundFirstTry) foundEveryTime else fooledYou
 

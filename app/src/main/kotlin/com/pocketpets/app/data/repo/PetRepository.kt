@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 interface PetRepo {
     fun observeActive(): Flow<Pet?>
@@ -57,6 +58,9 @@ interface PetRepo {
 
     suspend fun runDecayTick(id: Long)
 
+    /** When the player last did something for this pet, or null if that was never or too long ago to know. */
+    suspend fun lastCaredForAt(id: Long): Instant?
+
     /**
      * Latest persisted habitat snapshot for [id], or `null` if none has been
      * saved yet. Mirrors what [saveEnvironment] wrote, with transient
@@ -86,6 +90,7 @@ class PetRepository(
     private val careDao = db.careEventDao()
     private val envDao = db.petEnvironmentDao()
     private val petLimiter = RateLimiter(maxInWindow = 5, window = 10.minutes, clock = clock)
+    private val talkLimiter = RateLimiter(maxInWindow = 5, window = 10.minutes, clock = clock)
     private val groomLimiter = RateLimiter(maxInWindow = 3, window = 10.minutes, clock = clock)
 
     override fun observeAll(): Flow<List<Pet>> = petDao.observeAll().map { list -> list.map { it.toDomain() } }
@@ -129,7 +134,9 @@ class PetRepository(
         if (petLimiter.tryAcquire(id)) mutate(id, "pet", StatAdjustments::pet)
     }
 
-    override suspend fun talk(id: Long) = mutate(id, "talk", StatAdjustments::talk)
+    override suspend fun talk(id: Long) {
+        if (talkLimiter.tryAcquire(id)) mutate(id, "talk", StatAdjustments::talk)
+    }
 
     override suspend fun groom(id: Long) {
         if (groomLimiter.tryAcquire(id)) mutate(id, "groom", StatAdjustments::groom)
@@ -148,6 +155,8 @@ class PetRepository(
     override suspend fun runDecayTick(id: Long) {
         mutate(id, "auto_tick") { it }
     }
+
+    override suspend fun lastCaredForAt(id: Long): Instant? = careDao.lastCareAt(id)
 
     override suspend fun getEnvironment(id: Long): PetEnvironment? = envDao.getByPetId(id)?.toDomain()
 

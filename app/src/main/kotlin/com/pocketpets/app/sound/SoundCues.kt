@@ -28,8 +28,16 @@ object SoundCues {
                 // A cat that just won trills instead.
                 if (contains(Sound.Rustle) && after.state == CatState.Hidden) add(Sound.Giggle)
             }
-        return sounds.map { SoundCue(it, if (it.isVoice) voiceOf(stage) else 1f) }
+        return sounds.map { cue(it, stage) }
     }
+
+    /** What a cat says when it is spoken to. That changes nothing about the cat, so [between] can't tell. */
+    fun answer(stage: GrowthStage): SoundCue = cue(Sound.Meow, stage)
+
+    private fun cue(
+        sound: Sound,
+        stage: GrowthStage,
+    ) = SoundCue(sound, if (sound.isVoice) voiceOf(stage) else 1f)
 
     private fun entering(state: CatState): List<Sound> =
         when (state) {

@@ -731,4 +731,106 @@ class CatBehaviorRulesTest {
         assertThat(out.state).isEqualTo(CatState.Idle)
         assertThat(out.stateUntil).isNull()
     }
+
+    // ----- a bowl that was just filled ---------------------------------------
+
+    private val justFilled = HabitatWorld(bowlFilled = true, bowlJustFilled = true)
+
+    /** Steps the cat until [until], for at most [seconds]. The world stays as it is. */
+    private fun live(
+        from: CatBehavior,
+        world: HabitatWorld,
+        hasRoom: Boolean,
+        mood: Mood = Mood.IDLE,
+        seconds: Int = 20,
+        until: (CatBehavior) -> Boolean = { false },
+    ): Pair<CatBehavior, Instant> {
+        var b = from
+        var now = t0
+        repeat(seconds * 60) {
+            if (until(b)) return b to now
+            now = Instant.fromEpochMilliseconds(now.toEpochMilliseconds() + 16)
+            b = CatBehaviorRules.tick(b, now, 0.016f, mood, bounds, anchors, Random(0), world = world, hasRoom = hasRoom)
+        }
+        return b to now
+    }
+
+    @Test
+    fun `a cat with room for a meal eats, whatever its mood`() {
+        for (mood in Mood.entries - Mood.SLEEPY) {
+            for (world in listOf(justFilled, HabitatWorld(bowlFilled = true))) {
+                val (b, _) = live(behavior(), world, hasRoom = true, mood = mood) { it.state == CatState.Eating }
+                assertThat(b.state).isEqualTo(CatState.Eating)
+                assertThat(b.position).isEqualTo(anchors.bowl)
+            }
+        }
+    }
+
+    @Test
+    fun `a full cat comes to sniff at a bowl that was just filled`() {
+        val (b, arrived) = live(behavior(), justFilled, hasRoom = false) { it.state == CatState.Sniffing }
+        assertThat(b.state).isEqualTo(CatState.Sniffing)
+        assertThat(b.position).isEqualTo(anchors.bowl)
+        assertThat(b.stateUntil).isEqualTo(arrived.plusSeconds(2))
+    }
+
+    @Test
+    fun `after sniffing the cat soon wanders off`() {
+        val sniffing =
+            behavior(state = CatState.Sniffing, x = anchors.bowl.x, y = anchors.bowl.y, targetX = anchors.bowl.x, targetY = anchors.bowl.y)
+                .copy(stateUntil = t0.plusSeconds(2))
+        val seen = HabitatWorld(bowlFilled = true)
+        assertThat(live(sniffing, seen, hasRoom = false, seconds = 1).first.state).isEqualTo(CatState.Sniffing)
+        val (idle, then) = live(sniffing, seen, hasRoom = false) { it.state == CatState.Idle }
+        assertThat(idle.state).isEqualTo(CatState.Idle)
+        assertThat(idle.stateUntil).isNull()
+        assertThat(idle.nextWanderAt).isEqualTo(then.plusSeconds(3))
+    }
+
+    @Test
+    fun `a full cat ignores leftovers`() {
+        val leftovers = HabitatWorld(bowlFilled = true)
+        assertThat(live(behavior(), leftovers, hasRoom = false).first.state).isEqualTo(CatState.Idle)
+        // Even if it happens to walk right up to them.
+        val near = behavior(state = CatState.Walking, x = 25f, y = 80f, targetX = anchors.bowl.x, targetY = anchors.bowl.y)
+        val (b, _) = live(near, leftovers, hasRoom = false) { it.state != CatState.Walking }
+        assertThat(b.state).isEqualTo(CatState.Idle)
+    }
+
+    @Test
+    fun `a cat that already sits at the bowl doesn't keep the food waiting`() {
+        val there = behavior(x = anchors.bowl.x, y = anchors.bowl.y, targetX = anchors.bowl.x, targetY = anchors.bowl.y)
+        assertThat(live(there, justFilled, hasRoom = true, seconds = 1).first.state).isEqualTo(CatState.Eating)
+        assertThat(live(there, justFilled, hasRoom = false, seconds = 1).first.state).isEqualTo(CatState.Sniffing)
+    }
+
+    @Test
+    fun `the cat trots to the bowl`() {
+        val away = behavior(x = 200f, y = 80f, targetX = 200f, targetY = 80f)
+
+        fun travelled(world: HabitatWorld) = 200f - live(away.copy(nextWanderAt = t0), world, hasRoom = true, seconds = 1).first.position.x
+        // 60 steps of 16 ms at 90 dp a second, less the step in which it sets off.
+        assertThat(travelled(justFilled)).isWithin(2f).of(85f)
+    }
+
+    @Test
+    fun `sleep and yarn come before a bowl that was just filled`() {
+        val asleep =
+            behavior(state = CatState.Lying, x = anchors.bed.x, y = anchors.bed.y, targetX = anchors.bed.x, targetY = anchors.bed.y)
+        assertThat(live(asleep, justFilled, hasRoom = true, mood = Mood.SLEEPY).first).isEqualTo(asleep)
+        val toy = Position(150f, 40f)
+        val (b, _) =
+            live(behavior(), justFilled.copy(toy = toy), hasRoom = true) {
+                it.state != CatState.Idle &&
+                    it.state != CatState.Walking
+            }
+        assertThat(b.state).isEqualTo(CatState.Playing)
+    }
+
+    @Test
+    fun `a cat that wakes up goes to look at the bowl`() {
+        val waking =
+            behavior(state = CatState.Lying, x = anchors.bed.x, y = anchors.bed.y, targetX = anchors.bed.x, targetY = anchors.bed.y)
+        assertThat(live(waking, justFilled, hasRoom = false) { it.state == CatState.Sniffing }.first.state).isEqualTo(CatState.Sniffing)
+    }
 }

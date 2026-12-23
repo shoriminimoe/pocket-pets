@@ -125,4 +125,13 @@ class StatAdjustmentsTest {
         assertThat(afterHideAndSeek(rounds = 3, energy = 31f).energy).isEqualTo(30f)
         assertThat(afterHideAndSeek(rounds = 3, energy = 20f).energy).isEqualTo(20f)
     }
+
+    @Test fun `a cat has room for a meal if none of it would be wasted`() {
+        fun hasRoom(hunger: Float) =
+            pet(level = 50f).let { StatAdjustments.hasRoomForMeal(it.copy(stats = it.stats.copy(hunger = hunger))) }
+        assertThat(hasRoom(0f)).isTrue()
+        assertThat(hasRoom(60f)).isTrue()
+        assertThat(hasRoom(60.5f)).isFalse()
+        assertThat(hasRoom(100f)).isFalse()
+    }
 }

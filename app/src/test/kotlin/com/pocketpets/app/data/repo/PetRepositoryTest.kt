@@ -227,6 +227,31 @@ class PetRepositoryTest {
             assertThat(stats.energy).isEqualTo(77f)
         }
 
+    @Test fun `talking pays five times in ten minutes`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT)
+            val dao = db.petDao()
+            dao.update(dao.getById(id)!!.copy(happiness = 50f))
+            repeat(8) { repo.talk(id) }
+            assertThat(repo.getById(id)!!.stats.happiness).isEqualTo(60f)
+            // Petting has a limit of its own.
+            repo.pet(id)
+            assertThat(repo.getById(id)!!.stats.happiness).isEqualTo(65f)
+        }
+
+    @Test fun `remembers when the player last cared for a pet`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT)
+            val other = repo.adopt("Tom", Species.CAT)
+            assertThat(repo.lastCaredForAt(id)).isNull()
+            repo.feed(id)
+            val fed = clock.now()
+            clock.advanceBy(3 * 60 * 60 * 1000L)
+            repo.runDecayTick(id)
+            repo.pet(other)
+            assertThat(repo.lastCaredForAt(id)).isEqualTo(fed)
+        }
+
     private fun careEventKinds(petId: Long): List<String> =
         db.query("SELECT kind FROM care_events WHERE petId = ? ORDER BY id", arrayOf(petId)).use { cursor ->
             buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }

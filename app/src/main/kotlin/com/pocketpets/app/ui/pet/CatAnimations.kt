@@ -3,6 +3,7 @@ package com.pocketpets.app.ui.pet
 import com.pocketpets.app.R
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Mood
+import com.pocketpets.app.domain.behavior.CatBehaviorRules
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.ui.sprite.Direction
 import com.pocketpets.app.ui.sprite.SpriteAnimation
@@ -16,14 +17,18 @@ import com.pocketpets.app.ui.sprite.SpriteSheet
 class CatAnimationSet internal constructor(
     resId: Int,
 ) {
-    private val sheet = SpriteSheet(resId = resId, frameWidth = 64, frameHeight = 64, rows = 15, cols = 8)
+    private val sheet = SpriteSheet(resId = resId, frameWidth = 64, frameHeight = 64, rows = 16, cols = 8)
 
     val walk = SpriteAnimation(sheet, row = 0, frameCount = 8, frameMs = 90)
+    val trot = walk.copy(frameMs = (walk.frameMs / CatBehaviorRules.TROT).toLong())
 
     /** Mostly breathing, with a blink, an ear flick and a sideways glance. */
     val sit = SpriteAnimation(sheet, row = 4, cells = BREATHE + BREATHE + BLINK + BREATHE + FLICK + BREATHE + BLINK + GLANCE, frameMs = 170)
     val lay = SpriteAnimation(sheet, row = 5, frameCount = 4, frameMs = 520)
     val eat = SpriteAnimation(sheet, row = 6, frameCount = 4, frameMs = 130)
+
+    /** Three sniffs, and then its nose in the air. A little longer than the cat takes, so it never starts again. */
+    val sniff = SpriteAnimation(sheet, row = 15, cells = listOf(0, 1, 2, 1, 2, 1, 2, 0, 3, 3, 4, 4, 3, 3), frameMs = 150)
 
     /** Wiggle, wiggle, pounce, then bat the yarn about. */
     val play = SpriteAnimation(sheet, row = 7, cells = listOf(0, 1, 2, 1, 2, 3, 4, 5, 6, 7, 6, 7, 6, 5), frameMs = 120)
@@ -84,7 +89,8 @@ object CatAnimations {
     /**
      * [loved] is true for a moment after the user pets the cat. [facing] picks the
      * drawing for the hunting poses, which come facing both ways. [moving] is for
-     * a cat coming out of its hiding place, until it has arrived.
+     * a cat coming out of its hiding place, until it has arrived. [trotting] is
+     * for one that is hurrying to its bowl.
      */
     fun forState(
         state: CatState,
@@ -93,11 +99,12 @@ object CatAnimations {
         loved: Boolean = false,
         facing: Direction = Direction.SOUTH,
         moving: Boolean = false,
+        trotting: Boolean = false,
     ): SpriteAnimation {
         val set = forStage(stage)
         return when (state) {
             CatState.Walking -> {
-                set.walk
+                if (trotting) set.trot else set.walk
             }
 
             CatState.Lying -> {
@@ -106,6 +113,10 @@ object CatAnimations {
 
             CatState.Eating -> {
                 set.eat
+            }
+
+            CatState.Sniffing -> {
+                set.sniff
             }
 
             CatState.Playing -> {

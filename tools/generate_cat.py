@@ -20,6 +20,7 @@ sheet of 64x64 cells with the feet on y=60. Rows (see CatAnimations.kt):
     12    run east                           8 frames
     13    play, facing west                  8 frames, as row 7
     14    worn out: flopped on its side      4 frames
+    15    sniff, facing west: 0-2 sniffing, 3-4 nose in the air
 
 Also writes tell_baby.png, tell_juvenile.png and tell_adult.png: 3 rows of 4
 cells of 32x32 with what shows of a cat that is hiding. See tells().
@@ -36,7 +37,7 @@ from pixelart import CREAM, GREEN, INK, ORANGE, PINK, STRIPE, WHITE, Canvas, bez
 
 CELL = 64
 COLS = 8
-ROWS = 15
+ROWS = 16
 GROUND = 59.5
 TAU = math.tau
 
@@ -357,8 +358,20 @@ def sleep(b, breath):
 
 def eat(b, t):
     """Head down in the bowl, facing +x (mirrored to face west)."""
-    c = Canvas(CELL, CELL, 0.5)
     chew = math.sin(TAU * t)
+    return at_bowl(b, chew, dip=chew * 0.9, eyes="happy" if t < 0.5 else "shut", mouth="chew" if chew > 0 else "smile")
+
+
+def sniff(b, i):
+    """A close look at the food, and then it isn't good enough. Facing +x (mirrored to face west)."""
+    if i < 3:
+        return at_bowl(b, (0, 0.5, 1)[i], dip=(-3, -1.2, 0)[i], eyes="open", mouth="smile")
+    # Head up and away, eyes shut.
+    return at_bowl(b, (-0.6, 0.6)[i - 3], dip=-b.head[1] * 0.75, eyes="shut", mouth="frown", back_off=b.head[0] * 0.3)
+
+
+def at_bowl(b, wag, dip, eyes, mouth, back_off=0.0):
+    c = Canvas(CELL, CELL, 0.5)
     cx = 31 - b.head[0] * 0.2
     back, front = cx - b.length / 2, cx + b.length / 2
     by = GROUND - b.leg * 0.85 - b.body * 0.7
@@ -366,8 +379,8 @@ def eat(b, t):
     tail(
         c, b,
         bezier((back - b.body * 0.5, by), (back - b.body - b.tail * 0.3, by + 2),
-               (back - b.body - b.tail * 0.42, by - b.tail * 0.4 + chew),
-               (back - b.body - b.tail * 0.1 + chew * 1.6, by - b.tail * 0.62)),
+               (back - b.body - b.tail * 0.42, by - b.tail * 0.4 + wag),
+               (back - b.body - b.tail * 0.1 + wag * 1.6, by - b.tail * 0.62)),
         line=None,
     )  # fmt: skip
     leg(c, b, back + 2.4, by, back + 3, GROUND - 0.6, far=True)
@@ -378,9 +391,8 @@ def eat(b, t):
     c.fill(c.ellipse(back, by + b.body * 0.3, b.body * 0.75, b.body * 0.8), ORANGE, line=SEAM)
     leg(c, b, back - 0.6, by + b.body * 0.5, back, GROUND)
     leg(c, b, front - 0.6, low, front + 0.6, GROUND)
-    hy = GROUND - b.head[1] * 1.12 + chew * 0.9
-    head(c, b, front + b.head[0] * 0.72, hy, eyes="happy" if t < 0.5 else "shut",
-         mouth="chew" if chew > 0 else "smile", turn=b.head[0] * 0.24)  # fmt: skip
+    hy = GROUND - b.head[1] * 1.12 + dip
+    head(c, b, front + b.head[0] * 0.72 - back_off, hy, eyes=eyes, mouth=mouth, turn=b.head[0] * 0.24)
     c.outline()
     return c
 
@@ -487,6 +499,7 @@ def sheet(b: Build) -> Canvas:
     put(12, [run_side(b, t) for t in eight])
     put(13, [mirror(play(b, i, light=0.5)) for i in range(8)])
     put(14, [worn_out(b, breath[i], "meow" if i in (1, 2) else "smile") for i in range(4)])
+    put(15, [mirror(sniff(b, i)) for i in range(5)])
     return out
 
 

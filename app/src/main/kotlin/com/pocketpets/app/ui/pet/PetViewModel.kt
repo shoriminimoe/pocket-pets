@@ -6,6 +6,7 @@ import com.pocketpets.app.data.repo.PetRepo
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.Pet
+import com.pocketpets.app.domain.StatAdjustments
 import com.pocketpets.app.domain.StatDecay
 import com.pocketpets.app.domain.TimeOfDay
 import com.pocketpets.app.domain.behavior.Anchors
@@ -21,8 +22,10 @@ import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.behavior.Round
 import com.pocketpets.app.domain.behavior.RoundEnd
+import com.pocketpets.app.domain.speech.Occasion
 import com.pocketpets.app.domain.speech.Phrase
 import com.pocketpets.app.domain.speech.SpeechBank
+import com.pocketpets.app.domain.speech.pick
 import com.pocketpets.app.sound.SoundCue
 import com.pocketpets.app.sound.SoundCues
 import com.pocketpets.app.util.alongside
@@ -30,6 +33,7 @@ import com.pocketpets.app.util.ticker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,12 +42,16 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlin.random.Random
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 data class PetUiState(
     val pet: Pet? = null,
@@ -80,11 +88,24 @@ class PetViewModel(
     private var habitat: Habitat? = null
 
     private val currentMood = MutableStateFlow(Mood.IDLE)
+    private val petWithRoom = MutableStateFlow<Long?>(null)
     private val currentPhrase = MutableStateFlow<Phrase?>(null)
+
+    /** The last thing any cat said, so that it isn't said twice in a row. */
+    private var lastPhrase: Phrase? = null
+
+    /** Something that was just done for a pet, which it will talk about for a while. */
+    private class News(
+        val petId: Long,
+        val occasion: Occasion,
+        val at: Instant,
+    )
+
+    private var news: News? = null
     private val _world: MutableStateFlow<HabitatWorld> = MutableStateFlow(HabitatWorld())
     val world: StateFlow<HabitatWorld> = _world.asStateFlow()
 
-    private val engine = BehaviorEngine(currentMood, _world, clock, rng, onRoundOver = ::onRoundOver, onHideOver = ::onHideOver)
+    private val engine = BehaviorEngine(currentMood, _world, clock, rng, petWithRoom, ::onRoundOver, ::onHideOver)
 
     /**
      * The cat's behaviour, without setting it in motion. `internal` and mutable
@@ -115,7 +136,10 @@ class PetViewModel(
                 stage = ticked?.let { GrowthStage.fromAge(it.bornAt, now) } ?: GrowthStage.BABY,
                 timeOfDay = TimeOfDay.from(now, zone),
             )
-        }.onEach { currentMood.value = it.mood }
+        }.onEach {
+            currentMood.value = it.mood
+            petWithRoom.value = it.pet?.takeIf(StatAdjustments::hasRoomForMeal)?.id
+        }
 
     /**
      * What the screen shows. Everything that only matters while someone is
@@ -130,18 +154,24 @@ class PetViewModel(
             launch { chatterWhenIdle() }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), PetUiState())
 
+    /** Answers to taps. Lost if nobody is listening, so that none are heard later. */
+    private val answers = MutableSharedFlow<SoundCue>(extraBufferCapacity = 4)
+
     /**
      * What to play as things happen, for a screen that is showing [state]. Like
      * [behaviorFlow], it doesn't set the cat in motion.
      */
     val sounds: Flow<SoundCue> =
-        flow {
-            var before: CatBehavior? = null
-            behaviorFlow.collect { after ->
-                before?.let { SoundCues.between(it, after, state.value.stage) }?.forEach { emit(it) }
-                before = after
-            }
-        }
+        merge(
+            answers,
+            flow {
+                var before: CatBehavior? = null
+                behaviorFlow.collect { after ->
+                    before?.let { SoundCues.between(it, after, state.value.stage) }?.forEach { emit(it) }
+                    before = after
+                }
+            },
+        )
 
     init {
         // Persist-and-restore the per-pet environment whenever the active pet
@@ -177,13 +207,24 @@ class PetViewModel(
                 if (before != null && before.petId == current.petId && before.state != current.state) {
                     when {
                         current.state == CatState.Eating -> {
-                            _world.value = _world.value.copy(bowlFilled = false)
-                            withActive { repo.feed(it) }
+                            _world.value = _world.value.copy(bowlFilled = false, bowlJustFilled = false)
+                            withActive {
+                                news = News(it, Occasion.Fed, clock.now())
+                                repo.feed(it)
+                            }
                             persistEnvironment()
                         }
 
                         current.state == CatState.Playing -> {
                             withActive { repo.pet(it) }
+                        }
+
+                        current.state == CatState.Sniffing -> {
+                            _world.value = _world.value.copy(bowlJustFilled = false)
+                        }
+
+                        before.state == CatState.Sniffing && current.state == CatState.Idle -> {
+                            say(speech.on(Occasion.FullUp))
                         }
 
                         before.state == CatState.Playing && current.state == CatState.Idle -> {
@@ -207,7 +248,7 @@ class PetViewModel(
             delay(120_000L)
             val st = state.value
             if (st.pet != null && currentPhrase.value == null && !isPlaying) {
-                currentPhrase.value = speech.random(st.mood, rng)
+                say(speech.forMood(st.mood))
             }
         }
     }
@@ -289,7 +330,7 @@ class PetViewModel(
     }
 
     /**
-     * Records a bowl drag in the world state; a hungry cat follows it (see
+     * Records a bowl drag in the world state; a cat that wants its food follows it (see
      * `CatBehaviorRules.bowlAnchor`).
      *
      * Deliberately does NOT persist: Compose's drag gesture fires this once
@@ -307,20 +348,42 @@ class PetViewModel(
         persistEnvironment()
     }
 
-    fun talk() =
+    /** The player taps the cat, and it answers, unless they are in the middle of a game. */
+    fun talk() {
+        if (isPlaying) return
         withActive { id ->
-            val mood = state.value.mood
-            val phrase = speech.random(mood, rng)
-            currentPhrase.value = phrase
+            val occasion = occasionFor(id)
+            // Looking that up can take a moment.
+            val now = state.value
+            if (isPlaying || now.pet?.id != id) return@withActive
+            say(occasion?.let(speech::on) ?: speech.forMood(now.mood))
+            answers.tryEmit(SoundCues.answer(now.stage))
             repo.talk(id)
         }
+    }
+
+    /** What the active pet, [id], has to talk about besides its mood. */
+    private suspend fun occasionFor(id: Long): Occasion? {
+        if (behaviorFlow.value.state == CatState.Lying) return Occasion.Asleep
+        val now = clock.now()
+        news?.takeIf { it.petId == id && now - it.at < NEWS_LASTS }?.let { return it.occasion }
+        // Nothing on record: it is new, or it has been a very long time.
+        val lastCare = repo.lastCaredForAt(id) ?: state.value.pet?.bornAt ?: return null
+        return Occasion.LeftAlone.takeIf { now - lastCare >= LONELY_AFTER }
+    }
+
+    private fun say(lines: List<Phrase>) {
+        val phrase = lines.pick(lastPhrase, rng)
+        lastPhrase = phrase
+        currentPhrase.value = phrase
+    }
 
     fun dismissPhrase() {
         currentPhrase.value = null
     }
 
     fun onFoodDroppedOnBowl() {
-        _world.value = _world.value.copy(bowlFilled = true)
+        _world.value = _world.value.copy(bowlFilled = true, bowlJustFilled = true)
         persistEnvironment()
     }
 
@@ -333,7 +396,11 @@ class PetViewModel(
         persistEnvironment()
     }
 
-    fun onBrushDroppedOnCat() = withActive { repo.groom(it) }
+    fun onBrushDroppedOnCat() =
+        withActive {
+            news = News(it, Occasion.Brushed, clock.now())
+            repo.groom(it)
+        }
 
     /** Petting, which a cat has no time for while it is playing. */
     fun onCatHeld() {
@@ -359,7 +426,7 @@ class PetViewModel(
     private fun onHideOver(game: HideResult) {
         scope.launch { repo.hideAndSeek(game.petId, game.rounds) }
         if (!game.interrupted && game.petId == state.value.pet?.id) {
-            currentPhrase.value = speech.afterHiding(game.foundFirstTry).random(rng)
+            say(speech.afterHiding(game.foundFirstTry))
         }
     }
 
@@ -378,12 +445,18 @@ class PetViewModel(
     private fun onRoundOver(round: Round) {
         scope.launch { repo.play(round.petId, round.leaps) }
         if (round.end != RoundEnd.Interrupted && round.petId == state.value.pet?.id) {
-            currentPhrase.value = speech.afterPlay(caught = round.catches > 0).random(rng)
+            say(speech.afterPlay(caught = round.catches > 0))
         }
     }
 
     private fun withActive(block: suspend (Long) -> Unit) {
         val id = state.value.pet?.id ?: return
         scope.launch { block(id) }
+    }
+
+    private companion object {
+        /** How long a cat goes on about its meal or its fur. */
+        val NEWS_LASTS = 2.minutes
+        val LONELY_AFTER = 8.hours
     }
 }
