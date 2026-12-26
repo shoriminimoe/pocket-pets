@@ -117,6 +117,8 @@ class PetViewModel(
     private val _world: MutableStateFlow<HabitatWorld> = MutableStateFlow(HabitatWorld())
     val world: StateFlow<HabitatWorld> = _world.asStateFlow()
 
+    private val surprise: Waiting? get() = _world.value.surprise
+
     /** One look or change at a time, in order, so that what was just sorted out can't come back. */
     private val surprises = Mutex()
 
@@ -243,7 +245,7 @@ class PetViewModel(
                 val before = prev
                 // The player's eyes are shut, and somebody has put the plant back up.
                 val eyesShut = (current.hide?.pawsteps ?: 0) > 0
-                if (eyesShut && _world.value.surprise?.kind == Surprise.Plant) forgetSurprise()
+                if (eyesShut && surprise?.kind == Surprise.Plant) forgetSurprise()
                 if (before != null && before.petId == current.petId && before.state != current.state) {
                     when {
                         current.state == CatState.Eating -> {
@@ -287,10 +289,7 @@ class PetViewModel(
         while (true) {
             delay(120_000L)
             val st = state.value
-            val isStuck =
-                _world.value.surprise
-                    ?.kind
-                    ?.holdsCat == true
+            val isStuck = surprise?.kind?.holdsCat == true
             if (st.pet != null && currentPhrase.value == null && !isPlaying && !isStuck) {
                 say(speech.forMood(st.mood))
             }
@@ -474,10 +473,7 @@ class PetViewModel(
     fun onHidingPlaceTapped(place: HidingPlace) {
         if (behaviorFlow.value.hide != null) {
             engine.guess(place)
-        } else if (_world.value.surprise
-                ?.kind
-                ?.place == place
-        ) {
+        } else if (surprise?.kind?.place == place) {
             onSurpriseTapped()
         } else {
             freeCat()
@@ -579,10 +575,10 @@ class PetViewModel(
     private suspend fun look() =
         surprises.withLock {
             val id = lastActivePetId ?: return@withLock
-            val before = _world.value.surprise
+            val before = surprise
             val waiting = repo.comeBack(id)
             // By now it may have been sorted out, or another pet may be here.
-            if (id != lastActivePetId || _world.value.surprise !== before || waiting == before?.copy(taps = 0)) return@withLock
+            if (id != lastActivePetId || surprise !== before || waiting == before?.copy(taps = 0)) return@withLock
             _world.value = _world.value.copy(surprise = waiting)
             if (waiting != null && waiting.kind != before?.kind) {
                 dismissPhrase()
@@ -593,7 +589,7 @@ class PetViewModel(
     /** The player taps the gift, the cat in its bowl, the plant or the curtain. */
     fun onSurpriseTapped() {
         val id = lastActivePetId ?: return
-        val surprise = _world.value.surprise ?: return
+        val surprise = surprise ?: return
         if (isPlaying) return
         if (surprise.kind == Surprise.Curtain) {
             actionSounds.tryEmit(SoundCue(Sound.Rustle))
@@ -623,10 +619,7 @@ class PetViewModel(
 
     /** The cat has something better to do than being stuck. */
     private fun freeCat() {
-        if (_world.value.surprise
-                ?.kind
-                ?.holdsCat == true
-        ) {
+        if (surprise?.kind?.holdsCat == true) {
             forgetSurprise()
         }
         engine.letCatGo()
