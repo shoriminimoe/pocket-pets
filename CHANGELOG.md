@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.10.0](https://github.com/shoriminimoe/pocket-pets/compare/v0.9.1...v0.10.0) (2026-12-26)
+
+
+### Features
+
+* add the rules of fishing in the pond ([ec9b558](https://github.com/shoriminimoe/pocket-pets/commit/ec9b55863af51fbc66df87a662e4381654198637))
+* draw the fish, their shadows, a splash and a wet cat ([33f13ae](https://github.com/shoriminimoe/pocket-pets/commit/33f13aee82c09288a04036b97eb964d77df859e1))
+* fish in the pond ([d7e7fcc](https://github.com/shoriminimoe/pocket-pets/commit/d7e7fcc523f7e2981e17c74fc1c255f4b59673fb))
+* give the park its own sounds ([3f4213f](https://github.com/shoriminimoe/pocket-pets/commit/3f4213fffc36b48bfcf1fc1cccb31fdf106664b0))
+* save what the cat caught, and let fishing be heard ([c723c0f](https://github.com/shoriminimoe/pocket-pets/commit/c723c0fcec4d889d9de591894ece18c9535300f6))
+
+
+### Bug Fixes
+
+* ignore hasty taps at the pond, and look at the cat while it fishes ([fcaa369](https://github.com/shoriminimoe/pocket-pets/commit/fcaa369d375b204d4e9699cffe3dcaca0f758452))
+
 ## [0.9.1](https://github.com/shoriminimoe/pocket-pets/compare/v0.9.0...v0.9.1) (2026-12-23)
 
 
