@@ -151,6 +151,9 @@ class ParkViewModel(
 
     fun point(spot: Spot) = engine.point(spot)
 
+    /** The cat's one try at whatever is in front of it. */
+    fun swipe() = engine.swipe()
+
     /** Lets the cat keep what it has, or [swap] it for what it has just found. */
     fun choose(swap: Boolean) = engine.choose(swap)
 

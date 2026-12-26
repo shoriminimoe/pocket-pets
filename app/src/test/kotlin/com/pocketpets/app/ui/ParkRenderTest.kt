@@ -5,7 +5,9 @@ import com.pocketpets.app.domain.TimeOfDay
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.park.Distraction
 import com.pocketpets.app.domain.park.Find
+import com.pocketpets.app.domain.park.Fishing
 import com.pocketpets.app.domain.park.ParkMap
+import com.pocketpets.app.domain.park.Shadow
 import com.pocketpets.app.domain.park.Spot
 import com.pocketpets.app.domain.park.Walk
 import com.pocketpets.app.domain.park.WalkState
@@ -94,4 +96,45 @@ class ParkRenderTest : ScreenTest() {
         val choosing = walk(ParkMap.stand.getValue(Spot.Bench), WalkState.Choosing, carrying = Find.Feather)
         scene("park_choosing", choosing.copy(offered = Find.Marble))
     }
+
+    private fun fishing(
+        state: WalkState,
+        elapsed: Float,
+        swipedAt: Float? = null,
+        caught: Shadow? = null,
+        carrying: Find? = null,
+        offered: Find? = null,
+    ) = walk(ParkMap.stand.getValue(Spot.Pond), state, Direction.EAST, carrying).copy(
+        target = Spot.Pond,
+        offered = offered,
+        fishing = Fishing(shoal, elapsed, swipedAt, caught),
+    )
+
+    private val shoal = listOf(Shadow(2f, null), Shadow(3f, Find.Koi), Shadow(5f, null))
+
+    @Test fun `every stage fishes`() {
+        for (stage in GrowthStage.entries) {
+            scene("pond_crouch_$stage", fishing(WalkState.Fishing, 2.2f), stage)
+            scene("pond_miss_$stage", fishing(WalkState.Swiping, 1.4f, swipedAt = 1.1f), stage)
+            scene("pond_wet_$stage", fishing(WalkState.Wet, 2f, swipedAt = 1.1f, carrying = Find.Feather), stage)
+            scene("pond_hit_$stage", fishing(WalkState.Swiping, 2.35f, swipedAt = 2f, caught = shoal[0]), stage)
+            scene("pond_eat_$stage", fishing(WalkState.Eating, 3f, swipedAt = 2f, caught = shoal[0], carrying = Find.Feather), stage)
+            val koi = fishing(WalkState.Choosing, 3.6f, swipedAt = 3f, caught = shoal[1], carrying = Find.Feather, offered = Find.Koi)
+            scene("pond_koi_$stage", koi, stage)
+        }
+    }
+
+    @Test fun `shadows show at every time of day`() {
+        for (time in TimeOfDay.entries) scene("pond_shadow_$time", fishing(WalkState.Fishing, 2.7f), time = time)
+    }
+
+    @Test fun `a fish is carried without its bowl`() {
+        for (fish in Find.entries.filter { it.fish }) {
+            scene("pond_carry_$fish", walk(Position(240f, 130f), WalkState.GoingHome, Direction.WEST, fish))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
+    fun `fishing in landscape`() = scene("pond_landscape", fishing(WalkState.Fishing, 2.2f), layout = ParkLayout(800, 360, 1f), scale = 2)
 }

@@ -7,6 +7,17 @@ import com.pocketpets.app.domain.park.Find
 /** Each find is drawn in a cell of this many art pixels, standing on its bottom row. */
 const val FIND_SIZE = 16
 
+/** What it looks like in the cat's mouth: a fish leaves its bowl at home. */
+@get:DrawableRes
+val Find.carriedIcon: Int
+    get() =
+        when (this) {
+            Find.Goldfish -> R.drawable.fish_goldfish
+            Find.Koi -> R.drawable.fish_koi
+            Find.Moonfish -> R.drawable.fish_moonfish
+            else -> icon
+        }
+
 @get:DrawableRes
 val Find.icon: Int
     get() =

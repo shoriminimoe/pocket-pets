@@ -322,7 +322,7 @@ def pond():
             continue
         r = rng.uniform(3, 4.8)
         c.fill(c.ellipse(x, y, r * 1.25, r * 0.85), GREY[1:5], bias=rng.uniform(-0.1, 0.1), line=GREY[0])
-    for x, y, r, bloom in ((54, 22, 7, True), (108, 34, 8, False), (118, 40, 5.5, True), (52, 54, 5.5, False)):
+    for x, y, r, bloom in ((92, 16, 7, True), (108, 34, 8, False), (118, 40, 5.5, True), (97, 60, 5.5, False)):
         c.fill(c.ellipse(x, y + 1, r, r * 0.5), [BLUE[1]])
         c.fill(c.ellipse(x, y, r, r * 0.5), GREEN[2:5], clip=~((c.xs > x) & (abs(c.ys - y) < (c.xs - x) * 0.3)))
         if bloom:
