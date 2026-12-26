@@ -18,6 +18,7 @@ object StatAdjustments {
 
     private const val WALK_ENERGY = 15f
     private const val SEARCH_HAPPINESS = 2f
+    private const val FISH_HUNGER = 15f
 
     /** Below this a cat would rather not go out. */
     private const val MIN_ENERGY_TO_WALK = 40f
@@ -68,11 +69,20 @@ object StatAdjustments {
 
     fun canWalk(pet: Pet): Boolean = pet.stats.energy >= MIN_ENERGY_TO_WALK
 
-    /** One walk in the park, on which the cat searched [searches] places. */
+    /**
+     * One walk in the park, on which the cat searched, or fished, [searches] times
+     * and had [eaten] fish for itself. A fish is a snack: no poop comes of it.
+     */
     fun walk(
         pet: Pet,
         searches: Int,
-    ): Pet = if (searches == 0) pet else pet.raise(happiness = searches * SEARCH_HAPPINESS).tire(WALK_ENERGY)
+        eaten: Int = 0,
+    ): Pet =
+        if (searches == 0) {
+            pet
+        } else {
+            pet.raise(hunger = eaten * FISH_HUNGER, happiness = searches * SEARCH_HAPPINESS).tire(WALK_ENERGY)
+        }
 
     private fun Pet.tire(energy: Float): Pet {
         val left = (stats.energy - energy).coerceAtLeast(minOf(stats.energy, PLAY_MIN_ENERGY))

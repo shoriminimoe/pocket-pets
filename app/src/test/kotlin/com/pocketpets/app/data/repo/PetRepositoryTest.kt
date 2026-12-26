@@ -374,6 +374,17 @@ class PetRepositoryTest {
             assertThat(db.findDao().carried()).isNull()
         }
 
+    @Test fun `fish eaten on a walk are saved with it`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT)
+            val dao = db.petDao()
+            dao.update(dao.getById(id)!!.copy(hunger = 40f))
+            repo.walk(WalkResult(id, searches = 3, find = Find.Koi, eaten = 2))
+            assertThat(careEventKinds(id)).containsExactly("walk")
+            assertThat(repo.getById(id)!!.stats.hunger).isEqualTo(70f)
+            assertThat(finds().map { it.find }).containsExactly("Koi")
+        }
+
     @Test fun `a walk without a search is no care, but its find still counts`() =
         runTest {
             val id = repo.adopt("Whiskers", Species.CAT)

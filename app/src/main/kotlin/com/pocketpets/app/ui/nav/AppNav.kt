@@ -201,10 +201,10 @@ fun AppNav() {
 
 /** Leaves word of a walk for the living room, which is told once, with [takeWalk]. */
 private fun SavedStateHandle.putWalk(walk: WalkResult) {
-    this["walk"] = arrayListOf(walk.petId.toString(), walk.searches.toString(), walk.find?.name.orEmpty())
+    this["walk"] = arrayListOf(walk.petId.toString(), walk.searches.toString(), walk.find?.name.orEmpty(), walk.eaten.toString())
 }
 
 private fun SavedStateHandle.takeWalk(): WalkResult? =
-    remove<ArrayList<String>>("walk")?.let { (petId, searches, find) ->
-        WalkResult(petId.toLong(), searches.toInt(), Find.entries.firstOrNull { it.name == find })
+    remove<ArrayList<String>>("walk")?.let { (petId, searches, find, eaten) ->
+        WalkResult(petId.toLong(), searches.toInt(), Find.entries.firstOrNull { it.name == find }, eaten.toInt())
     }
