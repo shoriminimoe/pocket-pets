@@ -22,6 +22,9 @@ import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.behavior.Round
 import com.pocketpets.app.domain.behavior.RoundEnd
+import com.pocketpets.app.domain.behavior.Surprise
+import com.pocketpets.app.domain.behavior.SurpriseRules
+import com.pocketpets.app.domain.behavior.Waiting
 import com.pocketpets.app.domain.park.Find
 import com.pocketpets.app.domain.park.WalkResult
 import com.pocketpets.app.domain.speech.Occasion
@@ -51,9 +54,12 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.TimeZone
 import kotlin.random.Random
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -111,6 +117,16 @@ class PetViewModel(
     private val _world: MutableStateFlow<HabitatWorld> = MutableStateFlow(HabitatWorld())
     val world: StateFlow<HabitatWorld> = _world.asStateFlow()
 
+    private val surprise: Waiting? get() = _world.value.surprise
+
+    /** One look or change at a time, in order, so that what was just sorted out can't come back. */
+    private val surprises = Mutex()
+
+    private val _opened = MutableStateFlow<Waiting?>(null)
+
+    /** The gift that was just opened, for as long as it can be seen. */
+    val opened: StateFlow<Waiting?> = _opened.asStateFlow()
+
     private val engine = BehaviorEngine(currentMood, _world, clock, rng, petWithRoom, ::onRoundOver, ::onHideOver)
 
     /**
@@ -158,6 +174,7 @@ class PetViewModel(
             pet.copy(activePhrase = phrase, behavior = behavior, world = worldNow)
         }.alongside {
             launch { chatterWhenIdle() }
+            launch { lookEveryMinute() }
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), PetUiState())
 
     /** What the player's own actions sound like. Lost if nobody is listening, so that none are heard later. */
@@ -211,7 +228,8 @@ class PetViewModel(
                         repo.saveEnvironment(oldId, currentEnvironment())
                     }
                     val saved = if (newId != null) repo.getEnvironment(newId) else null
-                    applyEnvironment(newId, saved)
+                    val waiting = newId?.let { surprises.withLock { repo.comeBack(it) } }
+                    applyEnvironment(newId, saved, waiting)
                     lastActivePetId = newId
                 }
         }
@@ -225,6 +243,9 @@ class PetViewModel(
             var prev: CatBehavior? = null
             behaviorFlow.collect { current ->
                 val before = prev
+                // The player's eyes are shut, and somebody has put the plant back up.
+                val eyesShut = (current.hide?.pawsteps ?: 0) > 0
+                if (eyesShut && surprise?.kind == Surprise.Plant) forgetSurprise()
                 if (before != null && before.petId == current.petId && before.state != current.state) {
                     when {
                         current.state == CatState.Eating -> {
@@ -268,7 +289,8 @@ class PetViewModel(
         while (true) {
             delay(120_000L)
             val st = state.value
-            if (st.pet != null && currentPhrase.value == null && !isPlaying) {
+            val isStuck = surprise?.kind?.holdsCat == true
+            if (st.pet != null && currentPhrase.value == null && !isPlaying && !isStuck) {
                 say(speech.forMood(st.mood))
             }
         }
@@ -293,19 +315,23 @@ class PetViewModel(
     private fun applyEnvironment(
         petId: Long?,
         env: PetEnvironment?,
+        waiting: Waiting?,
     ) {
         currentPhrase.value = null
+        _opened.value = null
         engine.load(petId, env)
         _world.value =
             if (env == null) {
-                HabitatWorld()
+                HabitatWorld(surprise = waiting)
             } else {
                 HabitatWorld(
                     bowlFilled = env.bowlFilled,
                     toy = env.toyPosition,
                     bowlPosition = env.bowlPosition,
+                    surprise = waiting,
                 )
             }
+        waiting?.let { engine.stage(it.kind) }
         fitToHabitat()
     }
 
@@ -447,14 +473,18 @@ class PetViewModel(
     fun onHidingPlaceTapped(place: HidingPlace) {
         if (behaviorFlow.value.hide != null) {
             engine.guess(place)
-        } else if (engine.startHiding()) {
-            dismissPhrase()
+        } else if (surprise?.kind?.place == place) {
+            onSurpriseTapped()
+        } else {
+            freeCat()
+            if (engine.startHiding()) dismissPhrase()
         }
     }
 
     /** Anything from the tray is more interesting than hiding. The mouse has [onMousePickedUp]. */
     fun onItemPickedUp() {
         engine.stopHiding()
+        freeCat()
         actionSounds.tryEmit(SoundCue(Sound.Pickup))
     }
 
@@ -468,6 +498,7 @@ class PetViewModel(
 
     /** The player holds the rod with its tip at [rodTip], in the same dp as the cat's position. */
     fun onMousePickedUp(rodTip: Position) {
+        freeCat()
         engine.pickUpMouse(rodTip)
         dismissPhrase()
     }
@@ -501,6 +532,7 @@ class PetViewModel(
             return false
         }
         engine.stopHiding()
+        freeCat()
         dismissPhrase()
         return true
     }
@@ -514,11 +546,7 @@ class PetViewModel(
     fun onHomecoming(walk: WalkResult) {
         if (walk.petId != lastActivePetId) return
         engine.walkIn()
-        _justFound.value = walk.find
-        scope.launch {
-            delay(NEW_FIND_SPARKLES)
-            _justFound.value = null
-        }
+        _justFound.showFor(NEW_FIND_SPARKLES, walk.find)
         val occasion =
             when {
                 walk.find == null -> Occasion.BroughtNothing
@@ -526,6 +554,92 @@ class PetViewModel(
                 else -> Occasion.BroughtHome
             }
         say(speech.on(occasion))
+    }
+
+    /**
+     * The player can see the room again. [state] isn't enough to tell: a phone
+     * that went to sleep at once never got around to stopping it.
+     */
+    fun onShown() {
+        scope.launch { look() }
+    }
+
+    private suspend fun lookEveryMinute() {
+        while (true) {
+            delay(60_000L)
+            look()
+        }
+    }
+
+    /** Sees whether the cat has been up to something, and notes that the player is here. */
+    private suspend fun look() =
+        surprises.withLock {
+            val id = lastActivePetId ?: return@withLock
+            val before = surprise
+            val waiting = repo.comeBack(id)
+            // By now it may have been sorted out, or another pet may be here.
+            if (id != lastActivePetId || surprise !== before || waiting == before?.copy(taps = 0)) return@withLock
+            _world.value = _world.value.copy(surprise = waiting)
+            if (waiting != null && waiting.kind != before?.kind) {
+                dismissPhrase()
+                engine.stage(waiting.kind)
+            }
+        }
+
+    /** The player taps the gift, the cat in its bowl, the plant or the curtain. */
+    fun onSurpriseTapped() {
+        val id = lastActivePetId ?: return
+        val surprise = surprise ?: return
+        if (isPlaying) return
+        if (surprise.kind == Surprise.Curtain) {
+            actionSounds.tryEmit(SoundCue(Sound.Rustle))
+            if (surprise.taps + 1 < SurpriseRules.CURTAIN_TAPS) {
+                _world.value = _world.value.copy(surprise = surprise.copy(taps = surprise.taps + 1))
+                return
+            }
+        }
+        _world.value = _world.value.copy(surprise = null)
+        engine.releaseCat()
+        val occasion =
+            when (surprise.kind) {
+                Surprise.Gift -> if (surprise.gift == null) Occasion.GaveSock else Occasion.GaveFind
+                Surprise.Bowl -> Occasion.WokenInBowl
+                Surprise.Plant -> Occasion.PlantFell
+                Surprise.Curtain -> Occasion.Untangled
+            }
+        if (surprise.kind == Surprise.Gift) {
+            actionSounds.tryEmit(SoundCue(Sound.Rustle))
+            _opened.showFor(OPENED_STAYS, surprise)
+            _justFound.showFor(NEW_FIND_SPARKLES, surprise.gift)
+        }
+        if (surprise.kind == Surprise.Plant) actionSounds.tryEmit(SoundCue(Sound.Thump))
+        say(speech.on(occasion))
+        scope.launch { surprises.withLock { repo.sortOut(id) } }
+    }
+
+    /** The cat has something better to do than being stuck. */
+    private fun freeCat() {
+        if (surprise?.kind?.holdsCat == true) {
+            forgetSurprise()
+        }
+        engine.letCatGo()
+    }
+
+    private fun forgetSurprise() {
+        val id = lastActivePetId ?: return
+        _world.value = _world.value.copy(surprise = null)
+        scope.launch { surprises.withLock { repo.dropSurprise(id) } }
+    }
+
+    private fun <T> MutableStateFlow<T?>.showFor(
+        time: Duration,
+        thing: T?,
+    ) {
+        value = thing
+        scope.launch {
+            delay(time)
+            value = null
+        }
     }
 
     private fun withActive(block: suspend (Long) -> Unit) {
@@ -538,5 +652,6 @@ class PetViewModel(
         val NEWS_LASTS = 2.minutes
         val LONELY_AFTER = 8.hours
         val NEW_FIND_SPARKLES = 3.seconds
+        val OPENED_STAYS = 3.seconds
     }
 }

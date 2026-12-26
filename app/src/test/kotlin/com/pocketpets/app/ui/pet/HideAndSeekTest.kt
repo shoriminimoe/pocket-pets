@@ -63,8 +63,9 @@ class HideAndSeekTest {
         }
     }
 
-    @Test fun `there is no cat to touch while the eyes are shut or it is hidden`() {
-        assertThat(CatState.entries.filterNot { it.canBeTouched }).containsExactly(CatState.Counting, CatState.Hidden)
+    @Test fun `there is no cat to touch while the eyes are shut, or it is hidden or stuck`() {
+        val untouchable = CatState.entries.filterNot { it.canBeTouched }
+        assertThat(untouchable).containsExactly(CatState.Counting, CatState.Hidden, CatState.InBowl, CatState.Tangled)
     }
 
     @Test fun `every half minute another hiding place twinkles for a second`() {

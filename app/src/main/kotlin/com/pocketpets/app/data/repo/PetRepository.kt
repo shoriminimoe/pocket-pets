@@ -6,17 +6,23 @@ import com.pocketpets.app.data.db.CareEventEntity
 import com.pocketpets.app.data.db.PetCareUpdate
 import com.pocketpets.app.data.db.PetEntity
 import com.pocketpets.app.data.db.PetEnvironmentEntity
+import com.pocketpets.app.data.db.SurpriseEntity
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.Species
 import com.pocketpets.app.domain.StatAdjustments
 import com.pocketpets.app.domain.StatDecay
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.PetEnvironment
+import com.pocketpets.app.domain.behavior.Surprise
+import com.pocketpets.app.domain.behavior.SurpriseRules
+import com.pocketpets.app.domain.behavior.Waiting
+import com.pocketpets.app.domain.park.Find
 import com.pocketpets.app.domain.park.WalkResult
 import com.pocketpets.app.util.RateLimiter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
+import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -60,6 +66,20 @@ interface PetRepo {
     /** Records a walk in the park and adds what the cat brought home to the collection. */
     suspend fun walk(result: WalkResult)
 
+    /**
+     * The player is with this pet now. Returns the surprise that waits for them,
+     * maybe a new one if they have been away for long enough. Call it when they
+     * come back and every minute they stay: that is how it knows how long they
+     * were gone.
+     */
+    suspend fun comeBack(id: Long): Waiting?
+
+    /** The player has sorted out the surprise: pays for it, and puts a gift on the shelf. Null if there was none any more. */
+    suspend fun sortOut(id: Long): Waiting?
+
+    /** The surprise is over without the player. */
+    suspend fun dropSurprise(id: Long)
+
     suspend fun runDecayTick(id: Long)
 
     /** When the player last did something for this pet, or null if that was never or too long ago to know. */
@@ -89,10 +109,13 @@ class PetRepository(
     private val db: AppDatabase,
     private val clock: Clock,
     private val zone: TimeZone,
+    private val rng: Random = Random.Default,
 ) : PetRepo {
     private val petDao = db.petDao()
     private val careDao = db.careEventDao()
     private val envDao = db.petEnvironmentDao()
+    private val findDao = db.findDao()
+    private val surpriseDao = db.surpriseDao()
     private val petLimiter = RateLimiter(maxInWindow = 5, window = 10.minutes, clock = clock)
     private val talkLimiter = RateLimiter(maxInWindow = 5, window = 10.minutes, clock = clock)
     private val groomLimiter = RateLimiter(maxInWindow = 3, window = 10.minutes, clock = clock)
@@ -159,9 +182,57 @@ class PetRepository(
     override suspend fun walk(result: WalkResult) =
         db.withTransaction {
             if (result.searches > 0) mutate(result.petId, "walk") { StatAdjustments.walk(it, result.searches, result.eaten) }
-            result.find?.let { db.findDao().bringHome(it.name, result.petId, clock.now()) }
-            Unit
+            result.find?.let { findDao.bringHome(it.name, result.petId, clock.now()) }
+            surpriseDao.seen(result.petId, clock.now())
         }
+
+    override suspend fun comeBack(id: Long): Waiting? =
+        db.withTransaction {
+            if (petDao.getById(id) == null) return@withTransaction null
+            val now = clock.now()
+            val before = surpriseDao.of(id) ?: SurpriseEntity(id, lastSeenAt = now)
+            val waiting = if (before.waiting != null) waitingIn(before) else newSurprise(before, now)
+            surpriseDao.save(
+                if (before.waiting != null || waiting == null) {
+                    before.copy(lastSeenAt = now)
+                } else {
+                    SurpriseEntity(id, now, waiting.kind.name, waiting.gift?.name, last = waiting.kind.name)
+                },
+            )
+            waiting
+        }
+
+    private suspend fun newSurprise(
+        before: SurpriseEntity,
+        now: Instant,
+    ): Waiting? =
+        SurpriseRules.onReturn(
+            away = now - before.lastSeenAt,
+            last = surpriseNamed(before.last),
+            bowlIsEmpty = envDao.getByPetId(before.petId)?.bowlFilled != true,
+            owned = findDao.names().let { names -> Find.entries.filter { it.name in names }.toSet() },
+            rng = rng,
+        )
+
+    /** A gift that has turned up somewhere else in the meantime is a sock now. */
+    private suspend fun waitingIn(saved: SurpriseEntity): Waiting? {
+        val kind = surpriseNamed(saved.waiting) ?: return null
+        val gift = Find.entries.firstOrNull { it.name == saved.gift }
+        return Waiting(kind, gift?.takeIf { it.name !in findDao.names() })
+    }
+
+    private fun surpriseNamed(name: String?): Surprise? = Surprise.entries.firstOrNull { it.name == name }
+
+    override suspend fun sortOut(id: Long): Waiting? =
+        db.withTransaction {
+            val waiting = surpriseDao.of(id)?.let { waitingIn(it) } ?: return@withTransaction null
+            surpriseDao.clear(id)
+            waiting.gift?.let { findDao.add(it.name, id, clock.now()) }
+            mutate(id, "surprise", StatAdjustments::sortOut)
+            waiting
+        }
+
+    override suspend fun dropSurprise(id: Long) = surpriseDao.clear(id)
 
     override suspend fun runDecayTick(id: Long) {
         mutate(id, "auto_tick") { it }

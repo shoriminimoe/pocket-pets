@@ -179,16 +179,21 @@ private const val HINT_EVERY = 30
 private const val HINT_AT = 3
 
 /** False while the cat is out of sight, when even a screen reader mustn't find it. */
-val CatState.canBeTouched: Boolean get() = this != CatState.Counting && this != CatState.Hidden
+val CatState.canBeTouched: Boolean get() = this !in UNTOUCHABLE
 
-/** What the player taps to start a game and to look for the cat. */
+/** Out of sight, or stuck, when a tap on the cat is a tap on what it is stuck in. */
+private val UNTOUCHABLE = setOf(CatState.Counting, CatState.Hidden, CatState.InBowl, CatState.Tangled)
+
+/** What the player taps to start a game and to look for the cat. [closed] is out of order. */
 @Composable
 fun HidingTargets(
     layout: HabitatLayout,
     isPlaying: Boolean,
+    closed: HidingPlace?,
     onTap: (HidingPlace) -> Unit,
 ) {
     for ((place, target) in layout.hidingTargets) {
+        if (place == closed && !isPlaying) continue
         Box(
             Modifier
                 // During a game nothing else is worth tapping, so not even the bowl gets in the way.

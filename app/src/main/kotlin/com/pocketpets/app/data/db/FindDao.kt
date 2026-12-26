@@ -51,15 +51,25 @@ interface FindDao {
     @Query("DELETE FROM carried_find")
     suspend fun dropCarried()
 
-    /** Adds a find to the collection, on the shelf if there is room. The cat has nothing in its mouth after that. */
+    /** Adds a find to the collection, on the shelf if there is room. */
     @Transaction
-    suspend fun bringHome(
+    suspend fun add(
         find: String,
         petId: Long,
         at: Instant,
     ) {
         val taken = takenPlaces()
         insert(FindEntity(find, petId, at, shelf = (0 until SHELF_PLACES).firstOrNull { it !in taken }))
+    }
+
+    /** [add]s what a cat was carrying. It has nothing in its mouth after that. */
+    @Transaction
+    suspend fun bringHome(
+        find: String,
+        petId: Long,
+        at: Instant,
+    ) {
+        add(find, petId, at)
         dropCarried()
     }
 

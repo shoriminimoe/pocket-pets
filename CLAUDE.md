@@ -36,7 +36,7 @@ uv run tools/generate_sounds.py    # res/raw/*.wav
 - **`tools/generate_cat.py`** is a small rig: every pose is built from the same parts and the stages differ only by the proportions in `STAGES`. The sheet's row layout is documented there and mirrored in `CatAnimations.kt`.
 - The committed PNGs and WAVs are the runtime source of truth; edit the scripts and re-run rather than editing them. A new sound also needs an entry in `sound/Sound.kt`, and a person to listen to it.
 
-`ScreenRenderTest`, `ShelfRenderTest`, `ParkRenderTest` and the others based on `ScreenTest` draw every screen with real graphics on the JVM and save the pictures to `app/build/screenshots/`. Look at them after any visual change.
+`ScreenRenderTest`, `SurpriseRenderTest`, `ShelfRenderTest`, `ParkRenderTest` and the others based on `ScreenTest` draw every screen with real graphics on the JVM and save the pictures to `app/build/screenshots/`. Look at them after any visual change.
 
 ## Architecture
 
@@ -57,7 +57,7 @@ The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-0
 1. `PetViewModel` calls it inside `petNow`, a `combine(repo.observeActive(), ticker(60s))` flow, so the UI shows always-current stats without writing to the DB on every UI tick (recompute-on-read). `state` then adds the phrase, cat behavior and world, which can change 60 times a second: keep anything worked out from the time in `petNow`. The cat's movement and idle chatter run inside `state`, so everything stops 5 s after the screen goes away. Never collect `state` inside the ViewModel: that keeps everything running in the background. The movement loop belongs to `BehaviorEngine`, which only runs while its `behavior` flow is collected; read `behaviorFlow` to see the cat without setting it in motion.
 2. `PetCareWorker` calls it via `PetRepository.runDecayTick()` every 30 min so background notifications are based on current state.
 
-Care actions (`feed`, `clean`, `pet`, `talk`, `groom`, `play`, `hideAndSeek`, `walk`) all flow through `PetRepository.mutate()`, which runs `StatDecay.tick` first to bring the pet up-to-date, then applies the action, then writes once and records the care event, all in one database transaction so the UI and the worker can't overwrite each other. Don't bypass this — it's the only path that keeps `lastTickAt` consistent.
+Care actions (`feed`, `clean`, `pet`, `talk`, `groom`, `play`, `hideAndSeek`, `walk`, `sortOut`) all flow through `PetRepository.mutate()`, which runs `StatDecay.tick` first to bring the pet up-to-date, then applies the action, then writes once and records the care event, all in one database transaction so the UI and the worker can't overwrite each other. Don't bypass this — it's the only path that keeps `lastTickAt` consistent.
 
 ### Talking and eating
 
@@ -88,6 +88,16 @@ Tapping any hiding place starts a game: `CatBehavior.hide` is set, and `CatBehav
 - A wrong guess shows where the cat was, and then it moves to another place (`sneaksAt`). Guesses don't count until it has moved (`HideRules.canLook`). The third in a round is a win for the cat.
 - A hidden cat isn't drawn. `HideAndSeek.kt` draws what gives it away (`tell_*.png`), just behind the furniture.
 - Only one game at a time: anything picked up from the tray ends hide and seek first.
+
+### Surprises
+
+After 3 hours away, 1 return in 4 finds the cat up to something: a gift, asleep in its bowl, the plant on its side, or tangled in the left curtain. When, which and what is in the gift is all in `SurpriseRules`, and depends only on the constants there.
+
+- `PetRepo.comeBack(id)` both notes that the player is here and rolls for a surprise. It is called when a pet loads, on `PetViewModel.onShown` and every minute on screen, so "last seen" survives Android killing the app. `walk` notes it too. The worker has no part in it.
+- What waits is saved per pet in `surprises`, and shown from `HabitatWorld.surprise`. `sortOut` pays, shelves the gift and clears it in one transaction; `dropSurprise` clears it unpaid. In the ViewModel, all three go through one `Mutex`, so that what was just sorted out can't come back.
+- A cat in the bowl or curtain (`Surprise.holdsCat`) stays there until it is freed. Anything new that the player can do with the cat has to call `freeCat` first.
+- The bowl is part of the drawing of the cat in it, which is placed by the bowl, not by the cat's `position`.
+- `Surprise`s are saved by name, so don't rename one.
 
 ### The park
 

@@ -31,9 +31,13 @@ object CatEffects {
             CatState.Hidden,
             CatState.StrollingOut,
             CatState.Sniffing,
+            CatState.Woken,
+            CatState.Stretching,
+            CatState.Tangled,
+            CatState.TumbledOut,
         )
 
-    private val SINGING = setOf(CatState.Playing, CatState.Caught, CatState.Found)
+    private val SINGING = setOf(CatState.Playing, CatState.Caught, CatState.Found, CatState.Innocent)
 
     fun particles(
         state: CatState,
@@ -46,9 +50,11 @@ object CatEffects {
         return when {
             state in BUSY -> emptyList()
             state == CatState.WornOut -> forMood(Mood.HAPPY, frame, top)
+            state == CatState.InBowl -> forMood(Mood.SLEEPY, frame, top)
             loved -> List(5) { i -> rising(R.drawable.fx_heart, frame, i * 5, 24, 12 + (i * 19) % 36, top + 6) }
             state == CatState.Eating -> crumbs(frame)
             state == CatState.Won -> List(3) { i -> rising(R.drawable.fx_note, frame, i * 9, 26, 10 + i * 18, top + 4 + i % 2 * 5) }
+            state == CatState.Proud -> forMood(Mood.HAPPY, frame, top)
             state in SINGING -> listOf(rising(R.drawable.fx_note, frame, 0, 26, 14, top + 4))
             else -> forMood(mood, frame, top)
         }

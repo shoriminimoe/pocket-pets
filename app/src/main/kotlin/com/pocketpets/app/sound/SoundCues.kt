@@ -64,6 +64,8 @@ object SoundCues {
             CatState.Caught -> listOf(Sound.Squeak, Sound.Trill)
             CatState.Hidden -> listOf(Sound.Giggle)
             CatState.Found, CatState.Won -> listOf(Sound.Trill)
+            CatState.Woken -> listOf(Sound.Meow)
+            CatState.TumbledOut -> listOf(Sound.Thump, Sound.Meow)
             else -> emptyList()
         }
 

@@ -8,6 +8,7 @@ import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.domain.behavior.HuntRules
 import com.pocketpets.app.domain.behavior.Hunter
 import com.pocketpets.app.domain.behavior.Position
+import com.pocketpets.app.domain.behavior.Surprise
 import com.pocketpets.app.ui.inventory.DpRect
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -65,6 +66,18 @@ class HabitatLayout(
     /** Where the bowl is until someone drags it. */
     val defaultBowl = ArtPoint(10, floorBottom - 42)
 
+    /** On the rug, away from where poops can be. */
+    private val gift = ArtPoint(minOf(rug.x + 50, bed.x - GIFT_WIDTH), minOf(rug.y + 4, floorBottom - 72))
+
+    /** The plant on its side, with the pot still by the wall. */
+    val fallenPlant = ArtPoint(plant.x, floorTop - 30)
+
+    /** The left curtain with the cat in it. It covers the window's own drape and tie. */
+    val tangledCurtain = ArtPoint(window.x - 15, window.y + 11)
+
+    /** Where the tail of the cat in the curtain sticks out. */
+    val tangledTail = ArtPoint(window.x + 30, floorTop - 30)
+
     /** Cell column of the cat's mouth while eating, per stage. */
     private val mouthX =
         when (stage) {
@@ -112,6 +125,9 @@ class HabitatLayout(
             bowl = catBounds.clamp(Position(dp(defaultBowl.x + bowlReach.x), dp(defaultBowl.y + bowlReach.y))),
             bowlReach = Position(dp(bowlReach.x), dp(bowlReach.y)),
             hidingSpots = HidingPlace.entries.associateWith(::hidingSpot),
+            inBowl = Position(dp(CAT_IN_BOWL.x), dp(CAT_IN_BOWL.y)),
+            besideGift = catBounds.clamp(Position(dp(gift.x - 46), dp(gift.y - 44))),
+            besidePlant = catBounds.clamp(Position(dp(plant.x + 70), dp(floorTop - 6))),
         )
 
     /** What to tap to look in each hiding place. */
@@ -139,6 +155,42 @@ class HabitatLayout(
     val defaultBowlPosition = Position(dp(defaultBowl.x), dp(defaultBowl.y))
 
     fun bowlRect(bowl: ArtPoint): DpRect = DpRect(dp(bowl.x), dp(bowl.y), dp(bowl.x + BOWL_WIDTH), dp(bowl.y + BOWL_HEIGHT))
+
+    /** On one side of the cat, or on the other if the [bowl] is there. */
+    fun giftAt(bowl: ArtPoint): ArtPoint {
+        val isInTheWay =
+            bowl.x < gift.x + GIFT_WIDTH && gift.x < bowl.x + BOWL_WIDTH && bowl.y < gift.y + GIFT_HEIGHT && gift.y < bowl.y + BOWL_HEIGHT
+        return if (isInTheWay) ArtPoint((gift.x - 64).coerceAtLeast(0), gift.y) else gift
+    }
+
+    /** The cell of a cat asleep in its [bowl]. The left edge can be off screen, though the cat isn't. */
+    fun catInBowl(bowl: ArtPoint): ArtPoint = ArtPoint(bowl.x + CAT_IN_BOWL.x, bowl.y + CAT_IN_BOWL.y)
+
+    /** What to tap to sort out a surprise. */
+    fun surpriseTarget(
+        kind: Surprise,
+        bowl: ArtPoint,
+    ): DpRect =
+        when (kind) {
+            Surprise.Gift -> fingerTarget(giftAt(bowl), GIFT_WIDTH, GIFT_HEIGHT)
+            Surprise.Bowl -> fingerTarget(ArtPoint(bowl.x - 6, bowl.y - 28), BOWL_WIDTH + 12, BOWL_HEIGHT + 28)
+            Surprise.Plant -> fingerTarget(fallenPlant, FALLEN_WIDTH, FALLEN_HEIGHT)
+            Surprise.Curtain -> fingerTarget(ArtPoint(tangledCurtain.x, floorTop - 56), TANGLED_WIDTH + 12, 60)
+        }
+
+    /** At least as big as a finger, and on the wall or the floor. */
+    private fun fingerTarget(
+        at: ArtPoint,
+        artWidth: Int,
+        artHeight: Int,
+    ): DpRect {
+        val finger = ceil(MIN_TARGET_DP / dpPerArt).toInt()
+        val across = maxOf(artWidth, finger)
+        val down = maxOf(artHeight, finger)
+        val left = (at.x + (artWidth - across) / 2).coerceIn(0, width - across)
+        val top = (at.y + (artHeight - down) / 2).coerceIn(0, floorBottom - down)
+        return DpRect(dp(left), dp(top), dp(left + across), dp(top + down))
+    }
 
     fun catRect(cat: Position): DpRect = DpRect(cat.x, cat.y, cat.x + dp(CELL), cat.y + dp(CELL))
 
@@ -261,6 +313,13 @@ class HabitatLayout(
         /** Row of the bowl that touches the floor, for depth sorting. */
         const val BOWL_BASELINE = 19
         const val POOP_WIDTH = 20
+        const val GIFT_WIDTH = 36
+        const val GIFT_HEIGHT = 22
+        const val FALLEN_WIDTH = 80
+        const val FALLEN_HEIGHT = 50
+
+        /** From the bowl's corner to that of the cell with the cat in it, which shows the bowl too. */
+        private val CAT_IN_BOWL = ArtPoint(-16, -40)
         const val YARN_SIZE = 18
         private const val WINDOW_WIDTH = 80
         private const val CURTAIN_WIDTH = 36

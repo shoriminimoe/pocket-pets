@@ -2,11 +2,12 @@ package com.pocketpets.app.domain.behavior
 
 /**
  * Behavioural state of the cat. The state machine is implemented in
- * [CatBehaviorRules.tick], in [HuntRules] from [Alert] on, and in [HideRules]
- * from [Counting] on.
+ * [CatBehaviorRules.tick], in [HuntRules] from [Alert] on, in [HideRules]
+ * from [Counting] on, and in [SurpriseRules] from [Proud] on.
  *
- * [momentary] states end by themselves, at [CatBehavior.stateUntil]. They are
- * never saved, because that time isn't.
+ * [momentary] states end by themselves, at [CatBehavior.stateUntil], except
+ * [InBowl] and [Tangled], which last until the cat is freed. None are ever
+ * saved, because that time isn't.
  */
 enum class CatState(
     val momentary: Boolean = false,
@@ -49,4 +50,21 @@ enum class CatState(
 
     /** Nobody found it, so it comes out by itself. */
     StrollingOut(momentary = true),
+
+    /** Sits beside its gift, very pleased. */
+    Proud(momentary = true),
+
+    /** Sits beside the fallen plant and looks the other way. */
+    Innocent(momentary = true),
+
+    /** Asleep in its empty bowl. */
+    InBowl(momentary = true),
+
+    /** Just woken in its bowl, and offended. */
+    Woken(momentary = true),
+    Stretching(momentary = true),
+
+    /** Inside the curtain, with only its tail showing. */
+    Tangled(momentary = true),
+    TumbledOut(momentary = true),
 }

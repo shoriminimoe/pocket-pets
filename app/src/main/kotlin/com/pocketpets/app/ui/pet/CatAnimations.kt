@@ -17,7 +17,7 @@ import com.pocketpets.app.ui.sprite.SpriteSheet
 class CatAnimationSet internal constructor(
     resId: Int,
 ) {
-    private val sheet = SpriteSheet(resId = resId, frameWidth = 64, frameHeight = 64, rows = 17, cols = 8)
+    private val sheet = SpriteSheet(resId = resId, frameWidth = 64, frameHeight = 64, rows = 18, cols = 8)
 
     val walk = SpriteAnimation(sheet, row = 0, frameCount = 8, frameMs = 90)
     val trot = walk.copy(frameMs = (walk.frameMs / CatBehaviorRules.TROT).toLong())
@@ -51,6 +51,16 @@ class CatAnimationSet internal constructor(
     /** Missed, and wondering where it went. */
     val lookAround = SpriteAnimation(sheet, row = 4, cells = listOf(7, 7, 0), frameMs = 170)
     val wornOut = SpriteAnimation(sheet, row = 14, frameCount = 4, frameMs = 260)
+
+    /** Asleep in its bowl, which is part of the drawing. */
+    val inBowl = SpriteAnimation(sheet, row = 17, frameCount = 4, frameMs = 520)
+    val woken = SpriteAnimation(sheet, row = 17, cells = listOf(4), frameMs = 1_000)
+
+    /** Looks the other way, as if nothing happened. */
+    val innocent = SpriteAnimation(sheet, row = 17, cells = listOf(5, 5, 6, 6), frameMs = 400)
+
+    /** Paws out in front and eyes shut. As long as the cat takes. */
+    val stretch = SpriteAnimation(sheet, row = 7, cells = listOf(5, 6, 6, 5), frameMs = 350)
 
     /** Side views have a gallop; up and down the room it is the walk, hurried. */
     fun run(facing: Direction): SpriteAnimation =
@@ -170,6 +180,35 @@ object CatAnimations {
 
             CatState.Won -> {
                 if (moving) set.leap(Direction.EAST) else set.play
+            }
+
+            CatState.Proud -> {
+                set.loved
+            }
+
+            CatState.Innocent -> {
+                set.innocent
+            }
+
+            CatState.InBowl -> {
+                set.inBowl
+            }
+
+            CatState.Woken -> {
+                set.woken
+            }
+
+            CatState.Stretching -> {
+                set.stretch
+            }
+
+            // Only its tail shows, which is drawn apart.
+            CatState.Tangled -> {
+                set.sit
+            }
+
+            CatState.TumbledOut -> {
+                if (moving) set.leap(Direction.EAST) else set.wornOut
             }
 
             CatState.StrollingOut -> {

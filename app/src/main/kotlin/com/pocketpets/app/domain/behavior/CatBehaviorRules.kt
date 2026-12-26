@@ -146,6 +146,10 @@ object CatBehaviorRules {
             return if (isThere) next.copy(nextWanderAt = now) else next
         }
         if (HideRules.isPlaying(withMouse)) return HideRules.tick(withMouse, now, bounds, anchors, rng)
+        if (SurpriseRules.isActing(withMouse)) {
+            val isTempted = mood != Mood.SLEEPY && destination(mood, bounds, anchors, world, hasRoom) != null
+            return SurpriseRules.tick(withMouse, now, bounds, anchors, world, isTempted, rng)
+        }
         return tickInternal(
             b = withMouse,
             now = now,

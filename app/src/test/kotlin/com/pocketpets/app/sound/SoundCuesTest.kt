@@ -53,6 +53,12 @@ class SoundCuesTest {
         assertThat(sounds(cat(CatState.Leaping), cat(CatState.Caught))).containsExactly(Sound.Squeak, Sound.Trill)
     }
 
+    @Test fun `a cat complains when it is woken in its bowl, and when it falls out of the curtain`() {
+        assertThat(sounds(cat(CatState.InBowl), cat(CatState.Woken))).containsExactly(Sound.Meow)
+        assertThat(sounds(cat(CatState.Tangled), cat(CatState.TumbledOut))).containsExactly(Sound.Thump, Sound.Meow).inOrder()
+        for (stuck in listOf(CatState.InBowl, CatState.Tangled)) assertThat(sounds(cat(stuck), cat(CatState.Idle))).isEmpty()
+    }
+
     @Test fun `switching pets is silent`() {
         for (state in CatState.entries) {
             val before = cat(CatState.Idle).copy(lure = null)

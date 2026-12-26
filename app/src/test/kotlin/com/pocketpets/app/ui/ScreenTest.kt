@@ -49,6 +49,7 @@ import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.domain.behavior.Lure
 import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
+import com.pocketpets.app.domain.behavior.Waiting
 import com.pocketpets.app.domain.park.WalkResult
 import com.pocketpets.app.domain.speech.CatSpeech
 import com.pocketpets.app.sound.Sound
@@ -138,6 +139,7 @@ abstract class ScreenTest {
     ) : PetRepo {
         var groomed = 0
         val rounds = mutableListOf<Int>()
+        var surprise: Waiting? = null
 
         override fun observeActive(): Flow<Pet?> = flowOf(pet)
 
@@ -179,6 +181,14 @@ abstract class ScreenTest {
         }
 
         override suspend fun walk(result: WalkResult) = Unit
+
+        override suspend fun comeBack(id: Long) = surprise
+
+        override suspend fun sortOut(id: Long): Waiting? = surprise.also { surprise = null }
+
+        override suspend fun dropSurprise(id: Long) {
+            surprise = null
+        }
 
         override suspend fun runDecayTick(id: Long) = Unit
 

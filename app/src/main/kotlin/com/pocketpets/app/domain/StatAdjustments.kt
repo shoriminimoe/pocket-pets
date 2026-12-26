@@ -16,6 +16,8 @@ object StatAdjustments {
     private const val HIDING_HAPPINESS = 5f
     private const val HIDING_ENERGY = 1f
 
+    private const val SURPRISE_HAPPINESS = 5f
+
     private const val WALK_ENERGY = 15f
     private const val SEARCH_HAPPINESS = 2f
     private const val FISH_HUNGER = 15f
@@ -66,6 +68,9 @@ object StatAdjustments {
         pet: Pet,
         rounds: Int,
     ): Pet = pet.raise(happiness = rounds * HIDING_HAPPINESS).tire(rounds * HIDING_ENERGY)
+
+    /** The player has sorted out what the cat was up to. A mess costs nothing. */
+    fun sortOut(pet: Pet): Pet = pet.raise(happiness = SURPRISE_HAPPINESS)
 
     fun canWalk(pet: Pet): Boolean = pet.stats.energy >= MIN_ENERGY_TO_WALK
 

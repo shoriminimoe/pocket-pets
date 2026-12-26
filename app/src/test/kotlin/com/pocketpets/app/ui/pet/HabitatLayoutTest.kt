@@ -6,6 +6,7 @@ import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.domain.behavior.Position
+import com.pocketpets.app.domain.behavior.Surprise
 import com.pocketpets.app.ui.inventory.DpRect
 import org.junit.Test
 
@@ -220,5 +221,72 @@ class HabitatLayoutTest {
             assertThat(l.shelfPlaces.map { it.y + 16 - l.shelf.y }).containsExactly(40, 40, 19, 19).inOrder()
             for (place in l.shelfPlaces) assertThat(place.x + 16).isAtMost(l.width)
             assertThat(l.shelfPlaces[1].x - l.shelfPlaces[0].x).isAtLeast(16)
+        }
+
+    private fun overlap(
+        a: DpRect,
+        b: DpRect,
+    ): Boolean = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+
+    private fun HabitatLayout.rect(
+        at: ArtPoint,
+        width: Int,
+        height: Int,
+    ) = DpRect(at.x * dpPerArt, at.y * dpPerArt, (at.x + width) * dpPerArt, (at.y + height) * dpPerArt)
+
+    @Test
+    fun `a gift and a fallen plant lie clear of the bed, the bowl and the poops`() =
+        eachLayout { l ->
+            val gift = l.rect(l.giftAt(l.defaultBowl), HabitatLayout.GIFT_WIDTH, HabitatLayout.GIFT_HEIGHT)
+            val plant = l.rect(l.fallenPlant, HabitatLayout.FALLEN_WIDTH, HabitatLayout.FALLEN_HEIGHT)
+            for (thing in listOf(gift, plant)) {
+                assertThat(thing.left).isAtLeast(0f)
+                assertThat(overlap(thing, l.rect(l.bed, 64, 40))).isFalse()
+                assertThat(overlap(thing, l.bowlRect(l.defaultBowl))).isFalse()
+                for (pet in 1L..20L) {
+                    for (spot in l.poopSpots(pet)) {
+                        assertWithMessage("$spot in ${l.width}x${l.height}").that(overlap(thing, l.poopTarget(spot))).isFalse()
+                    }
+                }
+            }
+        }
+
+    @Test
+    fun `a gift moves over for a bowl that was dragged to its place`() =
+        eachLayout { l ->
+            val usual = l.giftAt(l.defaultBowl)
+            val moved = l.giftAt(usual)
+            assertThat(moved).isNotEqualTo(usual)
+            assertThat(moved.x).isAtLeast(0)
+            val gift = l.rect(moved, HabitatLayout.GIFT_WIDTH, HabitatLayout.GIFT_HEIGHT)
+            assertThat(overlap(gift, l.bowlRect(usual))).isFalse()
+        }
+
+    @Test
+    fun `the cat sits beside its gift and the plant, on the floor`() =
+        eachLayout { l ->
+            for (spot in listOf(l.anchors.besideGift, l.anchors.besidePlant)) assertThat(l.catBounds.clamp(spot)).isEqualTo(spot)
+            val middle = l.art(l.anchors.besideGift).x + HabitatLayout.CELL / 2
+            val gift = l.giftAt(l.defaultBowl)
+            assertThat(middle).isNotIn(gift.x..gift.x + HabitatLayout.GIFT_WIDTH)
+            assertThat(l.art(l.anchors.besidePlant).x + HabitatLayout.CELL / 2).isAtLeast(l.fallenPlant.x + HabitatLayout.FALLEN_WIDTH)
+        }
+
+    @Test
+    fun `every surprise is big enough to tap, on screen, and covers what is drawn`() =
+        eachLayout { l ->
+            for (kind in Surprise.entries) {
+                for (bowl in listOf(l.defaultBowl, l.art(Position(l.bowlBounds.minX, l.bowlBounds.minY)))) {
+                    val target = l.surpriseTarget(kind, bowl)
+                    assertWithMessage("$kind in ${l.width}x${l.height}").that(target.right - target.left).isAtLeast(47.9f)
+                    assertThat(target.bottom - target.top).isAtLeast(47.9f)
+                    assertThat(target.left).isAtLeast(0f)
+                    assertThat(target.right).isAtMost(l.width * dpPerArt + 0.01f)
+                    assertThat(target.bottom).isAtMost(l.floorBottom * dpPerArt + 0.01f)
+                }
+            }
+            val gift = l.giftAt(l.defaultBowl)
+            val middle = Position((gift.x + 18) * dpPerArt, (gift.y + 11) * dpPerArt)
+            assertThat(l.surpriseTarget(Surprise.Gift, l.defaultBowl).contains(middle)).isTrue()
         }
 }
