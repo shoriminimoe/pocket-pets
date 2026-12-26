@@ -26,17 +26,17 @@ The unit-test suite uses Robolectric (`sdk=33` pinned via `app/src/test/resource
 All art and sound is made by code. The scripts are PEP-723 inline-deps Python with pinned versions, runnable directly via `uv`; output is deterministic:
 
 ```bash
-uv run tools/generate_cat.py       # cat_*.png, and tell_*.png for hide and seek, one per stage
+uv run tools/generate_cat.py       # cat_*.png, and tell_*.png for hide and seek, one per stage and coat
 uv run tools/generate_sprites.py   # room, props, UI, particles, launcher icons
 uv run tools/generate_park.py      # park_*.png, find_*.png, fish_*.png
 uv run tools/generate_sounds.py    # res/raw/*.wav
 ```
 
 - **`tools/pixelart.py`** holds the shared palette ramps and the shape/shading/outline helpers. `ui/theme/Color.kt` mirrors those ramps; change them together.
-- **`tools/generate_cat.py`** is a small rig: every pose is built from the same parts and the stages differ only by the proportions in `STAGES`. The sheet's row layout is documented there and mirrored in `CatAnimations.kt`.
+- **`tools/generate_cat.py`** is a small rig: every pose is built from the same parts and the stages differ only by the proportions in `STAGES`, the coats only by what is in `COATS`. The sheet's row layout is documented there and mirrored in `CatAnimations.kt`.
 - The committed PNGs and WAVs are the runtime source of truth; edit the scripts and re-run rather than editing them. A new sound also needs an entry in `sound/Sound.kt`, and a person to listen to it.
 
-`ScreenRenderTest`, `SurpriseRenderTest`, `ShelfRenderTest`, `ParkRenderTest` and the others based on `ScreenTest` draw every screen with real graphics on the JVM and save the pictures to `app/build/screenshots/`. Look at them after any visual change.
+`ScreenRenderTest`, `SurpriseRenderTest`, `CoatRenderTest`, `AdoptScreenTest`, `ShelfRenderTest`, `ParkRenderTest` and the others based on `ScreenTest` draw every screen with real graphics on the JVM and save the pictures to `app/build/screenshots/`. Look at them after any visual change.
 
 ## Architecture
 
@@ -58,6 +58,16 @@ The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-0
 2. `PetCareWorker` calls it via `PetRepository.runDecayTick()` every 30 min so background notifications are based on current state.
 
 Care actions (`feed`, `clean`, `pet`, `talk`, `groom`, `play`, `hideAndSeek`, `walk`, `sortOut`) all flow through `PetRepository.mutate()`, which runs `StatDecay.tick` first to bring the pet up-to-date, then applies the action, then writes once and records the care event, all in one database transaction so the UI and the worker can't overwrite each other. Don't bypass this — it's the only path that keeps `lastTickAt` consistent.
+
+### Coats
+
+A pet has one `Coat` for life, picked from a litter of three on the adoption screen. It is only looks.
+
+- `Litters` deals the coats like cards: the first three litters show all seven, and no litter shares a coat with the one before.
+- `catSheet` and `tellSheet` in `CatArt.kt` give the drawings for a stage and a coat. Whatever draws a cat takes the coat without a default, so that a forgotten place doesn't compile instead of showing a ginger cat.
+- A new coat needs an entry in `Coat`, one in `COATS` in `tools/generate_cat.py`, and a line in both functions. In a new pose, fill the big parts of the body with `fur()` and the small ones with `plain()` and `sock()`, so that every coat gets its markings.
+- `LitterBox` places the kittens by their heads, because the tail makes a sitting kitten wider on one side.
+- `Coat`s are saved by name, so don't rename one.
 
 ### Talking and eating
 

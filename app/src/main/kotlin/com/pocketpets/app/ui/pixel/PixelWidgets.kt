@@ -42,13 +42,14 @@ fun clicking(action: () -> Unit): () -> Unit {
     }
 }
 
-/** Chunky button whose face sinks onto its lip while pressed. */
+/** Chunky button whose face sinks onto its lip while pressed. A [quiet] one is for what matters less than the button beside it. */
 @Composable
 fun PixelButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    quiet: Boolean = false,
 ) {
     val scale = rememberPixelScale()
     val interactions = remember { MutableInteractionSource() }
@@ -56,6 +57,8 @@ fun PixelButton(
     val skin =
         when {
             !enabled -> R.drawable.ui_button_off
+            quiet && pressed -> R.drawable.ui_button_quiet_pressed
+            quiet -> R.drawable.ui_button_quiet
             pressed -> R.drawable.ui_button_pressed
             else -> R.drawable.ui_button
         }
@@ -72,7 +75,7 @@ fun PixelButton(
             text,
             modifier = Modifier.offset { IntOffset(0, if (pressed && enabled) 0 else -scale) },
             style = MaterialTheme.typography.titleMedium,
-            color = if (enabled) Cream else Ink,
+            color = if (enabled && !quiet) Cream else Ink,
         )
     }
 }

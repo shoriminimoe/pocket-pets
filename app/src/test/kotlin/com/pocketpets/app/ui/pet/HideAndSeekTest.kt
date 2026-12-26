@@ -2,6 +2,7 @@ package com.pocketpets.app.ui.pet
 
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.HidingPlace
@@ -32,18 +33,18 @@ class HideAndSeekTest {
 
     @Test fun `every place has a giveaway of its own kind, in every cat's size`() {
         for (stage in GrowthStage.entries) {
-            val rows = HidingPlace.entries.associateWith { tellFor(it, stage).row }
+            val rows = HidingPlace.entries.associateWith { tellFor(it, stage, Coat.Ginger).row }
             assertThat(rows[HidingPlace.LeftCurtain]).isEqualTo(rows[HidingPlace.RightCurtain])
             assertThat(rows.values.toSet()).hasSize(3)
         }
-        val sheets = GrowthStage.entries.map { tellFor(HidingPlace.Plant, it).sheet.resId }
+        val sheets = GrowthStage.entries.map { tellFor(HidingPlace.Plant, it, Coat.Ginger).sheet.resId }
         assertThat(sheets).containsNoDuplicates()
     }
 
     @Test fun `a giveaway doesn't start over while it lasts`() {
         val longest = 1_200
         for (place in HidingPlace.entries) {
-            val tell = tellFor(place, GrowthStage.BABY)
+            val tell = tellFor(place, GrowthStage.BABY, Coat.Ginger)
             assertWithMessage("$place").that(tell.frameCount * tell.frameMs).isAtLeast(longest)
         }
     }

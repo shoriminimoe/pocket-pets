@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.pocketpets.app.data.db.AppDatabase
 import com.pocketpets.app.data.db.FindEntity
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.Species
 import com.pocketpets.app.domain.park.Find
 import com.pocketpets.app.testing.FakeClock
@@ -33,7 +34,7 @@ class CollectionRepositoryTest {
                     .allowMainThreadQueries()
                     .build()
             collection = CollectionRepository(db, clock)
-            biscuit = PetRepository(db, clock, TimeZone.UTC).adopt("Biscuit", Species.CAT)
+            biscuit = PetRepository(db, clock, TimeZone.UTC).adopt("Biscuit", Species.CAT, Coat.Ginger)
         }
 
     @After fun teardown() = db.close()

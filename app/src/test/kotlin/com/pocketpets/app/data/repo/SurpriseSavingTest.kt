@@ -6,6 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import com.pocketpets.app.data.db.AppDatabase
 import com.pocketpets.app.data.db.CarriedFindEntity
 import com.pocketpets.app.data.db.SurpriseEntity
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.Species
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.PetEnvironment
@@ -54,7 +55,7 @@ class SurpriseSavingTest {
         gift: Find? = null,
         last: Surprise? = waiting,
     ): Long {
-        val id = repo.adopt("Biscuit", Species.CAT)
+        val id = repo.adopt("Biscuit", Species.CAT, Coat.Ginger)
         db.petDao().update(db.petDao().getById(id)!!.copy(happiness = 50f))
         db.surpriseDao().save(SurpriseEntity(id, clock.now(), waiting?.name, gift?.name, last?.name))
         return id
@@ -64,7 +65,7 @@ class SurpriseSavingTest {
 
     @Test fun `the first visit only starts the clock`() =
         runTest {
-            val id = repo.adopt("Biscuit", Species.CAT)
+            val id = repo.adopt("Biscuit", Species.CAT, Coat.Ginger)
             pass(30.hours)
             assertThat(repo.comeBack(id)).isNull()
             pass(2.hours)

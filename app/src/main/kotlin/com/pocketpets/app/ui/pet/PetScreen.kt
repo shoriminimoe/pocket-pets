@@ -374,17 +374,17 @@ private fun Scene(
     val catFacing = behavior?.facing ?: Direction.SOUTH
     val moving = behavior != null && (behavior.position != behavior.target || behavior.hide?.behind == true)
     val trotting = CatBehaviorRules.isEager(state.mood, state.world)
-    val animation = CatAnimations.forState(catState, state.stage, state.mood, loved, catFacing, moving, trotting)
+    val animation = CatAnimations.forState(catState, state.stage, state.coat, state.mood, loved, catFacing, moving, trotting)
     val catSheet = rememberArt(animation.sheet.resId)
     val catFrame = rememberSpriteFrame(animation)
     val facing = CatAnimations.facingFor(catState, catFacing)
     val particles =
         CatEffects.particles(catState, state.mood, state.stage, loved, frame).map { it to rememberArt(it.resId) }
-    val tell = rememberTell(behavior?.hide, state.stage)
+    val tell = rememberTell(behavior?.hide, state.stage, state.coat)
     val surprise = state.world.surprise
     val fallenPlant = rememberArt(R.drawable.plant_fallen)
     val tangled = rememberArt(R.drawable.curtain_tangled)
-    val tail = rememberArt(tellFor(HidingPlace.Plant, state.stage).sheet.resId)
+    val tail = rememberArt(tellFor(HidingPlace.Plant, state.stage, state.coat).sheet.resId)
     val leaf = rememberArt(R.drawable.gift)
     val underLeaf = rememberArt(opened?.gift?.icon ?: R.drawable.sock)
     val openedAt = remember(opened) { frame }

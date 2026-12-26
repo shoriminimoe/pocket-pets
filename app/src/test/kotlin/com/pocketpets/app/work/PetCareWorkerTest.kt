@@ -10,6 +10,7 @@ import com.google.common.truth.Truth.assertThat
 import com.pocketpets.app.data.db.AppDatabase
 import com.pocketpets.app.data.repo.PetRepository
 import com.pocketpets.app.data.settings.SettingsDataStore
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.Species
 import com.pocketpets.app.testing.FakeClock
 import kotlinx.coroutines.test.runTest
@@ -43,7 +44,7 @@ class PetCareWorkerTest {
 
     @Test fun `worker decays all pets`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             clock.advanceBy(4L * 3_600_000)
             val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
             val worker =

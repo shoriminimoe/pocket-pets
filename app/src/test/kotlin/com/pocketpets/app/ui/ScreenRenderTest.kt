@@ -53,8 +53,6 @@ import com.pocketpets.app.domain.speech.CatSpeech
 import com.pocketpets.app.sound.Sound
 import com.pocketpets.app.sound.SoundPlayer
 import com.pocketpets.app.testing.FakeClock
-import com.pocketpets.app.ui.adopt.AdoptPetScreen
-import com.pocketpets.app.ui.adopt.AdoptViewModel
 import com.pocketpets.app.ui.inventory.DRAG_PREVIEW_LIFT_DP
 import com.pocketpets.app.ui.pet.ArtPoint
 import com.pocketpets.app.ui.pet.HabitatLayout
@@ -391,12 +389,6 @@ class ScreenRenderTest : ScreenTest() {
         val layout = phone(GrowthStage.ADULT)
         val target = layout.hidingTargets.getValue(place)
         return layout.art(Position((target.left + target.right) / 2, (target.top + target.bottom) / 2))
-    }
-
-    @Test
-    fun adopt() {
-        val vm = AdoptViewModel(FakeRepo(pet(0)))
-        render("adopt") { AdoptPetScreen(vm, onAdopt = {}) }
     }
 
     @Test

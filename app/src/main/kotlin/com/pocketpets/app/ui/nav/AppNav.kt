@@ -95,6 +95,7 @@ fun AppNav() {
                     onAdopt = { _ ->
                         nav.navigate("pet") { popUpTo("adopt") { inclusive = true } }
                     },
+                    sounds = sounds,
                 )
             }
             composable("pet") { entry ->

@@ -7,6 +7,7 @@ import com.pocketpets.app.data.db.PetCareUpdate
 import com.pocketpets.app.data.db.PetEntity
 import com.pocketpets.app.data.db.PetEnvironmentEntity
 import com.pocketpets.app.data.db.SurpriseEntity
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.Species
 import com.pocketpets.app.domain.StatAdjustments
@@ -37,6 +38,7 @@ interface PetRepo {
     suspend fun adopt(
         name: String,
         species: Species,
+        coat: Coat,
     ): Long
 
     suspend fun setActive(id: Long)
@@ -129,6 +131,7 @@ class PetRepository(
     override suspend fun adopt(
         name: String,
         species: Species,
+        coat: Coat,
     ): Long {
         val now = clock.now()
         val id =
@@ -136,6 +139,7 @@ class PetRepository(
                 PetEntity(
                     name = name.trim(),
                     species = species,
+                    coat = coat,
                     bornAt = now,
                     hunger = 100f,
                     cleanliness = 100f,

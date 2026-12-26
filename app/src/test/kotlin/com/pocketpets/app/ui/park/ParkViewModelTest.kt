@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.common.truth.Truth.assertThat
 import com.pocketpets.app.data.repo.PetRepo
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.PetStats
@@ -47,6 +48,7 @@ class ParkViewModelTest {
             id = 7,
             name = "Biscuit",
             species = Species.CAT,
+            coat = Coat.Ginger,
             bornAt = noon - 30.days,
             stats = PetStats(80f, 80f, 80f, 80f),
             lastTickAt = noon,

@@ -1,6 +1,7 @@
 package com.pocketpets.app.domain
 
 import com.google.common.truth.Truth.assertThat
+import com.pocketpets.app.domain.Coat
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
 import org.junit.Test
@@ -24,6 +25,7 @@ class StatDecayTest {
         id = 1,
         name = "Test",
         species = Species.CAT,
+        coat = Coat.Ginger,
         bornAt = t0,
         stats = PetStats(hunger, cleanliness, happiness, energy),
         lastTickAt = lastTickAt,

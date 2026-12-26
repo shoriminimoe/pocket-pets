@@ -21,7 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import com.pocketpets.app.R
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.HideGame
@@ -53,20 +53,15 @@ private val TELL_CELLS = listOf(0, 1) + List(12) { listOf(2, 2, 3) }.flatten()
 fun tellFor(
     place: HidingPlace,
     stage: GrowthStage,
+    coat: Coat,
 ): SpriteAnimation {
-    val resId =
-        when (stage) {
-            GrowthStage.BABY -> R.drawable.tell_baby_ginger
-            GrowthStage.JUVENILE -> R.drawable.tell_juvenile_ginger
-            GrowthStage.ADULT -> R.drawable.tell_adult_ginger
-        }
     val row =
         when (place) {
             HidingPlace.Plant -> 0
             HidingPlace.LeftCurtain, HidingPlace.RightCurtain -> 1
             HidingPlace.Cubby -> 2
         }
-    return SpriteAnimation(SpriteSheet(resId, TELL_SIZE, TELL_SIZE, rows = 3, cols = 4), row, TELL_CELLS, frameMs = 90)
+    return SpriteAnimation(SpriteSheet(tellSheet(stage, coat), TELL_SIZE, TELL_SIZE, rows = 3, cols = 4), row, TELL_CELLS, frameMs = 90)
 }
 
 /** Top-left of the giveaway's cell. All but the eyes are drawn behind the hiding place, which covers the rest. */
@@ -93,9 +88,10 @@ class Tell(
 fun rememberTell(
     hide: HideGame?,
     stage: GrowthStage,
+    coat: Coat,
 ): Tell? {
     val until = hide?.tellUntil ?: return null
-    val animation = tellFor(hide.place, stage)
+    val animation = tellFor(hide.place, stage, coat)
     val image = rememberArt(animation.sheet.resId)
     val step = key(until) { rememberSpriteFrame(animation) }
     return Tell(hide.place, image, srcOffsetFor(step, animation, Direction.SOUTH))

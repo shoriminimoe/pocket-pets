@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.pocketpets.app.data.db.AppDatabase
 import com.pocketpets.app.data.db.CarriedFindEntity
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.Species
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.PetEnvironment
@@ -48,7 +49,7 @@ class PetRepositoryTest {
 
     @Test fun `adopt creates a full-stat active pet`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             val pet = repo.observeActive().first()!!
             assertThat(pet.id).isEqualTo(id)
             assertThat(pet.name).isEqualTo("Whiskers")
@@ -56,9 +57,18 @@ class PetRepositoryTest {
             assertThat(pet.isActive).isTrue()
         }
 
+    @Test fun `a pet keeps the coat it was adopted with`() =
+        runTest {
+            val ids = Coat.entries.associateWith { repo.adopt(it.label, Species.CAT, it) }
+            for ((coat, id) in ids) {
+                repo.feed(id)
+                assertThat(repo.getById(id)?.coat).isEqualTo(coat)
+            }
+        }
+
     @Test fun `feed bumps hunger and sets lastFedAt`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             clock.advanceBy(2L * 3_600_000)
             repo.feed(id)
             val pet = repo.getById(id)!!
@@ -69,7 +79,7 @@ class PetRepositoryTest {
 
     @Test fun `clean removes a poop when present`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             val dao = db.petDao()
             val withPoop = dao.getById(id)!!.copy(poopCount = 1)
             dao.update(withPoop)
@@ -79,7 +89,7 @@ class PetRepositoryTest {
 
     @Test fun `clean with no poops increases cleanliness by 10`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             val dao = db.petDao()
             dao.update(dao.getById(id)!!.copy(cleanliness = 50f))
             repo.clean(id)
@@ -88,7 +98,7 @@ class PetRepositoryTest {
 
     @Test fun `pet bumps happiness up to cap, then no-op`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             val dao = db.petDao()
             dao.update(dao.getById(id)!!.copy(happiness = 50f))
             repeat(5) { repo.pet(id) }
@@ -100,7 +110,7 @@ class PetRepositoryTest {
 
     @Test fun `groom raises cleanliness by 25 and happiness by 2`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             val dao = db.petDao()
             dao.update(dao.getById(id)!!.copy(cleanliness = 40f, happiness = 40f))
             repo.groom(id)
@@ -111,7 +121,7 @@ class PetRepositoryTest {
 
     @Test fun `groom clamps cleanliness at 100`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             val dao = db.petDao()
             dao.update(dao.getById(id)!!.copy(cleanliness = 90f))
             repo.groom(id)
@@ -120,7 +130,7 @@ class PetRepositoryTest {
 
     @Test fun `groom caps at 3 successful invocations per 10-minute window`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             val dao = db.petDao()
             dao.update(dao.getById(id)!!.copy(cleanliness = 0f))
             repeat(3) { repo.groom(id) }
@@ -132,7 +142,7 @@ class PetRepositoryTest {
 
     @Test fun `groom window slides so it allows new grooms after 10 minutes`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             val dao = db.petDao()
             dao.update(dao.getById(id)!!.copy(cleanliness = 0f))
             repeat(3) { repo.groom(id) }
@@ -144,8 +154,8 @@ class PetRepositoryTest {
 
     @Test fun `setActive flips active flag exclusively`() =
         runTest {
-            val a = repo.adopt("A", Species.CAT)
-            val b = repo.adopt("B", Species.CAT)
+            val a = repo.adopt("A", Species.CAT, Coat.Ginger)
+            val b = repo.adopt("B", Species.CAT, Coat.Ginger)
             assertThat(repo.observeActive().first()!!.id).isEqualTo(b)
             repo.setActive(a)
             assertThat(repo.observeActive().first()!!.id).isEqualTo(a)
@@ -153,8 +163,8 @@ class PetRepositoryTest {
 
     @Test fun `switching pets during a decay tick leaves only the new pet active`() =
         runTest {
-            val b = repo.adopt("B", Species.CAT)
-            val a = repo.adopt("A", Species.CAT)
+            val b = repo.adopt("B", Species.CAT, Coat.Ginger)
+            val a = repo.adopt("A", Species.CAT, Coat.Ginger)
             interleaving.duringNextUpdate { repo.setActive(b) }
             repo.runDecayTick(a)
             interleaving.join()
@@ -164,7 +174,7 @@ class PetRepositoryTest {
 
     @Test fun `feeding during a decay tick keeps the effects of both`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             val dao = db.petDao()
             dao.update(dao.getById(id)!!.copy(hunger = 28f))
             clock.advanceBy(3_600_000)
@@ -181,7 +191,7 @@ class PetRepositoryTest {
 
     @Test fun `a care action whose event cannot be recorded changes nothing`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             val dao = db.petDao()
             dao.update(dao.getById(id)!!.copy(hunger = 20f))
             db.openHelper.writableDatabase.execSQL(
@@ -194,7 +204,7 @@ class PetRepositoryTest {
 
     @Test fun `each action records exactly one care event`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             repo.feed(id)
             repo.clean(id)
             repo.pet(id)
@@ -208,7 +218,7 @@ class PetRepositoryTest {
 
     @Test fun `a round is one care event`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             val dao = db.petDao()
             dao.update(dao.getById(id)!!.copy(happiness = 50f, energy = 80f))
             repo.play(id, leaps = 5)
@@ -220,7 +230,7 @@ class PetRepositoryTest {
 
     @Test fun `a game of hide and seek is one care event`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             val dao = db.petDao()
             dao.update(dao.getById(id)!!.copy(happiness = 50f, energy = 80f))
             repo.hideAndSeek(id, rounds = 3)
@@ -232,7 +242,7 @@ class PetRepositoryTest {
 
     @Test fun `talking pays five times in ten minutes`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             val dao = db.petDao()
             dao.update(dao.getById(id)!!.copy(happiness = 50f))
             repeat(8) { repo.talk(id) }
@@ -244,8 +254,8 @@ class PetRepositoryTest {
 
     @Test fun `remembers when the player last cared for a pet`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
-            val other = repo.adopt("Tom", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
+            val other = repo.adopt("Tom", Species.CAT, Coat.Ginger)
             assertThat(repo.lastCaredForAt(id)).isNull()
             repo.feed(id)
             val fed = clock.now()
@@ -262,8 +272,8 @@ class PetRepositoryTest {
 
     @Test fun `saveEnvironment then getEnvironment round-trips per pet`() =
         runTest {
-            val a = repo.adopt("A", Species.CAT)
-            val b = repo.adopt("B", Species.CAT)
+            val a = repo.adopt("A", Species.CAT, Coat.Ginger)
+            val b = repo.adopt("B", Species.CAT, Coat.Ginger)
 
             val envA =
                 PetEnvironment(
@@ -297,7 +307,7 @@ class PetRepositoryTest {
 
     @Test fun `saveEnvironment overwrites prior state for same pet`() =
         runTest {
-            val id = repo.adopt("A", Species.CAT)
+            val id = repo.adopt("A", Species.CAT, Coat.Ginger)
             val first =
                 PetEnvironment(
                     catPosition = Position(10f, 20f),
@@ -315,7 +325,7 @@ class PetRepositoryTest {
 
     @Test fun `only idle, walking and lying cats are saved as they are`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             for (state in CatState.entries) {
                 repo.saveEnvironment(id, PetEnvironment(Position(1f, 2f), Direction.WEST, state, null, false, null))
                 val expected = if (state in listOf(CatState.Walking, CatState.Lying)) state else CatState.Idle
@@ -325,7 +335,7 @@ class PetRepositoryTest {
 
     @Test fun `saveEnvironment collapses transient Eating to Idle before storing`() =
         runTest {
-            val id = repo.adopt("A", Species.CAT)
+            val id = repo.adopt("A", Species.CAT, Coat.Ginger)
             val midEating =
                 PetEnvironment(
                     catPosition = Position(40f, 160f),
@@ -344,7 +354,7 @@ class PetRepositoryTest {
 
     @Test fun `saveEnvironment collapses transient Playing to Idle before storing`() =
         runTest {
-            val id = repo.adopt("A", Species.CAT)
+            val id = repo.adopt("A", Species.CAT, Coat.Ginger)
             val midPlaying =
                 PetEnvironment(
                     catPosition = Position(60f, 70f),
@@ -362,7 +372,7 @@ class PetRepositoryTest {
 
     @Test fun `a walk is one care event, and its find is saved with it`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             val dao = db.petDao()
             dao.update(dao.getById(id)!!.copy(happiness = 50f, energy = 80f))
             db.findDao().carry(CarriedFindEntity(Find.Marble.name, id))
@@ -376,7 +386,7 @@ class PetRepositoryTest {
 
     @Test fun `fish eaten on a walk are saved with it`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             val dao = db.petDao()
             dao.update(dao.getById(id)!!.copy(hunger = 40f))
             repo.walk(WalkResult(id, searches = 3, find = Find.Koi, eaten = 2))
@@ -387,7 +397,7 @@ class PetRepositoryTest {
 
     @Test fun `a walk without a search is no care, but its find still counts`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             val before = repo.getById(id)
             repo.walk(WalkResult(id, searches = 0, find = Find.Daisy))
             assertThat(careEventKinds(id)).isEmpty()
@@ -397,8 +407,8 @@ class PetRepositoryTest {
 
     @Test fun `the pet that went gets the credit, not the active one`() =
         runTest {
-            val walker = repo.adopt("Biscuit", Species.CAT)
-            val other = repo.adopt("Whiskers", Species.CAT)
+            val walker = repo.adopt("Biscuit", Species.CAT, Coat.Ginger)
+            val other = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             repo.walk(WalkResult(walker, searches = 2, find = Find.Marble))
             assertThat(repo.getById(walker)!!.stats.energy).isEqualTo(85f)
             assertThat(repo.getById(other)!!.stats.energy).isEqualTo(100f)
@@ -407,7 +417,7 @@ class PetRepositoryTest {
 
     @Test fun `a walk that cannot be saved whole isn't saved at all`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             db.openHelper.writableDatabase.execSQL("DROP TABLE carried_find")
             val before = repo.getById(id)
             assertThat(runCatching { repo.walk(WalkResult(id, searches = 2, find = Find.Marble)) }.isFailure).isTrue()
@@ -417,7 +427,7 @@ class PetRepositoryTest {
 
     @Test fun `a find that got home on its own is not added again`() =
         runTest {
-            val id = repo.adopt("Whiskers", Species.CAT)
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
             db.findDao().carry(CarriedFindEntity(Find.Marble.name, id))
             db.findDao().settle(clock.now())
             repo.walk(WalkResult(id, searches = 2, find = Find.Marble))

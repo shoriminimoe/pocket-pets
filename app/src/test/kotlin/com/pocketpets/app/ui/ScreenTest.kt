@@ -36,6 +36,7 @@ import com.google.common.truth.Truth.assertWithMessage
 import com.pocketpets.app.R
 import com.pocketpets.app.data.repo.PetRepo
 import com.pocketpets.app.data.settings.SettingsDataStore
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.PetStats
@@ -122,10 +123,12 @@ abstract class ScreenTest {
         poops: Int = 0,
         id: Long = 1,
         name: String = "Biscuit",
+        coat: Coat = Coat.Ginger,
     ) = Pet(
         id = id,
         name = name,
         species = Species.CAT,
+        coat = coat,
         bornAt = Instant.fromEpochSeconds(now.epochSeconds - days * 86_400L),
         stats = stats,
         lastTickAt = now,
@@ -138,6 +141,7 @@ abstract class ScreenTest {
         private val pet: Pet,
     ) : PetRepo {
         var groomed = 0
+        val adopted = mutableListOf<Pair<String, Coat>>()
         val rounds = mutableListOf<Int>()
         var surprise: Waiting? = null
 
@@ -150,7 +154,11 @@ abstract class ScreenTest {
         override suspend fun adopt(
             name: String,
             species: Species,
-        ) = 1L
+            coat: Coat,
+        ): Long {
+            adopted += name to coat
+            return 1
+        }
 
         override suspend fun setActive(id: Long) = Unit
 

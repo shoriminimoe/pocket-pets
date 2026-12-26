@@ -3,6 +3,7 @@ package com.pocketpets.app.ui.pet
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketpets.app.data.repo.PetRepo
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.Pet
@@ -73,7 +74,9 @@ data class PetUiState(
     val behavior: CatBehavior? = null,
     val world: HabitatWorld = HabitatWorld(),
     val timeOfDay: TimeOfDay = TimeOfDay.DAY,
-)
+) {
+    val coat: Coat get() = pet?.coat ?: Coat.Ginger
+}
 
 class PetViewModel(
     private val repo: PetRepo,

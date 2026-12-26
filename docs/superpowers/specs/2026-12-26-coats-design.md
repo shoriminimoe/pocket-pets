@@ -1,6 +1,6 @@
 # Coats
 
-Status: approved 2026-12-26. Part of #74 (the coats; renaming a pet stays open).
+Status: built. Approved 2026-12-26. Part of #74 (the coats; renaming a pet stays open).
 
 ## Why
 
@@ -46,7 +46,7 @@ Every cat is ginger. A second pet looks like a copy of the first, so there is li
 - **Rules.** `Coat` is an enum in `domain/`. `Litters` deals the coats: pure, with an injected `Random`.
 - **Saving.** `pets` gets a column `coat`, `'Ginger'` for every existing row. The database goes from version 4 to 5. Coats are saved by name, so they can't be renamed later.
 - **Drawing it in the app.** `CatAnimations`, `tellFor` and everything that calls them take the coat along with the stage. There is no default, so that a forgotten place is a compile error and not a ginger cat.
-- **The box.** `box_back` and `box_front` are redrawn wider. They are used nowhere else. The line "Cat (more species coming soon)" makes way for the new button.
+- **The box.** `box_back` and `box_front` are redrawn wider. They are used nowhere else. A phone on its side has small art pixels, so there the kittens sit further apart, in `box_wide_*`, to be wide enough for a finger. The line "Cat (more species coming soon)" makes way for the new button.
 - **For TalkBack** each kitten is a choice in a group ("Calico kitten", selected or not), at least 48 dp wide.
 
 ## How we know it works

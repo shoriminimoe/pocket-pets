@@ -1,6 +1,7 @@
 package com.pocketpets.app.domain
 
 import com.google.common.truth.Truth.assertThat
+import com.pocketpets.app.domain.Coat
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -19,6 +20,7 @@ class MoodTest {
             id = 1L,
             name = "Test",
             species = Species.CAT,
+            coat = Coat.Ginger,
             bornAt = Instant.parse("2026-01-01T00:00:00Z"),
             stats = PetStats(hunger, cleanliness, happiness, energy),
             lastTickAt = Instant.parse("2026-01-01T00:00:00Z"),

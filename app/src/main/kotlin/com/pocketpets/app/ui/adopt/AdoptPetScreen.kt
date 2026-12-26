@@ -8,10 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -32,18 +30,17 @@ import androidx.compose.ui.unit.dp
 import com.pocketpets.app.R
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.TimeOfDay
-import com.pocketpets.app.ui.pet.CatAnimations
+import com.pocketpets.app.sound.SoundCues
+import com.pocketpets.app.sound.SoundPlayer
 import com.pocketpets.app.ui.pet.HabitatLayout
 import com.pocketpets.app.ui.pet.drawRoom
 import com.pocketpets.app.ui.pet.drawRoomLight
 import com.pocketpets.app.ui.pet.rememberAmbientFrame
 import com.pocketpets.app.ui.pet.rememberRoomArt
 import com.pocketpets.app.ui.pixel.PixelButton
-import com.pocketpets.app.ui.pixel.PixelImage
 import com.pocketpets.app.ui.pixel.artDp
 import com.pocketpets.app.ui.pixel.nineSlice
 import com.pocketpets.app.ui.pixel.rememberPixelScale
-import com.pocketpets.app.ui.sprite.AnimatedSprite
 import com.pocketpets.app.ui.theme.InkSoft
 import com.pocketpets.app.ui.theme.Rose
 
@@ -52,6 +49,7 @@ fun AdoptPetScreen(
     vm: AdoptViewModel,
     onAdopt: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    sounds: SoundPlayer = SoundPlayer.Silent,
 ) {
     val s by vm.state.collectAsState()
     Box(modifier.fillMaxSize()) {
@@ -67,7 +65,14 @@ fun AdoptPetScreen(
             verticalArrangement = Arrangement.spacedBy(artDp(4), Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            KittenInABox()
+            LitterInABox(
+                litter = s.litter,
+                picked = s.picked,
+                onPick = {
+                    sounds.play(SoundCues.answer(GrowthStage.BABY))
+                    vm.pick(it)
+                },
+            )
             Column(
                 modifier = Modifier.fillMaxWidth().nineSlice(R.drawable.ui_panel).padding(artDp(10)),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -75,13 +80,16 @@ fun AdoptPetScreen(
             ) {
                 Text("Adopt a Pet", style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    "This kitten is looking for a home. What will you call it?",
+                    when (val coat = s.picked) {
+                        null -> "Three kittens are looking for a home.\nWhich one is yours?"
+                        else -> "The ${coat.label} one likes you.\nWhat will you call it?"
+                    },
                     color = InkSoft,
                     textAlign = TextAlign.Center,
                 )
                 NameField(s.name, vm::setName)
                 PixelButton("Adopt", onClick = { vm.adopt(onAdopt) }, enabled = s.canSubmit)
-                Text("Cat (more species coming soon)", style = MaterialTheme.typography.labelMedium, color = InkSoft)
+                PixelButton("Meet another litter", onClick = vm::meetAnotherLitter, quiet = true)
             }
         }
     }
@@ -131,23 +139,5 @@ private fun RoomBackground() {
             drawRoom(room, frame, scale)
             drawRoomLight(room, frame, scale)
         }
-    }
-}
-
-@Composable
-private fun KittenInABox() {
-    val scale = rememberPixelScale()
-    Box(Modifier.size(artDp(68), artDp(66))) {
-        PixelImage(R.drawable.box_back, contentDescription = null, modifier = Modifier.align(Alignment.BottomCenter))
-        AnimatedSprite(
-            CatAnimations.forStage(GrowthStage.BABY).sit,
-            scale,
-            modifier = Modifier.offset(x = artDp(3), y = artDp(-13)).size(artDp(HabitatLayout.CELL)),
-        )
-        PixelImage(
-            R.drawable.box_front,
-            contentDescription = "A kitten peeking out of a cardboard box",
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
     }
 }
