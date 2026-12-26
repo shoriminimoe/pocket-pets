@@ -22,6 +22,8 @@ sheet of 64x64 cells with the feet on y=60. Rows (see CatAnimations.kt):
     14    worn out: flopped on its side      4 frames
     15    sniff, facing west: 0-2 sniffing, 3-4 nose in the air
     16    wet: 0-1 dripping, 2-5 shaking itself dry
+    17    in its bowl, which is part of the drawing: 0-3 asleep, 4 just woken;
+          5-6 sitting and looking the other way, as if nothing happened
 
 Also writes tell_baby.png, tell_juvenile.png and tell_adult.png: 3 rows of 4
 cells of 32x32 with what shows of a cat that is hiding. See tells().
@@ -32,14 +34,15 @@ stages differ only in the proportions in STAGES.
 from __future__ import annotations
 
 import math
+import random
 from dataclasses import dataclass
 
 import numpy as np
-from pixelart import BLUE, CREAM, GREEN, INK, ORANGE, PINK, STRIPE, WHITE, Canvas, bezier
+from pixelart import BLUE, BROWN, CREAM, GOLD, GREEN, INK, ORANGE, PINK, PLUM, RED, STRIPE, WHITE, Canvas, bezier
 
 CELL = 64
 COLS = 8
-ROWS = 17
+ROWS = 18
 GROUND = 59.5
 TAU = math.tau
 
@@ -498,6 +501,63 @@ def wet(b, i):
     return c
 
 
+def bowl(filled, outlined=True):
+    c = Canvas(32, 20)
+    c.fill(c.poly([(3, 9), (29, 9), (26.5, 18.5), (5.5, 18.5)]), [RED[2]])
+    c.rect(5, 10, 5, 8, RED[3])
+    c.rect(23, 10, 5, 8, RED[1])
+    c.rect(5, 17, 22, 1, RED[1])
+    c.fill(c.ellipse(16, 9, 13.5, 4), [RED[3]])
+    c.rect(6, 6, 12, 1, RED[4])
+    c.fill(c.ellipse(16, 9, 11, 2.7), PLUM[1:3])
+    if filled:
+        c.fill(c.ellipse(16, 7.5, 10, 4.3), BROWN[2:5])
+        rng = random.Random(5)
+        for _ in range(11):
+            x, y = rng.randrange(8, 23), rng.randrange(4, 10)
+            c.stamp(x, y, ["ab", "bc"], {"a": GOLD[2], "b": BROWN[3], "c": BROWN[1]})
+    c.stamp(13, 12, [".WWW..W", "WWWWWWW", ".WWW..W"], KEY)
+    c.dot(14, 13, RED[1])
+    if outlined:
+        c.outline()
+    return c
+
+
+def in_bowl(b, breath, awake=False):
+    """Curled up in its empty bowl. A kitten fits; a grown cat hangs over the sides."""
+    c = Canvas(CELL, CELL)
+    left, top = 16, 40
+    c.paste(bowl(filled=False, outlined=False), left, top)
+    rim = top + 9
+    # The front of the bowl hides whatever is lower than its near edge.
+    x = np.clip((c.xs - left - 16) / 13.5, -1, 1)
+    inside = (c.ys < rim + 3.6 * np.sqrt(1 - x * x)) & (abs(c.xs - left - 16) < 13.5)
+    big = b.body * 0.98 + b.length * 0.5
+    over = big > 13
+    rx, ry = big + (0.5 if over else 1.5), b.body * 0.86 + breath * 0.8
+    cx, cy = 33.5, rim + 1.5 - ry * (0.8 if over else 0.62)
+    body = c.ellipse(cx, cy, rx, ry)
+    st = stripes(c, cx, cy, 5.5, 2.2, lean=-0.3) & (c.ys < cy + 2)
+    # What hangs over the sides sags a little.
+    c.fill(body, ORANGE, pattern=st, pattern_colors=STRIPE, clip=inside | (c.ys < rim + (2 if over else -1)))
+    if over:
+        for side, long in ((1, 0.75), (-1, 0.5)):
+            leg(c, b, cx + side * rx * 0.62, cy + ry * 0.3, cx + side * (rx * 0.62 + 2), rim + 2 + b.leg * long + breath * 0.3)
+    hx, hy = cx - rx * (0.42 if over else 0.2), rim - b.head[1] * (0.86 if over else 0.5) + breath * 0.3
+    head(c, b, hx, hy, eyes="half" if awake else "shut", mouth="frown" if awake else "smile", droop=0.35 if awake else 0.12)
+    if over:
+        # Its chin is on the edge, and a paw beside it.
+        c.fill(c.ellipse(hx + b.head[0] * 0.95, rim + 2.5, b.paw * 1.3, b.paw), CREAM[1:], line=CREAM_SEAM)
+    end = 6 if over else 3
+    tail(
+        c, b,
+        bezier((cx + rx * 0.55, rim - 2), (cx + rx * 0.9, rim - 1), (left + 32.5, rim + 1),
+               (left + 31.5 + (breath if over else 0), rim + end)),
+    )  # fmt: skip
+    c.outline()
+    return c
+
+
 def mirror(c: Canvas) -> Canvas:
     c.px = c.px[:, ::-1].copy()
     return c
@@ -536,6 +596,9 @@ def sheet(b: Build) -> Canvas:
     put(14, [worn_out(b, breath[i], "meow" if i in (1, 2) else "smile") for i in range(4)])
     put(15, [mirror(sniff(b, i)) for i in range(5)])
     put(16, [wet(b, i) for i in range(6)])
+    put(17, [in_bowl(b, x) for x in (0.0, 0.5, 1.0, 0.5)] + [in_bowl(b, 0.6, awake=True)] + [
+        sit(b, x, x, look=2, turn=b.head[0] * 0.2, mouth="chew") for x in (0.0, 0.8)
+    ])  # fmt: skip
     return out
 
 

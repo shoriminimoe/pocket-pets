@@ -18,7 +18,7 @@ import math
 import random
 
 import numpy as np
-from generate_cat import STAGES, sit
+from generate_cat import STAGES, bowl, sit
 from PIL import Image
 from pixelart import (
     BLUE, BROWN, CREAM, FLOOR, GOLD, GREEN, GREY, INK, ORANGE, OUTLINE, PINK, PLUM, RED, RES, TEAL, WHITE, WOOD,
@@ -274,6 +274,21 @@ def window():
     c.save("window")
 
 
+def leaf(c, spine, wide, tone, stalk=0.3):
+    """A leaf along [spine], bare for the first part of it."""
+    inside = np.zeros((c.h, c.w), dtype=bool)
+    lit = np.zeros((c.h, c.w))
+    for i, (x, y) in enumerate(spine):
+        t = i / 24
+        r = max(0.7, wide * math.sin(math.pi * min(1, max(0, t - stalk) / (1 - stalk)) ** 0.8)) if t > stalk else 0.8
+        m = (c.xs - x) ** 2 + (c.ys - y) ** 2 <= r * r
+        inside |= m
+        lit = np.where(m, -((c.xs - x) * 0.4 + (c.ys - y) * 0.8) / r, lit)
+    c.fill((inside, -lit * 0.4, -lit * 0.8), GREEN[1:5], bias=tone - 0.05, line=GREEN[0])
+    for x, y in spine[9:23]:
+        c.dot(x, y, GREEN[1])
+
+
 def plant():
     """Big leafy floor plant in a woven pot, bushy enough to hide a cat."""
     c = Canvas(46, 66)
@@ -286,17 +301,7 @@ def plant():
     ]  # fmt: skip
     for tx, ty, arch, wide, tone in leaves:
         spine = bezier((23, 50), (23 + (tx - 23) * 0.15, 40 - arch), (23 + (tx - 23) * 0.7, ty - arch * 0.4), (tx, ty), 24)
-        inside = np.zeros((c.h, c.w), dtype=bool)
-        lit = np.zeros((c.h, c.w))
-        for i, (x, y) in enumerate(spine):
-            t = i / 24
-            r = max(0.7, wide * math.sin(math.pi * min(1, max(0, t - 0.3) / 0.7) ** 0.8)) if t > 0.3 else 0.8
-            m = (c.xs - x) ** 2 + (c.ys - y) ** 2 <= r * r
-            inside |= m
-            lit = np.where(m, -((c.xs - x) * 0.4 + (c.ys - y) * 0.8) / r, lit)
-        c.fill((inside, -lit * 0.4, -lit * 0.8), GREEN[1:5], bias=tone - 0.05, line=GREEN[0])
-        for x, y in spine[9:23]:
-            c.dot(x, y, GREEN[1])
+        leaf(c, spine, wide, tone)
     pot = c.poly([(7, 47), (39, 47), (35.5, 64), (10.5, 64)])
     c.fill(pot, [BROWN[3]], line=OUTLINE)
     for y in range(47, 64):
@@ -309,6 +314,109 @@ def plant():
     c.rect(6, 48, 34, 1, BROWN[2])
     c.outline()
     c.save("plant")
+
+
+def fallen_plant():
+    """The plant on its side: pot to the left, leaves flattened on the floor, and soil everywhere."""
+    c = Canvas(80, 50)
+    ground = 45
+    # Soil first, as the leaves lie on it.
+    c.fill(c.ellipse(29, ground - 1, 15, 5), BROWN[:3], bias=0.1)
+    c.fill(c.ellipse(24, ground - 5, 7, 6), BROWN[:3], bias=0.15)
+    rng = random.Random(3)
+    for _ in range(26):
+        x, y = 22 + rng.random() * 40, ground - 1 + rng.random() * 5
+        c.stamp(int(x), int(y), rng.choice((["ab"], ["a"], ["ab", ".b"])), {"a": BROWN[1], "b": BROWN[0]})
+    leaves = [
+        (62, 12, -4, 5.0, -0.2), (72, 30, 2, 5.0, -0.2), (50, 6, -8, 5.0, -0.12), (76, 38, 4, 4.8, -0.14),
+        (66, 20, -3, 5.2, -0.04), (40, 7, -10, 4.8, -0.02), (70, 43, 8, 4.6, -0.06), (56, 15, -5, 5.4, 0.04),
+        (60, 41, 8, 4.8, 0.0), (61, 30, 1, 5.6, 0.08), (46, 17, -6, 5.2, 0.14), (50, 40, 6, 5.0, 0.1), (48, 30, 0, 5.4, 0.16),
+    ]  # fmt: skip
+    for tx, ty, arch, wide, tone in leaves:
+        spine = bezier((17, 27), (26, 27 + arch), (17 + (tx - 17) * 0.7, ty + arch * 0.4), (tx, ty), 24)
+        leaf(c, spine, wide, tone)
+    pot = c.poly([(2, 15), (19, 11), (19, 43), (2, 39.5)])
+    c.fill(pot, [BROWN[3]], line=OUTLINE)
+    for y in range(8, 46):
+        for x in range(2, 20):
+            if pot[0][y, x]:
+                weave = ((y + (x // 2) * 2) // 2) % 2
+                lit = 4 if y < 22 else 3 if y < 32 else 2
+                c.dot(x, y, BROWN[lit + weave * (lit > 2)])
+    c.rect(18, 10, 3, 34, BROWN[5])
+    c.rect(18, 10, 1, 34, BROWN[2])
+    c.outline()
+    c.save("plant_fallen")
+
+
+def gift():
+    """Something small under a big leaf from the plant. The leaf is lifted off when it is opened."""
+    c = Canvas(36, 22)
+    leaf(c, bezier((1, 19), (7, 8), (22, 2), (34, 18), 24), 7.5, 0.1, stalk=0.12)
+    # It sags over a lump in the middle.
+    lump = c.ellipse(19, 13, 8, 7)
+    c.fill(lump, GREEN[2:6], bias=0.02, clip=c.px[..., 3] > 0)
+    for x, y in bezier((4, 14), (10, 7), (22, 5), (33, 17), 30):
+        c.dot(x, y, GREEN[1])
+    for x, y, dx in ((10, 9, -1), (15, 7, -1), (21, 7, 1), (26, 10, 1)):
+        for i in range(1, 5):
+            c.dot(x + dx * i * 0.6, y + i, GREEN[1])
+    c.outline()
+    c.save("gift")
+
+
+def sock():
+    """One of yours, with a hole in the toe."""
+    c = Canvas(16, 16)
+    c.fill(c.poly([(5, 1), (11, 1), (11, 9), (5, 10)]), BLUE[2:5])
+    c.fill(c.tube([(8, 9), (6, 11.5), (3.5, 12)], 3), BLUE[2:5])
+    c.rect(5, 1, 6, 2, CREAM[3])
+    c.rect(5, 4, 6, 1, RED[3])
+    c.rect(5, 7, 6, 1, RED[3])
+    c.fill(c.ellipse(9.5, 10.5, 1.8, 1.8), CREAM[2:4])
+    c.fill(c.ellipse(2.8, 12, 1.4, 1.8), PLUM[1:3])
+    c.outline()
+    c.save("sock")
+
+
+def tangled_curtain():
+    """The left curtain, out of its tie and wound around a cat: at rest, wriggling left and right, and about to burst."""
+    w, h = 60, 105
+    s = Canvas(w * 4, h)
+    for i, (dx, dy, wide, tall) in enumerate(((0, 0, 19, 14), (-3, 1, 18, 15), (4, -1, 19, 16), (0, -4, 21, 19))):
+        c = Canvas(w, h)
+        cx, cy = 29 + dx, h - 2 - tall
+        # Cloth lying on the floor around it, with the gold hem.
+        c.fill(c.poly([(3, h - 6), (12, h - 13), (50, h - 13), (57, h - 5), (52, h - 2), (6, h - 2)]), RED[0:3], bias=0.2)
+        # Hanging from under the valance, over the lump.
+        left = bezier((20, 0), (20, 40), (cx - wide * 0.55, cy - tall * 1.9), (cx - wide * 0.9, cy - 2), 20)
+        right = bezier((44, 0), (43, 40), (cx + wide * 0.5, cy - tall * 1.9), (cx + wide * 0.88, cy - 3), 20)
+        c.fill(c.poly(left + right[::-1]), [RED[2]])
+        c.fill(c.ellipse(cx, cy, wide, tall), RED[1:5])
+        for k in range(9):
+            a = k / 8
+            for n in range(120):
+                t = n / 119
+                y = t * (h - 9)
+                j = min(int(np.searchsorted([q[1] for q in left], y)), 20)
+                lx, rx = left[j][0], right[j][0]
+                if y > cy - 2:
+                    # Down the lump, the folds bulge with it.
+                    half = wide * math.sqrt(max(0.0, 1 - ((y - cy) / tall) ** 2)) * 0.94
+                    lx, rx = cx - half, cx + half
+                x = lx + (rx - lx) * a
+                if k in (0, 8):
+                    continue
+                c.dot(x, y, RED[1] if k % 2 else (RED[3] if a < 0.75 else RED[2]))
+                if k % 2 and a < 0.6:
+                    c.dot(x + 1, y, RED[3])
+        for x in range(4, 56):
+            y = h - 4 + round(math.sin(x * 0.45 + i) * 0.9)
+            c.dot(x, y, GOLD[2 + x % 2])
+            c.dot(x, y + 1, GOLD[1])
+        c.outline()
+        s.paste(c, i * w, 0)
+    s.save("curtain_tangled")
 
 
 def cat_tree():
@@ -485,25 +593,8 @@ def bed():
 
 
 def bowls():
-    for name, filled in (("bowl", False), ("bowl_full", True)):
-        c = Canvas(32, 20)
-        c.fill(c.poly([(3, 9), (29, 9), (26.5, 18.5), (5.5, 18.5)]), [RED[2]])
-        c.rect(5, 10, 5, 8, RED[3])
-        c.rect(23, 10, 5, 8, RED[1])
-        c.rect(5, 17, 22, 1, RED[1])
-        c.fill(c.ellipse(16, 9, 13.5, 4), [RED[3]])
-        c.rect(6, 6, 12, 1, RED[4])
-        c.fill(c.ellipse(16, 9, 11, 2.7), PLUM[1:3])
-        if filled:
-            c.fill(c.ellipse(16, 7.5, 10, 4.3), BROWN[2:5])
-            rng = random.Random(5)
-            for _ in range(11):
-                x, y = rng.randrange(8, 23), rng.randrange(4, 10)
-                c.stamp(x, y, ["ab", "bc"], {"a": GOLD[2], "b": BROWN[3], "c": BROWN[1]})
-        c.stamp(13, 12, [".WWW..W", "WWWWWWW", ".WWW..W"], KEY)
-        c.dot(14, 13, RED[1])
-        c.outline()
-        c.save(name)
+    bowl(filled=False).save("bowl")
+    bowl(filled=True).save("bowl_full")
 
 
 def food():
@@ -860,7 +951,7 @@ def launcher():
 
 
 def main():
-    for draw in (wall, floor, skies, curtains, window, plant, cat_tree, wall_decor, lead, night_light, glow, rug, bed, bowls, food, scoop, toy, brush, mouse, poop,
+    for draw in (wall, floor, skies, curtains, window, plant, fallen_plant, tangled_curtain, gift, sock, cat_tree, wall_decor, lead, night_light, glow, rug, bed, bowls, food, scoop, toy, brush, mouse, poop,
                  adoption_box, ui, icons, particles, launcher):  # fmt: skip
         draw()
     print(f"Wrote sprites to {RES}")

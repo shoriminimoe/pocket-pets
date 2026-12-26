@@ -1,7 +1,7 @@
 # Surprises
 
 **Date:** 2026-12-26
-**Status:** Waiting for approval
+**Status:** Approved 2026-12-26
 **Issue:** #79, part of #98
 **Goal:** Now and then, when you come back after a while, the cat has been up to something.
 
@@ -48,7 +48,7 @@ Someone who looks in three times a day, hours apart, sees about five a week.
 **A mess**
 
 3. **The plant.** It lies on its side with soil on the floor, and the cat looks the other way. Tap the plant: it is back up, and the soil is gone. "It was like that when I got here."
-4. **The curtain.** The left curtain is pulled half off its rail, and there is a lump in it with a tail sticking out. Tap it three times: it wriggles, wriggles harder, and the cat tumbles out. The curtain springs back up.
+4. **The curtain.** The left curtain is out of its tie, and there is a lump in it with a tail sticking out. Tap it three times: it wriggles, wriggles harder, and the cat tumbles out. The curtain is back in its tie.
 
 **Afterwards,** for each of them: the cat says something about it and gets +5 happiness, as for petting. A mess costs nothing, however long it lay there.
 
@@ -68,10 +68,11 @@ You see these before any of it is built:
 
 - the leaf with something under it, and the sock
 - the plant on its side, with soil
-- the curtain half off its rail, with the lump and tail in three stages of wriggling
+- the curtain out of its tie, with the lump and tail in three stages of wriggling
 - the cat asleep in the bowl, at all three ages
+- the cat looking the other way
 
-Sitting proudly, looking away, stretching and tumbling out can use poses the cat has. The sounds are ones there are: rustle, thump, trill and meow.
+Sitting proudly, stretching and tumbling out can use poses the cat has. The sounds are ones there are: rustle, thump, trill and meow.
 
 ## 6. Approaches
 
