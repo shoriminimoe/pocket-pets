@@ -341,4 +341,20 @@ class ParkScreenTest : ScreenTest() {
     @Test
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun `the fish card on a small phone`() = park("pond_card_small") { vm -> vm.caughtKoi(Find.Clover) }
+
+    @Test fun `the view is back at the cat for a second go`() =
+        park("pond_again") { vm ->
+            vm.engine.start(vm.walk.copy(at = ParkMap.stand.getValue(Spot.Pond), distractions = emptyMap()))
+            vm.dismissPhrase()
+            idle(500)
+            drag(ArtPoint(150, 300), ArtPoint(60, 300))
+            idle(100)
+            vm.point(Spot.Pond)
+            idle(800)
+            assertThat(vm.walk.state).isEqualTo(WalkState.Fishing)
+            // Let the fish go, and see what is under the finger where the bench should be.
+            vm.engine.start(vm.walk.copy(state = WalkState.Waiting, fishing = null))
+            idle(100)
+            assertThat(labelAt(middleOf(Spot.Bench, layout.viewFor(vm.walk.at)))).isEqualTo("Bench")
+        }
 }

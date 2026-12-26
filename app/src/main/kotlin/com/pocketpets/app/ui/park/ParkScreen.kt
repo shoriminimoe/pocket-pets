@@ -118,8 +118,10 @@ fun ParkScreen(
         // How far the player looks ahead of the cat, or behind it, until it walks on.
         var look by remember(layout) { mutableIntStateOf(0) }
         val isWalking = walk.way.isNotEmpty()
-        LaunchedEffect(isWalking, layout) {
-            if (isWalking) animate(look.toFloat(), 0f, animationSpec = tween(LOOK_BACK_MS)) { value, _ -> look = value.roundToInt() }
+        // A cat that is at the pond already doesn't have to walk there for another go.
+        val needsTheView = isWalking || walk.fishing != null
+        LaunchedEffect(needsTheView, layout) {
+            if (needsTheView) animate(look.toFloat(), 0f, animationSpec = tween(LOOK_BACK_MS)) { value, _ -> look = value.roundToInt() }
         }
         val view = layout.viewFor(walk.at, look)
         ParkScene(layout, walk, state.stage, state.timeOfDay, view, state.signs, rememberAmbientFrame(), scale)

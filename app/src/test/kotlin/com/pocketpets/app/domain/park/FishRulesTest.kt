@@ -157,7 +157,7 @@ class FishRulesTest {
     }
 
     @Test fun `too early and too late are a miss, and a wet cat`() {
-        for (at in listOf(0.5f, 1.65f, 2.35f, 3.75f, 4.22f)) {
+        for (at in listOf(0.6f, 1.65f, 2.35f, 3.75f, 4.22f)) {
             val swiping = walk().toPond().swipeAt(at)
             assertWithMessage("$at").that(checkNotNull(swiping.fishing).caught).isNull()
             val wet = swiping.until { it.state != WalkState.Swiping }
@@ -173,6 +173,11 @@ class FishRulesTest {
         for (at in listOf(1.72f, 2.27f, 3.84f, 4.15f)) {
             assertWithMessage("$at").that(checkNotNull(walk().toPond().swipeAt(at).fishing).caught).isNotNull()
         }
+    }
+
+    @Test fun `a tap that was still meant for the pond isn't a swipe`() {
+        val crouching = walk().toPond().until { checkNotNull(it.fishing).elapsed >= 0.4f }
+        assertThat(WalkRules.swipe(crouching)).isEqualTo(crouching)
     }
 
     @Test fun `it swipes only once`() {

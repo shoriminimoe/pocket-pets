@@ -59,6 +59,7 @@ For the cat, at the end of the walk, in the same single write as before:
 
 - **Leaving the app** in the middle of a go stops the fish as well. They go on when you come back.
 - **If Android closes the app,** a fish being carried is on the shelf next time. Food from fish eaten on that walk is lost, just as its energy isn't charged.
+- **Hasty taps** don't count: not in the first half second of a go, nor in the first moments of the card.
 - **Going home** works at any time, also while the cat is crouching.
 - **The first walk ever** is still sure to find something, but only by searching, not by fishing.
 - **Searching never turns up a fish,** and fishing never turns up anything else.

@@ -60,6 +60,9 @@ object FishRules {
     private const val PAUSE_FROM = 1f
     private const val PAUSE_TO = 3f
 
+    /** A tap in the first moments was still meant to send the cat here. */
+    private const val SETTLES = 0.5f
+
     private val SWIPE = 600.milliseconds
     private val SHAKE_DRY = 2.seconds
     private val MEAL = 1_500.milliseconds
@@ -129,7 +132,7 @@ object FishRules {
     /** The cat's one swipe, at whatever is in front of it at this moment. */
     internal fun swipe(w: Walk): Walk {
         val fishing = w.fishing
-        if (w.state != WalkState.Fishing || fishing == null) return w
+        if (w.state != WalkState.Fishing || fishing == null || fishing.elapsed < SETTLES) return w
         return w.copy(state = WalkState.Swiping, fishing = fishing.copy(swipedAt = fishing.elapsed, caught = inReach(fishing)))
     }
 
