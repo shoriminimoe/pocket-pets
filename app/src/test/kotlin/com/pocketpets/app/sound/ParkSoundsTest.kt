@@ -19,7 +19,10 @@ class ParkSoundsTest {
         assertThat(entering(WalkState.Searching)).containsExactly(Sound.Rustle, Sound.Snuffle)
         assertThat(entering(WalkState.Found)).containsExactly(Sound.Trill)
         assertThat(entering(WalkState.Choosing)).containsExactly(Sound.Trill)
-        for (quiet in listOf(WalkState.Waiting, WalkState.Trotting, WalkState.GoingHome, WalkState.Home)) {
+        assertThat(entering(WalkState.Swiping)).containsExactly(Sound.Leap)
+        assertThat(entering(WalkState.Wet)).containsExactly(Sound.Meow)
+        assertThat(entering(WalkState.Eating)).containsExactly(Sound.Crunch)
+        for (quiet in listOf(WalkState.Fishing, WalkState.Waiting, WalkState.Trotting, WalkState.GoingHome, WalkState.Home)) {
             assertThat(entering(quiet)).isEmpty()
         }
     }

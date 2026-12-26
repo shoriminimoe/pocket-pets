@@ -146,6 +146,15 @@ class StatAdjustmentsTest {
         assertThat(afterWalk(searches = 6)).isEqualTo(PetStats(hunger = 40f, cleanliness = 40f, happiness = 62f, energy = 65f))
     }
 
+    @Test fun `each fish it eats on a walk gives 15 food, and is no meal`() {
+        val hungry = pet().copy(stats = PetStats(40f, 40f, 50f, 80f), lastFedAt = null)
+        val after = StatAdjustments.walk(hungry, searches = 3, eaten = 2)
+        assertThat(after.stats.hunger).isEqualTo(70f)
+        assertThat(after.stats.happiness).isEqualTo(56f)
+        assertThat(after.lastFedAt).isNull()
+        assertThat(StatAdjustments.walk(hungry.copy(stats = PetStats(90f, 40f, 50f, 80f)), 6, eaten = 6).stats.hunger).isEqualTo(100f)
+    }
+
     @Test fun `a walk without a search changes nothing`() {
         assertThat(afterWalk(searches = 0)).isEqualTo(PetStats(hunger = 40f, cleanliness = 40f, happiness = 50f, energy = 80f))
     }

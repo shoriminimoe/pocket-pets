@@ -21,6 +21,9 @@ import com.pocketpets.app.R
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.TimeOfDay
 import com.pocketpets.app.domain.park.Find
+import com.pocketpets.app.domain.park.FishRules
+import com.pocketpets.app.domain.park.Fishing
+import com.pocketpets.app.domain.park.ParkMap
 import com.pocketpets.app.domain.park.Spot
 import com.pocketpets.app.domain.park.Walk
 import com.pocketpets.app.domain.park.WalkState
@@ -35,6 +38,9 @@ import com.pocketpets.app.ui.sprite.Direction
 import com.pocketpets.app.ui.sprite.SpriteAnimation
 import com.pocketpets.app.ui.sprite.rememberSpriteFrame
 import com.pocketpets.app.ui.sprite.srcOffsetFor
+import kotlin.math.PI
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** Rows of the sky above the horizon; the rest is behind the hedge. */
 private const val SKY_HEIGHT = 158
@@ -45,6 +51,15 @@ private const val HEDGE_HEIGHT = 56
 /** Where the path runs along the park, once it has come in through the gate. */
 private const val PATH_X = 110
 private const val PATH_Y = 104
+
+private const val PATCH_WIDTH = 34
+private const val SHADOW_CELL = 20
+
+/** Seconds from the swipe to the splash, for each drawing of the splash, and for a caught fish to come down. */
+private const val PAW_LANDS = 0.11f
+private const val SPLASH_STEP = 0.1f
+private const val SPLASH_STEPS = 5
+private const val FLIGHT = 0.49f
 
 /** The park as seen from [view], with the cat in it. Places in [signs] stir. */
 @Composable
@@ -82,8 +97,10 @@ fun ParkScene(
     val catSheet = rememberArt(animation.sheet.resId)
     val catFrame = rememberSpriteFrame(animation)
     val inMouth = rememberFind(if (walk.state == WalkState.Choosing) walk.offered else walk.carrying)
-    // It needs its mouth for searching, and for whatever it has just found.
-    val hasPutDown = walk.state == WalkState.Searching || walk.state == WalkState.Choosing
+    // It needs its mouth for searching, for fish, and for whatever it has just found.
+    val fishing = walk.fishing
+    val hasPutDown = walk.state == WalkState.Searching || walk.state == WalkState.Choosing || fishing != null
+    val pond = if (fishing != null) rememberPondArt(fishing) else null
     val onGrass = rememberFind(walk.carrying.takeIf { hasPutDown })
 
     Canvas(modifier.fillMaxSize()) {
@@ -91,6 +108,9 @@ fun ParkScene(
         for (x in -(view / 5) % sky.width until layout.width step sky.width) drawArt(sky, x, layout.horizon - SKY_HEIGHT, scale)
         if (moon != null) drawArt(moon, layout.width - 46, layout.horizon * 3 / 10, scale)
         drawArt(ground, 0, layout.horizon - HEDGE_HEIGHT, scale, IntOffset(view, 0), IntSize(layout.width, ground.height))
+
+        for ((thing, image) in things) if (thing.isFlat) drawArt(image, thing.x - view, thing.y, scale)
+        if (fishing != null && pond != null) drawWater(layout, fishing, pond, view, frame, scale)
 
         // Paw prints where the cat has been.
         for ((thing, _) in things) {
@@ -105,15 +125,16 @@ fun ParkScene(
             val facing = if (isWalking) walk.facing else Direction.SOUTH
             val size = IntSize(HabitatLayout.CELL, HabitatLayout.CELL)
             drawArt(catSheet, cell.x, cell.y, scale, srcOffsetFor(catFrame, animation, facing), size)
-            if (onGrass != null) drawArt(onGrass.image, cell.x + 46, feet - FIND_SIZE + 2, scale)
+            // At the pond, the other side of the cat is water.
+            if (onGrass != null) drawArt(onGrass.image, cell.x + if (fishing != null) -20 else 46, feet - FIND_SIZE + 2, scale)
             val mouth = mouthAt(stage, facing)
-            if (inMouth != null && mouth != null && walk.state != WalkState.Searching) {
+            if (inMouth != null && mouth != null && (!hasPutDown || walk.state == WalkState.Choosing)) {
                 drawArt(inMouth.image, cell.x + mouth.x - FIND_SIZE / 2, cell.y + mouth.y - inMouth.emptyRows, scale)
             }
         }
 
         var isCatDrawn = false
-        for ((thing, image) in things) {
+        for ((thing, image) in things.filterNot { it.first.isFlat }) {
             if (!isCatDrawn && thing.baseline > feet) {
                 drawCat()
                 isCatDrawn = true
@@ -121,6 +142,14 @@ fun ParkScene(
             drawArt(image, thing.x - view + if (thing.spot in signs) frame % 2 * 2 - 1 else 0, thing.y, scale)
         }
         if (!isCatDrawn) drawCat()
+        if (fishing != null && pond != null) {
+            // Time stands still while the player chooses, so the splash would too.
+            if (walk.state != WalkState.Choosing) drawSplash(layout, fishing, pond, view, scale)
+            if (walk.state == WalkState.Eating) {
+                val mouth = mouthAt(stage, Direction.WEST)
+                if (mouth != null) drawArt(pond.fish, cell.x + mouth.x - FIND_SIZE, feet - 12, scale)
+            }
+        }
 
         if (time != TimeOfDay.DAY) drawRect(time.tint, blendMode = BlendMode.Multiply)
 
@@ -135,6 +164,80 @@ fun ParkScene(
         }
     }
 }
+
+private class PondArt(
+    val patch: ImageBitmap,
+    val shadows: ImageBitmap,
+    val splash: ImageBitmap,
+    /** What the cat has caught, or would have. */
+    val fish: ImageBitmap,
+)
+
+@Composable
+private fun rememberPondArt(fishing: Fishing) =
+    PondArt(
+        rememberArt(R.drawable.park_fishing_spot),
+        rememberArt(R.drawable.park_fish_shadow),
+        rememberArt(R.drawable.fx_splash),
+        rememberArt(fishing.caught?.kind?.carriedIcon ?: R.drawable.fish_plain),
+    )
+
+/** The lighter patch, and the shadows of the fish. */
+private fun DrawScope.drawWater(
+    layout: ParkLayout,
+    fishing: Fishing,
+    art: PondArt,
+    view: Int,
+    frame: Int,
+    scale: Int,
+) {
+    val patch = layout.point(ParkMap.FISHING_SPOT)
+    val size = IntSize(PATCH_WIDTH, art.patch.height)
+    drawArt(art.patch, patch.x - view - size.width / 2, patch.y - size.height / 2, scale, IntOffset(frame / 3 % 3 * PATCH_WIDTH, 0), size)
+    for (shadow in fishing.shadows) {
+        // One that is caught is out of the water once the paw lands.
+        if (shadow == fishing.caught && fishing.sinceSwipe > PAW_LANDS) continue
+        val fish = FishRules.swim(shadow, fishing.elapsed) ?: continue
+        val at = layout.point(fish.at)
+        val column = listOf(0, 1, 0, 2)[frame / 2 % 4] + if (shadow.kind == null) 0 else 3
+        drawArt(
+            art.shadows,
+            at.x - view - SHADOW_CELL / 2,
+            at.y - SHADOW_CELL / 2,
+            scale,
+            IntOffset(column * SHADOW_CELL, fish.heading * SHADOW_CELL),
+            IntSize(SHADOW_CELL, SHADOW_CELL),
+            alpha = fish.clearness,
+        )
+    }
+}
+
+/** Water, and with luck a fish, flying up from where the paw came down. */
+private fun DrawScope.drawSplash(
+    layout: ParkLayout,
+    fishing: Fishing,
+    art: PondArt,
+    view: Int,
+    scale: Int,
+) {
+    val since = fishing.sinceSwipe - PAW_LANDS
+    if (since < 0f) return
+    val spot = layout.point(ParkMap.FISHING_SPOT)
+    val step = (since / SPLASH_STEP).toInt()
+    if (step < SPLASH_STEPS) {
+        val size = IntSize(art.splash.width / SPLASH_STEPS, art.splash.height)
+        drawArt(art.splash, spot.x - view - size.width / 2, spot.y - size.height + 7, scale, IntOffset(step * size.width, 0), size)
+    }
+    val flight = since / FLIGHT
+    if (fishing.caught != null && flight < 1f) {
+        val x = spot.x - (flight * 22).roundToInt()
+        val y = spot.y - (sin(flight * PI) * 34).roundToInt()
+        drawArt(art.fish, x - view - FIND_SIZE / 2, y - FIND_SIZE / 2, scale)
+    }
+}
+
+/** Seconds since the cat swiped, or less than none if it hasn't. */
+private val Fishing.sinceSwipe get() = swipedAt?.let { elapsed - it } ?: -1f
 
 private fun DrawScope.drawTwinkles(
     sparkle: ImageBitmap,
@@ -161,6 +264,10 @@ private fun animationFor(
         WalkState.Chasing -> if (walk.carrying == null) set.run(walk.facing) else set.trot
         WalkState.Startled -> set.alert
         WalkState.Searching -> set.search
+        WalkState.Fishing -> set.wiggle(Direction.EAST)
+        WalkState.Swiping -> set.swipe
+        WalkState.Wet -> set.wet
+        WalkState.Eating -> set.eat
         WalkState.Waiting, WalkState.Found, WalkState.Choosing, WalkState.Home -> set.sit
     }
 }
@@ -173,7 +280,7 @@ private class FindArt(
 @Composable
 private fun rememberFind(find: Find?): FindArt? {
     if (find == null) return null
-    val image = rememberArt(find.icon)
+    val image = rememberArt(find.carriedIcon)
     return remember(image) { FindArt(image, emptyRowsAbove(image)) }
 }
 

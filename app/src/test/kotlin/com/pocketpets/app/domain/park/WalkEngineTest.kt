@@ -125,4 +125,17 @@ class WalkEngineTest {
             assertThat(s.engine.current.value).isNull()
             assertThat(s.results).isEmpty()
         }
+
+    @Test fun `goes at the pond and fish eaten are part of the result`() =
+        engineTest { s ->
+            val shoal = listOf(Shadow(crossesAt = 1f, kind = null))
+            s.engine.start(walk(carrying = Find.Feather).copy(shoals = List(6) { shoal }, searched = setOf(Spot.Bush)))
+            s.watch()
+            s.engine.point(Spot.Pond)
+            while (s.walk.fishing.let { it == null || it.elapsed < 1f }) advanceTimeBy(16.milliseconds)
+            s.engine.swipe()
+            advanceTimeBy(3.seconds)
+            s.engine.end()
+            assertThat(s.results).containsExactly(WalkResult(7, searches = 2, find = Find.Feather, eaten = 1))
+        }
 }

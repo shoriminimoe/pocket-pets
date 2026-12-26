@@ -158,7 +158,7 @@ class PetRepository(
 
     override suspend fun walk(result: WalkResult) =
         db.withTransaction {
-            if (result.searches > 0) mutate(result.petId, "walk") { StatAdjustments.walk(it, result.searches) }
+            if (result.searches > 0) mutate(result.petId, "walk") { StatAdjustments.walk(it, result.searches, result.eaten) }
             result.find?.let { db.findDao().bringHome(it.name, result.petId, clock.now()) }
             Unit
         }

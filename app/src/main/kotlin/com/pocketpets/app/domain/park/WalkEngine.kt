@@ -36,6 +36,8 @@ class WalkEngine(
 
     fun choose(swap: Boolean) = change { WalkRules.choose(it, swap) }
 
+    fun swipe() = change(WalkRules::swipe)
+
     fun goHome() = change(WalkRules::goHome)
 
     /** Takes the cat straight home. Does nothing if it is there already. */
@@ -49,7 +51,7 @@ class WalkEngine(
             if (!_current.compareAndSet(before, after)) continue
             if (after.carrying != null && after.carrying != before.carrying) onCarrying(after.petId, after.carrying)
             if (after.state == WalkState.Home && before.state != WalkState.Home) {
-                onHome(WalkResult(after.petId, after.searched.size, after.carrying))
+                onHome(WalkResult(after.petId, after.used, after.carrying, after.eaten))
             }
             return
         }

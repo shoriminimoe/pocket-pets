@@ -65,7 +65,7 @@ class CabinetTest : ScreenTest() {
         cabinet("cabinet_empty", emptyList()) {
             assertThat(labels().count { it == "Not found yet" }).isEqualTo(Find.entries.size)
             for (find in Find.entries) assertThat(labels().none { find.label in it.lowercase() }).isTrue()
-            assertThat(labels()).contains("0 of 21 found")
+            assertThat(labels()).contains("0 of 24 found")
         }
 
     @Test fun `putting something on the shelf uses the first free place`() {

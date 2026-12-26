@@ -15,6 +15,7 @@ import com.pocketpets.app.domain.Species
 import com.pocketpets.app.domain.park.Find
 import com.pocketpets.app.domain.speech.CatSpeech
 import com.pocketpets.app.domain.speech.Occasion
+import com.pocketpets.app.testing.update
 import com.pocketpets.app.ui.ScreenTest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -186,6 +187,32 @@ class WalkJourneyTest : ScreenTest() {
                 assertThat(claims.filter(::sees)).isEmpty()
             }
             assertThat(finds().single().finder).isEqualTo("Biscuit")
+        }) { AppNav() }
+    }
+
+    @Test fun `a cat that catches a fish comes home less hungry`() {
+        runBlocking {
+            val pets = container.database.petDao()
+            pets.update(checkNotNull(pets.getById(cat)).copy(hunger = 50f))
+        }
+        render("journey_fishing", afterStart = {
+            goOut()
+            // The cat may be distracted on the way, and even find something there.
+            waitFor("crouching cat", each = { if (sees("Keep")) click("Keep") else click("Pond") }) { sees("The pond") }
+            val thereIsAFish = "The pond, with a fish in front of Biscuit"
+            waitFor("fish") { sees(thereIsAFish) }
+            click(thereIsAFish)
+            idle(1_500)
+            if (sees("Eat the")) click("Eat the")
+            idle(3_000)
+            click("Go home")
+            waitFor("living room") { sees("Lead") }
+            waitFor("saved walk") { walkEvents() == 1 }
+            val food = runBlocking { checkNotNull(container.petRepository.getById(cat)).stats.hunger }
+            assertThat(food).isIn(
+                com.google.common.collect.Range
+                    .closed(64f, 65f),
+            )
         }) { AppNav() }
     }
 }

@@ -4,8 +4,23 @@ import com.pocketpets.app.domain.behavior.Position
 import kotlin.math.abs
 import kotlin.math.hypot
 
-/** A place the cat can search. */
-enum class Spot { Bush, Bench, Flowers, Log, Reeds, Leaves, Wall, HollowTree }
+/** A place to send the cat. It searches all of them but the [Pond], where it fishes. */
+enum class Spot {
+    Bush,
+    Bench,
+    Flowers,
+    Log,
+    Reeds,
+    Leaves,
+    Wall,
+    HollowTree,
+    Pond,
+    ;
+
+    companion object {
+        val searchable = entries - Pond
+    }
+}
 
 /**
  * Where things are in the park, in art pixels from its left edge and down from
@@ -21,7 +36,10 @@ object ParkMap {
     /** Where the cat comes in and goes out. */
     val GATE = Position(38f, 14f)
 
-    /** Where the cat stands to search each place. */
+    /** The lighter water, right in front of a cat that crouches at the pond. */
+    val FISHING_SPOT = Position(253f, 55f)
+
+    /** Where the cat stands to search each place, or to fish. */
     val stand: Map<Spot, Position> =
         mapOf(
             Spot.Bush to Position(121f, 76f),
@@ -32,6 +50,7 @@ object ParkMap {
             Spot.Leaves to Position(382f, 210f),
             Spot.Wall to Position(447f, 64f),
             Spot.HollowTree to Position(536f, 104f),
+            Spot.Pond to Position(212f, 64f),
         )
 
     /** Open grass, where butterflies are. */

@@ -17,7 +17,7 @@ import com.pocketpets.app.ui.sprite.SpriteSheet
 class CatAnimationSet internal constructor(
     resId: Int,
 ) {
-    private val sheet = SpriteSheet(resId = resId, frameWidth = 64, frameHeight = 64, rows = 16, cols = 8)
+    private val sheet = SpriteSheet(resId = resId, frameWidth = 64, frameHeight = 64, rows = 17, cols = 8)
 
     val walk = SpriteAnimation(sheet, row = 0, frameCount = 8, frameMs = 90)
     val trot = walk.copy(frameMs = (walk.frameMs / CatBehaviorRules.TROT).toLong())
@@ -32,6 +32,12 @@ class CatAnimationSet internal constructor(
 
     /** Nose down in something, for as long as it takes. */
     val search = SpriteAnimation(sheet, row = 15, cells = listOf(0, 1, 2, 1, 2, 1), frameMs = 150)
+
+    /** Soaked: a long offended look, and then it shakes itself dry. As long as the cat takes. */
+    val wet = SpriteAnimation(sheet, row = 16, cells = listOf(0, 0, 1, 1, 0, 0, 2, 3, 4, 5, 2, 3, 4, 5, 2, 3, 4, 5), frameMs = 115)
+
+    /** One paw out, over the water. */
+    val swipe = SpriteAnimation(sheet, row = 7, cells = listOf(3, 4, 4, 5, 5, 5), frameMs = 110)
 
     /** Wiggle, wiggle, pounce, then bat the yarn about. */
     val play = SpriteAnimation(sheet, row = 7, cells = listOf(0, 1, 2, 1, 2, 3, 4, 5, 6, 7, 6, 7, 6, 5), frameMs = 120)

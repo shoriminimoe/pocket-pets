@@ -4,7 +4,9 @@ import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.behavior.Position
+import com.pocketpets.app.domain.park.FishRules
 import com.pocketpets.app.domain.park.ParkMap
+import com.pocketpets.app.domain.park.Shadow
 import com.pocketpets.app.domain.park.Spot
 import com.pocketpets.app.ui.inventory.DpRect
 import com.pocketpets.app.ui.pet.HabitatLayout
@@ -81,7 +83,7 @@ class ParkLayoutTest {
 
     @Test fun `the cat stands in front of what it searches`() =
         eachLayout { l ->
-            for (sprite in l.sprites) {
+            for (sprite in l.sprites.filterNot { it.isFlat }) {
                 val spot = sprite.spot ?: continue
                 val feet = l.cell(ParkMap.stand.getValue(spot)).y + HabitatLayout.FEET_Y
                 assertWithMessage("$spot").that(feet).isGreaterThan(sprite.baseline)
@@ -97,6 +99,24 @@ class ParkLayoutTest {
             }
             assertThat(mouthAt(stage, Direction.NORTH)).isNull()
             assertThat(mouthAt(stage, Direction.EAST)!!.x + mouthAt(stage, Direction.WEST)!!.x).isEqualTo(63)
+        }
+    }
+
+    @Test fun `only the pond lies flat, with the lighter patch in it`() =
+        eachLayout { l ->
+            val pond = l.sprites.single { it.isFlat }
+            assertThat(pond.spot).isEqualTo(Spot.Pond)
+            val patch = l.point(ParkMap.FISHING_SPOT)
+            assertThat(patch.x).isIn(pond.x + 20..pond.x + pond.width / 2)
+            assertThat(patch.y).isIn(pond.y + 20..pond.baseline - 20)
+        }
+
+    @Test fun `a fishing cat sees the patch and every shadow near it`() {
+        val l = ParkLayout(176, 320, 2.05f)
+        val view = l.viewFor(ParkMap.stand.getValue(Spot.Pond))
+        for (t in 0..40) {
+            val fish = FishRules.swim(Shadow(crossesAt = 2f, kind = null), t / 10f) ?: continue
+            assertThat(l.point(fish.at).x - view).isIn(0..l.width)
         }
     }
 }

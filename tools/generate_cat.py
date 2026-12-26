@@ -21,6 +21,7 @@ sheet of 64x64 cells with the feet on y=60. Rows (see CatAnimations.kt):
     13    play, facing west                  8 frames, as row 7
     14    worn out: flopped on its side      4 frames
     15    sniff, facing west: 0-2 sniffing, 3-4 nose in the air
+    16    wet: 0-1 dripping, 2-5 shaking itself dry
 
 Also writes tell_baby.png, tell_juvenile.png and tell_adult.png: 3 rows of 4
 cells of 32x32 with what shows of a cat that is hiding. See tells().
@@ -33,11 +34,12 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from pixelart import CREAM, GREEN, INK, ORANGE, PINK, STRIPE, WHITE, Canvas, bezier
+import numpy as np
+from pixelart import BLUE, CREAM, GREEN, INK, ORANGE, PINK, STRIPE, WHITE, Canvas, bezier
 
 CELL = 64
 COLS = 8
-ROWS = 16
+ROWS = 17
 GROUND = 59.5
 TAU = math.tau
 
@@ -463,6 +465,39 @@ def worn_out(b, breath, mouth):
     return c
 
 
+DROP = {"w": BLUE[5], "b": BLUE[3]}
+
+
+def wet(b, i):
+    """Soaked and offended, dripping (0-1), and shaking itself dry (2-5)."""
+    shaking = i >= 2
+    c = sit(b, 0.0, 0.6 if i % 2 else -0.6, eyes="shut" if shaking else "half", mouth="frown", droop=0.55)
+    # Wet fur is a shade darker.
+    dry = c.px.copy()
+    for ramp in (ORANGE, STRIPE, CREAM):
+        for lighter, darker in zip(ramp[1:], ramp):
+            c.px[(dry == np.array(lighter, dtype=dry.dtype)).all(axis=-1)] = darker
+    if shaking:
+        # A twist that runs down the body, over still paws.
+        still = c.px.copy()
+        for y in range(int(GROUND) - 4):
+            c.px[y] = np.roll(still[y], round(math.sin(y * 0.33 + i * TAU / 4) * 1.6), axis=0)
+    # A puddle under it, and water everywhere.
+    puddle = c.ellipse(31, GROUND + 0.5, b.head[0] * 1.5, 2.6)[0] & (c.px[..., 3] == 0)
+    c.px[puddle] = BLUE[4]
+    top = int(GROUND) - round(b.leg * 0.8 + b.body * 1.62 + b.head[1] * 1.2)
+    wide = round(b.head[0]) + 3
+    if shaking:
+        for side in (-1, 1):
+            for k in range(6):
+                x = 31 + side * (wide + (k * 5 + i * 3) % 9)
+                c.stamp(x - (side < 0), top - 4 + k * 5 + (i + k) % 3, ["wb"] if k % 2 else ["ww", "wb"], DROP)
+    else:
+        for x, y in ((-wide, 9), (wide - 1, 13), (-wide + 4, 21), (wide - 4, 24), (-3, 25), (3, 19)):
+            c.stamp(31 + x, top + y + i * 2, [".w", "ww", "wb"], DROP)
+    return c
+
+
 def mirror(c: Canvas) -> Canvas:
     c.px = c.px[:, ::-1].copy()
     return c
@@ -500,6 +535,7 @@ def sheet(b: Build) -> Canvas:
     put(13, [mirror(play(b, i, light=0.5)) for i in range(8)])
     put(14, [worn_out(b, breath[i], "meow" if i in (1, 2) else "smile") for i in range(4)])
     put(15, [mirror(sniff(b, i)) for i in range(5)])
+    put(16, [wet(b, i) for i in range(6)])
     return out
 
 

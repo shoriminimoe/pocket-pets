@@ -8,9 +8,16 @@ class FindTest {
     private val rng = Random(1)
     private val common = Find.entries.filterNot { it.rare }.toSet()
 
-    @Test fun `there are 16 common and 5 rare finds`() {
+    @Test fun `there are 16 common and 5 rare finds, and 3 fish`() {
         assertThat(common).hasSize(16)
-        assertThat(Find.entries.filter { it.rare }).hasSize(5)
+        assertThat(Find.entries.filter { it.rare && !it.fish }).hasSize(5)
+        assertThat(Find.entries.filter { it.fish }).containsExactly(Find.Goldfish, Find.Koi, Find.Moonfish)
+        assertThat(Find.entries).hasSize(24)
+    }
+
+    @Test fun `there are no fish on land, and only fish in the pond`() {
+        assertThat(List(20_000) { Finds.pick(emptySet(), emptySet(), rng) }.none { it.fish }).isTrue()
+        assertThat(List(500) { Finds.pickFish(emptySet(), rng) }.all { it.fish }).isTrue()
     }
 
     @Test fun `one in eight is rare`() {

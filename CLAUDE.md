@@ -28,7 +28,7 @@ All art and sound is made by code. The scripts are PEP-723 inline-deps Python wi
 ```bash
 uv run tools/generate_cat.py       # cat_*.png, and tell_*.png for hide and seek, one per stage
 uv run tools/generate_sprites.py   # room, props, UI, particles, launcher icons
-uv run tools/generate_park.py      # park_*.png, find_*.png
+uv run tools/generate_park.py      # park_*.png, find_*.png, fish_*.png
 uv run tools/generate_sounds.py    # res/raw/*.wav
 ```
 
@@ -89,11 +89,13 @@ Tapping any hiding place starts a game: `CatBehavior.hide` is set, and `CatBehav
 
 ### The park
 
-Tapping the lead opens `park/{petId}`: one walk with one pet, in `WalkRules` (pure), `WalkEngine` (moves the cat only while watched) and `ParkViewModel`. How a walk feels depends only on the constants in `WalkRules` and `Finds`.
+Tapping the lead opens `park/{petId}`: one walk with one pet, in `WalkRules` (pure), `WalkEngine` (moves the cat only while watched) and `ParkViewModel`. How a walk feels depends only on the constants in `WalkRules`, `FishRules` and `Finds`.
 
-- Everything random (what is hidden where, the distractions) is decided in `WalkRules.start`.
+- Everything random (what is hidden where, the distractions, the fish) is decided in `WalkRules.start`.
 - Coordinates in a walk are art pixels from the park's left edge and down from the horizon, the same in every window. `ParkMap` holds the places and `ParkLayout` fits them to a window. A cat's `Position` there is the middle of its feet, not the corner of its cell.
 - What the cat picks up is saved at once in `carried_find`; `PetRepo.walk` turns it into a row of `finds`, in the same transaction as the stats. `AppContainer.settle` brings home what was left over when the app was closed. It must run once per process, before the first walk, and never during one.
+- The pond is a `Spot` like the others, but the cat fishes there: `WalkRules.tick` hands over to `FishRules`, for one swipe at three shadows. A swipe is judged by `Fishing.elapsed`, the same time that `FishRules.swim` draws the fish by, so what you see is what counts. It works on touch, not on release.
+- A paw print is used for each place searched and each go at the pond: count them with `Walk.used`, not `searched`.
 - `Find`s are saved by name, so don't rename one.
 
 ### Database changes

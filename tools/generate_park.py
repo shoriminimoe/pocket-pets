@@ -322,7 +322,7 @@ def pond():
             continue
         r = rng.uniform(3, 4.8)
         c.fill(c.ellipse(x, y, r * 1.25, r * 0.85), GREY[1:5], bias=rng.uniform(-0.1, 0.1), line=GREY[0])
-    for x, y, r, bloom in ((40, 36, 7, True), (108, 34, 8, False), (118, 40, 5.5, True), (52, 54, 5.5, False)):
+    for x, y, r, bloom in ((92, 16, 7, True), (108, 34, 8, False), (118, 40, 5.5, True), (97, 60, 5.5, False)):
         c.fill(c.ellipse(x, y + 1, r, r * 0.5), [BLUE[1]])
         c.fill(c.ellipse(x, y, r, r * 0.5), GREEN[2:5], clip=~((c.xs > x) & (abs(c.ys - y) < (c.xs - x) * 0.3)))
         if bloom:
@@ -598,8 +598,145 @@ def finds():
         find(draw.__name__, draw)
 
 
+# -- fish --------------------------------------------------------------------
+
+
+def swimmer(c, x, y, long, tall, colors, line, fins):
+    """A fish seen from the side, swimming to the left, with its middle at (x, y)."""
+    c.fill(c.poly([(x + long * 0.55, y), (x + long + 2.2, y - tall - 0.4), (x + long + 1.2, y), (x + long + 2.2, y + tall + 0.4)]), fins, line=line)
+    c.fill(c.poly([(x - long * 0.3, y - tall * 0.7), (x + long * 0.2, y - tall - 1.9), (x + long * 0.6, y - tall * 0.4)]), fins)
+    c.fill(c.ellipse(x, y, long, tall), colors, line=line)
+    c.dot(x - long * 0.55, y - tall * 0.3, INK)
+
+
+def fish(kind, c, x, y, size=1.0):
+    if kind == "goldfish":
+        swimmer(c, x, y, 4.4 * size, 2.7 * size, ORANGE[2:6], ORANGE[1], [ORANGE[3], ORANGE[4]])
+    elif kind == "koi":
+        swimmer(c, x, y, 5.0 * size, 2.4 * size, [GREY[4], CREAM[3], WHITE], GREY[3], [CREAM[3], WHITE])
+        body = c.ellipse(x, y, 5.0 * size - 0.5, 2.4 * size - 0.4)[0]
+        for bx, r in ((-2.6, 1.5), (1.4, 1.9)):
+            c.px[body & c.ellipse(x + bx * size, y - 0.9 * size, r * size, 1.5 * size)[0]] = RED[2]
+        c.dot(x - 5.0 * size * 0.55, y - 2.4 * size * 0.3, INK)
+    elif kind == "moonfish":
+        swimmer(c, x, y, 3.8 * size, 3.5 * size, PLUM[2:5], PLUM[1], [PLUM[4], PLUM[5]])
+        # A crescent on its side.
+        for dx, dy in ((1, -1), (0, 0), (0, 1), (1, 2)):
+            c.dot(x + dx, y + dy, GOLD[5])
+    else:
+        swimmer(c, x, y, 4.6 * size, 2.0 * size, GREY[1:5], GREY[0], [GREY[2], GREY[3]])
+
+
+def bowl(kind):
+    """A special fish at home, in the same 16x16 cell as the other finds."""
+
+    def draw(c):
+        glass = c.ellipse(8, 8.6, 7, 6.2)
+        c.fill(glass, [BLUE[5]], clip=c.ys > 3)
+        c.fill(c.ellipse(8, 8.6, 5.9, 5.2), [BLUE[3]], clip=c.ys > 5)
+        c.rect(4, 2, 8, 1, WHITE)
+        c.rect(3, 3, 10, 1, BLUE[5])
+        for x in range(4, 12):
+            c.dot(x, 13, GOLD[2 + x % 2])
+        fish(kind, c, 7.2, 9.2, 0.8)
+        c.stamp(3, 6, ["W", "W"], KEY)
+        c.dot(12, 5, WHITE)
+
+    return draw
+
+
+HEADINGS = 8
+SHADOW = hex_rgba("#2c4590")
+
+
+def shadows():
+    """A fish under water, from above: a row for each heading, clockwise from east, plain in columns 0-2 and glimmering in 3-5."""
+    cell = 20
+    out = Canvas(cell * 6, cell * HEADINGS)
+    for row in range(HEADINGS):
+        a = row / HEADINGS * math.tau
+        for col in range(6):
+            c = Canvas(cell, cell)
+            sway = (0, 1, -1)[col % 3]
+
+            def at(along, across):
+                # The pond is seen at an angle, so everything is flatter up and down.
+                return (
+                    cell / 2 + math.cos(a) * along - math.sin(a) * across,
+                    cell / 2 + (math.sin(a) * along + math.cos(a) * across) * 0.62,
+                )
+
+            c.fill(c.poly([at(-2.5, sway * 0.5), at(-8.5, sway * 1.8 - 3.4), at(-6.6, sway * 1.4), at(-8.5, sway * 1.8 + 3.4)]), [SHADOW])
+            for i in range(28):
+                # Blunt at the nose, thin at the root of the tail.
+                t = i / 27
+                wide = 3.3 * math.sin(math.pi * (0.12 + 0.88 * t)) ** 0.7 + 0.5
+                x, y = at(7 - t * 11, sway * max(0.0, t - 0.4))
+                c.fill(c.ellipse(x, y, max(0.7, wide * abs(math.sin(a)) + 0.6 * abs(math.cos(a))),
+                                 max(0.7, wide * 0.62 * abs(math.cos(a)) + 0.6 * abs(math.sin(a)))), [SHADOW])  # fmt: skip
+            if col >= 3:
+                for i, (along, across) in enumerate(((4, -0.6), (1, 0.8), (-2, 0))):
+                    c.dot(*at(along, across), GOLD[5] if (i + col) % 3 == 0 else GOLD[3])
+            out.paste(c, col * cell, row * cell)
+    out.save("park_fish_shadow")
+
+
+def fishing_spot():
+    """The lighter water in front of the cat, rippling."""
+    out = Canvas(34 * 3, 18)
+    for i in range(3):
+        c = Canvas(34, 18)
+        c.fill(c.ellipse(17, 9, 14.5, 7), [BLUE[3]])
+        c.fill(c.ellipse(17, 9, 12.5, 5.8), [BLUE[4]])
+        c.fill(c.ellipse(17, 9, 9.5 - i * 0.5, 4.2 - i * 0.2), [hex_rgba("#a5d2f6")])
+        ring = c.ellipse(17, 9, 14 + i, 6.6 + i * 0.6)[0] & ~c.ellipse(17, 9, 13 + i, 5.8 + i * 0.6)[0]
+        c.px[ring & ((c.xs + i * 3) % 9 < 6)] = BLUE[5]
+        out.paste(c, i * 34, 0)
+    out.save("park_fishing_spot")
+
+
+def splash():
+    """Up, open and down again."""
+    w, h = 32, 28
+    out = Canvas(w * 5, h)
+    for i in range(5):
+        c = Canvas(w, h)
+        rise = (6, 14, 18, 13, 5)[i]
+        spread = (4, 7, 10, 12, 13)[i]
+        if i < 4:
+            for k in (-1, -0.45, 0.45, 1):
+                top = h - 6 - rise * (1 - abs(k) * 0.35)
+                c.fill(c.tube(bezier((16 + k * 3, h - 5), (16 + k * spread * 0.5, top), (16 + k * spread * 0.9, top - 1), (16 + k * spread, top + 4)),
+                              2.4 - i * 0.4, 1.0), [BLUE[3], BLUE[4], BLUE[5], WHITE])  # fmt: skip
+        for k in range(7):
+            x = 16 + (k - 3) * spread * 0.38
+            y = h - 7 - rise * (1.15 - abs(k - 3) * 0.2) + (k % 2) * 3
+            if i and y < h - 4:
+                c.rect(x, y, 2 if i < 3 else 1, 2, WHITE if k % 2 else BLUE[5])
+        rim = c.ellipse(16, h - 4.5, spread + 2, 3.4)[0] & ~c.ellipse(16, h - 4.5, spread + 0.6, 2.4)[0]
+        c.px[rim] = BLUE[5]
+        out.paste(c, i * w, 0)
+    out.save("fx_splash")
+
+
+SPECIAL = ("goldfish", "koi", "moonfish")
+
+
+def fishes():
+    for kind in SPECIAL:
+        find(kind, bowl(kind))
+    for kind in (*SPECIAL, "plain"):
+        c = Canvas(16, 16)
+        fish(kind, c, 7, 8)
+        c.outline()
+        c.save(f"fish_{kind}")
+    shadows()
+    fishing_spot()
+    splash()
+
+
 def main():
-    for draw in (skies, treeline, grass, path, path_start, tree, gate, bush, bench, flowers, log, pond, reeds, leaves, wall, hollow_tree, finds):
+    for draw in (skies, treeline, grass, path, path_start, tree, gate, bush, bench, flowers, log, pond, reeds, leaves, wall, hollow_tree, finds, fishes):
         draw()
     print(f"Wrote the park to {RES}")
 

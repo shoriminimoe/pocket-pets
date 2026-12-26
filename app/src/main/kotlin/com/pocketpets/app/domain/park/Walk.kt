@@ -19,8 +19,18 @@ enum class WalkState {
     /** Shows off what it has just picked up. */
     Found,
 
-    /** Has found something else, and the player has to choose. */
+    /** Has found something else, or caught a special fish, and the player has to choose. */
     Choosing,
+
+    /** Crouches at the pond, for one swipe. */
+    Fishing,
+    Swiping,
+
+    /** Missed. */
+    Wet,
+
+    /** Has a fish for itself. */
+    Eating,
     GoingHome,
     Home,
 }
@@ -36,7 +46,7 @@ data class Walk(
     val hidden: Map<Spot, Find>,
     /** Looks as if there were something in it. */
     val decoy: Spot,
-    /** Still to come, by the number of places searched when they happen. */
+    /** Still to come, by the number of paw prints [used] when they happen. */
     val distractions: Map<Int, Distraction>,
     /** What the very first search turns up when it would otherwise be nothing. */
     val sureFind: Find?,
@@ -57,13 +67,25 @@ data class Walk(
     val carrying: Find? = null,
     /** What it could have instead of what it is [carrying]. */
     val offered: Find? = null,
+    /** What will pass on each go at the pond. */
+    val shoals: List<List<Shadow>> = emptyList(),
+    /** How often it has fished, and what came of it for its stomach. */
+    val goes: Int = 0,
+    val eaten: Int = 0,
+    /** The go it is having now. */
+    val fishing: Fishing? = null,
 ) {
-    val searchesLeft: Int get() = WalkRules.SEARCHES - searched.size
+    /** Paw prints used up, by searching and by fishing. */
+    val used: Int get() = searched.size + goes
+    val searchesLeft: Int get() = WalkRules.SEARCHES - used
 }
 
 /** What is left of a walk once the cat is home. */
 data class WalkResult(
     val petId: Long,
+    /** Places searched and goes at the pond. */
     val searches: Int,
     val find: Find?,
+    /** Fish the cat had for itself. */
+    val eaten: Int = 0,
 )

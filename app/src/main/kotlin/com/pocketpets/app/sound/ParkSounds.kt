@@ -26,6 +26,9 @@ object ParkSounds {
             WalkState.Chasing -> listOf(Sound.Scamper)
             WalkState.Searching -> listOf(Sound.Rustle, Sound.Snuffle)
             WalkState.Found, WalkState.Choosing -> listOf(Sound.Trill)
-            WalkState.Waiting, WalkState.Trotting, WalkState.GoingHome, WalkState.Home -> emptyList()
+            WalkState.Swiping -> listOf(Sound.Leap)
+            WalkState.Wet -> listOf(Sound.Meow)
+            WalkState.Eating -> listOf(Sound.Crunch)
+            WalkState.Fishing, WalkState.Waiting, WalkState.Trotting, WalkState.GoingHome, WalkState.Home -> emptyList()
         }
 }
