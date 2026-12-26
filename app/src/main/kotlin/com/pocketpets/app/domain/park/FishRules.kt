@@ -31,7 +31,10 @@ data class Fishing(
     val elapsed: Float = 0f,
     val swipedAt: Float? = null,
     val caught: Shadow? = null,
-)
+) {
+    /** Seconds since the cat swiped, or null if it hasn't. */
+    val sinceSwipe: Float? get() = swipedAt?.let { elapsed - it }
+}
 
 /** Where a shadow is in the park. [heading] counts eighths of a turn, clockwise from east. */
 data class Swimmer(
@@ -63,7 +66,10 @@ object FishRules {
     /** A tap in the first moments was still meant to send the cat here. */
     private const val SETTLES = 0.5f
 
-    private val SWIPE = 600.milliseconds
+    /** Seconds from the start of a swipe until the paw is in the water. */
+    const val PAW_LANDS = 0.11f
+
+    internal val SWIPE = 600.milliseconds
     private val SHAKE_DRY = 2.seconds
     private val MEAL = 1_500.milliseconds
 

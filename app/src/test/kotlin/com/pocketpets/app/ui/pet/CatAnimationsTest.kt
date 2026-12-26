@@ -6,6 +6,8 @@ import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.behavior.CatBehaviorRules
 import com.pocketpets.app.domain.behavior.CatState
+import com.pocketpets.app.domain.park.FishRules
+import com.pocketpets.app.sound.ParkSounds
 import com.pocketpets.app.ui.sprite.Direction
 import com.pocketpets.app.ui.sprite.requireFacingFits
 import org.junit.Test
@@ -127,5 +129,11 @@ class CatAnimationsTest {
         val walk = CatAnimations.forState(CatState.Walking, GrowthStage.BABY)
         val trot = CatAnimations.forState(CatState.Walking, GrowthStage.BABY, trotting = true)
         assertThat(trot).isEqualTo(walk.copy(frameMs = (walk.frameMs / CatBehaviorRules.TROT).toLong()))
+    }
+
+    @Test fun `a wet cat is heard shaking when it is drawn shaking`() {
+        val wet = CatAnimationSet(0).wet
+        val looksFor = wet.cells.indexOfFirst { it >= 2 } * wet.frameMs / 1_000f
+        assertThat(FishRules.SWIPE.inWholeMilliseconds / 1_000f + looksFor).isWithin(0.01f).of(ParkSounds.SHAKES_AT)
     }
 }

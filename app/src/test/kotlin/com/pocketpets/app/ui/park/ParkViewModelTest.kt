@@ -18,6 +18,7 @@ import com.pocketpets.app.domain.park.WalkResult
 import com.pocketpets.app.domain.park.WalkState
 import com.pocketpets.app.domain.speech.CatSpeech
 import com.pocketpets.app.domain.speech.Occasion
+import com.pocketpets.app.sound.Sound
 import com.pocketpets.app.testing.FakeCollection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -78,6 +79,7 @@ class ParkViewModelTest {
         pet: Pet? = biscuit,
         saveTime: Duration = Duration.ZERO,
         seed: Int = 3,
+        startsAt: Instant = noon,
     ) {
         val time = TestCoroutineScheduler()
         val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(time))
@@ -85,7 +87,7 @@ class ParkViewModelTest {
         val log = mutableListOf<String>()
         private val clock =
             object : Clock {
-                override fun now() = noon + time.currentTime.milliseconds
+                override fun now() = startsAt + time.currentTime.milliseconds
             }
         val store = ViewModelStore()
         val vm: ParkViewModel =
@@ -115,6 +117,12 @@ class ParkViewModelTest {
         }
 
         fun show(): Job = scope.launch { vm.state.collect {} }
+
+        /** Each sound with the second it was heard in, from now on. */
+        fun listen(): Pair<Job, List<Pair<Sound, Long>>> {
+            val heard = mutableListOf<Pair<Sound, Long>>()
+            return scope.launch { vm.sounds.collect { heard += it.sound to time.currentTime / 1_000 } } to heard
+        }
 
         fun waitFor(condition: () -> Boolean) {
             repeat(1_000) {
@@ -251,4 +259,43 @@ class ParkViewModelTest {
             }
             assertThat(seen).isEqualTo(walk.hidden.keys + walk.decoy)
         }
+
+    @Test fun `the gate is heard on the way in and on the way out, but not when the screen comes back`() =
+        onStage {
+            show()
+            val (screen, first) = listen()
+            assertThat(first.map { it.first }).containsExactly(Sound.Gate)
+            screen.cancel()
+            val (_, second) = listen()
+            assertThat(second).isEmpty()
+            vm.goHome()
+            waitFor { walk.state == WalkState.Home }
+            assertThat(second.map { it.first }).contains(Sound.Gate)
+        }
+
+    @Test fun `without a walk there is no gate`() =
+        onStage(Stage(pet = null)) {
+            show()
+            assertThat(listen().second).isEmpty()
+        }
+
+    @Test fun `now and then something sings, as long as somebody listens`() {
+        val evening = Instant.parse("2026-01-10T19:00:00Z")
+        for ((start, singer) in mapOf(noon to Sound.Tweet, evening to Sound.Cricket)) {
+            onStage(Stage(startsAt = start)) {
+                show()
+                val (screen, heard) = listen()
+                time.advanceTimeBy(300.seconds)
+                val songs = heard.filter { it.first == singer }.map { it.second }
+                assertThat(heard.map { it.first }.toSet()).containsExactly(Sound.Gate, singer)
+                val pauses = (listOf(0L) + songs).zipWithNext { a, b -> b - a }
+                assertThat(pauses.min()).isAtLeast(9)
+                assertThat(pauses.max()).isAtMost(26)
+                assertThat(pauses.toSet().size).isGreaterThan(1)
+                screen.cancel()
+                time.advanceTimeBy(60.seconds)
+                assertThat(heard).hasSize(songs.size + 1)
+            }
+        }
+    }
 }

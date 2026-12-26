@@ -69,6 +69,8 @@ Care actions (`feed`, `clean`, `pet`, `talk`, `groom`, `play`, `hideAndSeek`, `w
 
 `PetViewModel.sounds` merges three sources: changes in the cat (`SoundCues.between`), bites while it eats, and `actionSounds` for what the player does. A sound that nobody is listening to is dropped, never played late. Buttons click through `LocalClickSound`: use the widgets in `PixelWidgets.kt`, or wrap the action in `clicking`.
 
+`ParkViewModel.sounds` merges changes in the walk (`ParkSounds.between`) with a bird or a cricket every 10 to 25 seconds. The splash and the wet cat's shake are timed by `Fishing.sinceSwipe`, so they stay in step with the drawing.
+
 ### The mouse on a string
 
 While the player holds the mouse, `CatBehavior.lure` is set and `CatBehaviorRules.tick` hands over to `HuntRules`. `LureRules` swings the mouse below the rod tip. Both are pure, and how the game feels is tuned by the constants in those two files.
