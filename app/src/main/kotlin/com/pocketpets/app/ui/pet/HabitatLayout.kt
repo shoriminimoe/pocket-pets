@@ -34,13 +34,24 @@ class HabitatLayout(
     val stage: GrowthStage = GrowthStage.ADULT,
     bottomInset: Int = 0,
 ) {
-    val floorTop = (height * 0.44f).roundToInt()
+    val floorTop = (height * 0.44f).roundToInt().coerceAtLeast(MIN_WALL)
     val trayHeight = TRAY_HEIGHT + bottomInset
     val floorBottom = (height - trayHeight).coerceAtLeast(floorTop + MIN_FLOOR)
 
     val window = ArtPoint((width - 80) / 2, floorTop - 112)
     val picture = ArtPoint(12, floorTop - 106)
-    val shelf = ArtPoint(width - 54, floorTop - 112)
+
+    /** In a wide room the stats panel covers most of the wall, but there is space beside the furniture. */
+    private val isWide = width >= WIDE_ROOM
+
+    /** On the wall, or standing on the floor beside the cat tree. */
+    val shelf = if (isWide) ArtPoint(width - 106, floorTop - 44) else ArtPoint(width - 52, floorTop - 112)
+
+    /** Where the finds on the shelf go: two on each plank, the lower one first as the stats panel may hide the upper. */
+    val shelfPlaces = listOf(8 to 24, 28 to 24, 8 to 3, 28 to 3).map { (x, y) -> ArtPoint(shelf.x + x, shelf.y + y) }
+
+    /** On its hook under the picture, or beside the plant. The way to the park. */
+    val lead = if (isWide) ArtPoint(66, floorTop - 48) else ArtPoint(14, floorTop - 80)
     val plant = ArtPoint(0, floorTop - 56)
 
     /** The curtains hang from the window's gold ties down to the floor. */
@@ -105,6 +116,10 @@ class HabitatLayout(
 
     /** What to tap to look in each hiding place. */
     val hidingTargets: Map<HidingPlace, DpRect> = HidingPlace.entries.associateWith(::hidingTarget)
+
+    /** What to tap to go out. Bigger than the lead where a finger needs it, up over the picture. */
+    val leadTarget = wallTarget(lead.x, LEAD_WIDTH, lead.y, if (isWide) floorTop else plant.y)
+    val shelfTarget = wallTarget(shelf.x, SHELF_WIDTH, shelf.y, shelf.y + SHELF_HEIGHT)
 
     /** On the rug: where the cat is when the screen first opens. */
     val home = catBounds.clamp(Position(dp((width - CELL) / 2), dp(rug.y + 30 - FEET_Y)))
@@ -199,6 +214,19 @@ class HabitatLayout(
         return DpRect(dp(columns.first), dp(top), dp(columns.last), dp(floorTop + 10))
     }
 
+    /** Something on the wall, stretched upward and to both sides if it is too small for a finger. */
+    private fun wallTarget(
+        x: Int,
+        artWidth: Int,
+        top: Int,
+        bottom: Int,
+    ): DpRect {
+        val finger = ceil(MIN_TARGET_DP / dpPerArt).toInt()
+        val across = maxOf(artWidth, finger)
+        val left = (x + (artWidth - across) / 2).coerceIn(0, width - across)
+        return DpRect(dp(left), dp(minOf(top, bottom - finger)), dp(left + across), dp(bottom))
+    }
+
     /** The hiding place at [at], unless that is on the [cat], which is smaller than its cell. */
     fun hidingPlaceBeside(
         cat: Position,
@@ -242,6 +270,15 @@ class HabitatLayout(
         /** How far a tail sticks out from behind the plant, over the edge of the curtain. */
         private const val TAIL_WIDTH = 8
         private const val CAT_TREE_WIDTH = 44
+        private const val LEAD_WIDTH = 24
+        private const val SHELF_WIDTH = 52
+        private const val SHELF_HEIGHT = 46
+
+        /** From this width on, the shelf and the lead fit beside the furniture. */
+        private const val WIDE_ROOM = 320
+
+        /** Leaves a strip of wall under the stats panel on a short screen. */
+        private const val MIN_WALL = 154
 
         /** The smallest thing a finger can be expected to hit. */
         private const val MIN_TARGET_DP = 48

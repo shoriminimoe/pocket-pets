@@ -30,6 +30,9 @@ class CatAnimationSet internal constructor(
     /** Three sniffs, and then its nose in the air. A little longer than the cat takes, so it never starts again. */
     val sniff = SpriteAnimation(sheet, row = 15, cells = listOf(0, 1, 2, 1, 2, 1, 2, 0, 3, 3, 4, 4, 3, 3), frameMs = 150)
 
+    /** Nose down in something, for as long as it takes. */
+    val search = SpriteAnimation(sheet, row = 15, cells = listOf(0, 1, 2, 1, 2, 1), frameMs = 150)
+
     /** Wiggle, wiggle, pounce, then bat the yarn about. */
     val play = SpriteAnimation(sheet, row = 7, cells = listOf(0, 1, 2, 1, 2, 3, 4, 5, 6, 7, 6, 7, 6, 5), frameMs = 120)
     val loved = SpriteAnimation(sheet, row = 8, frameCount = 4, frameMs = 170)

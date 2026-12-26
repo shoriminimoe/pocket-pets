@@ -28,6 +28,7 @@ All art and sound is made by code. The scripts are PEP-723 inline-deps Python wi
 ```bash
 uv run tools/generate_cat.py       # cat_*.png, and tell_*.png for hide and seek, one per stage
 uv run tools/generate_sprites.py   # room, props, UI, particles, launcher icons
+uv run tools/generate_park.py      # park_*.png, find_*.png
 uv run tools/generate_sounds.py    # res/raw/*.wav
 ```
 
@@ -35,17 +36,17 @@ uv run tools/generate_sounds.py    # res/raw/*.wav
 - **`tools/generate_cat.py`** is a small rig: every pose is built from the same parts and the stages differ only by the proportions in `STAGES`. The sheet's row layout is documented there and mirrored in `CatAnimations.kt`.
 - The committed PNGs and WAVs are the runtime source of truth; edit the scripts and re-run rather than editing them. A new sound also needs an entry in `sound/Sound.kt`, and a person to listen to it.
 
-`ScreenRenderTest` draws every screen with real graphics on the JVM and saves the pictures to `app/build/screenshots/`. Look at them after any visual change.
+`ScreenRenderTest`, `ShelfRenderTest`, `ParkRenderTest` and the others based on `ScreenTest` draw every screen with real graphics on the JVM and save the pictures to `app/build/screenshots/`. Look at them after any visual change.
 
 ## Architecture
 
 The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-05-08-pocket-pets-design.md` for the product spec and `docs/superpowers/plans/2026-05-08-pocket-pets.md` for the original implementation plan and rationale on every numerical constant.
 
 ### Layering
-- `domain/` — pure Kotlin, no Android deps. `StatDecay`, `StatAdjustments` (what each care action does), `Mood`, `GrowthStage`, `CatSpeech`, `Pet`, `PetStats`. Heavily unit-tested.
+- `domain/` — pure Kotlin, no Android deps. `StatDecay`, `StatAdjustments` (what each care action does), `Mood`, `GrowthStage`, `CatSpeech`, `Pet`, `PetStats`, `park/` (a walk in the park). Heavily unit-tested.
 - `data/` — Room (`db/`), repository (`repo/PetRepository`), DataStore prefs (`settings/`).
-- `ui/` — Compose screens (`pet/`, `adopt/`, `select/`, `settings/`) + `nav/AppNav` single-NavHost.
-- `sound/` — `SoundCues` (what plays when; `between` is a pure function of two states of the cat), `GameSounds` (the Settings switch and silent mode), `SoundPoolPlayer`.
+- `ui/` — Compose screens (`pet/`, `park/`, `shelf/`, `adopt/`, `select/`, `settings/`) + `nav/AppNav` single-NavHost.
+- `sound/` — `SoundCues` and `ParkSounds` (what plays when; `between` is a pure function of two states of the cat, or of a walk), `GameSounds` (the Settings switch and silent mode), `SoundPoolPlayer`.
 - `work/` — `PetCareWorker` (periodic), `NotificationHelper`, `WorkScheduler`, `BootReceiver`.
 - `di/AppContainer` — manual DI, hung off `PocketPetsApp.container`. No Hilt.
 
@@ -56,7 +57,7 @@ The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-0
 1. `PetViewModel` calls it inside `petNow`, a `combine(repo.observeActive(), ticker(60s))` flow, so the UI shows always-current stats without writing to the DB on every UI tick (recompute-on-read). `state` then adds the phrase, cat behavior and world, which can change 60 times a second: keep anything worked out from the time in `petNow`. The cat's movement and idle chatter run inside `state`, so everything stops 5 s after the screen goes away. Never collect `state` inside the ViewModel: that keeps everything running in the background. The movement loop belongs to `BehaviorEngine`, which only runs while its `behavior` flow is collected; read `behaviorFlow` to see the cat without setting it in motion.
 2. `PetCareWorker` calls it via `PetRepository.runDecayTick()` every 30 min so background notifications are based on current state.
 
-Care actions (`feed`, `clean`, `pet`, `talk`, `groom`, `play`, `hideAndSeek`) all flow through `PetRepository.mutate()`, which runs `StatDecay.tick` first to bring the pet up-to-date, then applies the action, then writes once and records the care event, all in one database transaction so the UI and the worker can't overwrite each other. Don't bypass this — it's the only path that keeps `lastTickAt` consistent.
+Care actions (`feed`, `clean`, `pet`, `talk`, `groom`, `play`, `hideAndSeek`, `walk`) all flow through `PetRepository.mutate()`, which runs `StatDecay.tick` first to bring the pet up-to-date, then applies the action, then writes once and records the care event, all in one database transaction so the UI and the worker can't overwrite each other. Don't bypass this — it's the only path that keeps `lastTickAt` consistent.
 
 ### Talking and eating
 
@@ -85,6 +86,19 @@ Tapping any hiding place starts a game: `CatBehavior.hide` is set, and `CatBehav
 - A wrong guess shows where the cat was, and then it moves to another place (`sneaksAt`). Guesses don't count until it has moved (`HideRules.canLook`). The third in a round is a win for the cat.
 - A hidden cat isn't drawn. `HideAndSeek.kt` draws what gives it away (`tell_*.png`), just behind the furniture.
 - Only one game at a time: anything picked up from the tray ends hide and seek first.
+
+### The park
+
+Tapping the lead opens `park/{petId}`: one walk with one pet, in `WalkRules` (pure), `WalkEngine` (moves the cat only while watched) and `ParkViewModel`. How a walk feels depends only on the constants in `WalkRules` and `Finds`.
+
+- Everything random (what is hidden where, the distractions) is decided in `WalkRules.start`.
+- Coordinates in a walk are art pixels from the park's left edge and down from the horizon, the same in every window. `ParkMap` holds the places and `ParkLayout` fits them to a window. A cat's `Position` there is the middle of its feet, not the corner of its cell.
+- What the cat picks up is saved at once in `carried_find`; `PetRepo.walk` turns it into a row of `finds`, in the same transaction as the stats. `AppContainer.settle` brings home what was left over when the app was closed. It must run once per process, before the first walk, and never during one.
+- `Find`s are saved by name, so don't rename one.
+
+### Database changes
+
+Raise the version, add a migration to `AppDatabase.MIGRATIONS` and extend `AppDatabaseMigrationTest`. `AppContainer` falls back to an empty database, so a missing or wrong migration silently deletes every pet.
 
 ### One pixel grid
 

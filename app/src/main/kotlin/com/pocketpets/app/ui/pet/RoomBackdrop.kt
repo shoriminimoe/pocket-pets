@@ -163,7 +163,7 @@ private val TimeOfDay.beam
         }
 
 /** Multiplied over the whole scene. */
-private val TimeOfDay.tint
+internal val TimeOfDay.tint
     get() =
         when (this) {
             TimeOfDay.DAWN -> Color(0xFFFFEEE4)

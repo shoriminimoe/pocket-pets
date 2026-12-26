@@ -10,7 +10,7 @@ class PocketPetsApp :
     Application(),
     Configuration.Provider {
     lateinit var container: AppContainer
-        private set
+        internal set
 
     override val workManagerConfiguration: Configuration =
         Configuration.Builder().build()

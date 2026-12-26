@@ -1,6 +1,7 @@
 package com.pocketpets.app.ui.pet
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import com.pocketpets.app.data.repo.PetRepo
 import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.Pet
@@ -14,6 +15,8 @@ import com.pocketpets.app.domain.behavior.Hunt
 import com.pocketpets.app.domain.behavior.LureRules
 import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
+import com.pocketpets.app.domain.park.Find
+import com.pocketpets.app.domain.park.WalkResult
 import com.pocketpets.app.domain.speech.CatSpeech
 import com.pocketpets.app.domain.speech.Occasion
 import com.pocketpets.app.domain.speech.Phrase
@@ -123,6 +126,10 @@ class PetViewModelTest {
             rounds: Int,
         ) {
             calls += "hide:$id:$rounds"
+        }
+
+        override suspend fun walk(result: WalkResult) {
+            calls += "walk:${result.petId}"
         }
 
         override suspend fun runDecayTick(id: Long) {
@@ -1461,5 +1468,108 @@ class PetViewModelTest {
             assertThat(heard).containsExactly(SoundCue(Sound.Brush))
             time.advanceTimeBy(1.seconds)
             assertThat(heard).containsExactly(SoundCue(Sound.Brush), SoundCue(Sound.Purr, 1.35f)).inOrder()
+        }
+
+    // -- the lead by the door
+
+    private fun tired(energy: Float) = FakeRepo(samplePet().let { it.copy(stats = it.stats.copy(energy = energy)) })
+
+    @Test fun `the lead takes a rested cat out`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            vm.talk()
+            assertThat(vm.onLeadTapped()).isTrue()
+            assertThat(said).isNull()
+        }
+
+    @Test fun `at night it mumbles and stays`() {
+        for ((time, goes) in listOf("06:59" to false, "07:00" to true, "21:59" to true, "22:00" to false)) {
+            clock.setTo(Instant.parse("2026-01-01T$time:00Z"))
+            onStage {
+                show()
+                enterSmallRoom()
+                assertWithMessage(time).that(vm.onLeadTapped()).isEqualTo(goes)
+                if (!goes) assertThat(CatSpeech.on(Occasion.Asleep)).contains(said)
+            }
+        }
+    }
+
+    @Test fun `a cat asleep in the daytime stays in bed`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            vm.behaviorFlow.value = cat.copy(state = CatState.Lying)
+            assertThat(vm.onLeadTapped()).isFalse()
+            assertThat(CatSpeech.on(Occasion.Asleep)).contains(said)
+        }
+
+    @Test fun `a cat without the energy says so`() {
+        onStage(tired(39f)) {
+            show()
+            enterSmallRoom()
+            assertThat(vm.onLeadTapped()).isFalse()
+            assertThat(CatSpeech.on(Occasion.TooTired)).contains(said)
+        }
+        onStage(tired(40f)) {
+            show()
+            enterSmallRoom()
+            assertThat(vm.onLeadTapped()).isTrue()
+        }
+    }
+
+    @Test fun `an eating cat finishes its meal`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            vm.behaviorFlow.value = cat.copy(state = CatState.Eating, stateUntil = clock.now() + 5.seconds)
+            assertThat(vm.onLeadTapped()).isFalse()
+            assertThat(said).isNull()
+            assertThat(cat.state).isEqualTo(CatState.Eating)
+        }
+
+    @Test fun `without a cat the lead does nothing`() =
+        onStage(FakeRepo(null)) {
+            show()
+            assertThat(vm.onLeadTapped()).isFalse()
+        }
+
+    @Test fun `leaving ends hide and seek and counts its rounds`() =
+        onStage {
+            hideAndSeek(times = 1)
+            assertThat(vm.onLeadTapped()).isTrue()
+            assertThat(repo.calls).containsExactly("hide:1:1")
+            assertThat(cat.hide).isNull()
+            assertThat(said).isNull()
+        }
+
+    @Test fun `the cat walks in and talks about what it brought home`() {
+        val lines =
+            mapOf(
+                Find.Twig to Occasion.BroughtHome,
+                Find.Fossil to Occasion.BroughtRare,
+                null to Occasion.BroughtNothing,
+            )
+        for ((find, occasion) in lines) {
+            onStage {
+                show()
+                enterSmallRoom()
+                vm.onHomecoming(WalkResult(1, searches = 3, find))
+                assertThat(CatSpeech.on(occasion)).contains(said)
+                assertThat(catPosition.x).isEqualTo(0f)
+                assertThat(cat.state).isEqualTo(CatState.Walking)
+                time.advanceTimeBy(5.seconds)
+                assertThat(catPosition).isEqualTo(Position(100f, 50f))
+            }
+        }
+    }
+
+    @Test fun `a pet that wasn't on the walk says nothing about it`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            vm.onHomecoming(WalkResult(petId = 2, searches = 3, find = Find.Twig))
+            assertThat(said).isNull()
+            assertThat(catPosition).isEqualTo(Position(100f, 50f))
         }
 }

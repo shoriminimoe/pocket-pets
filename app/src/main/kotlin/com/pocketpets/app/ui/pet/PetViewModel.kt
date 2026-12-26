@@ -22,6 +22,8 @@ import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
 import com.pocketpets.app.domain.behavior.Round
 import com.pocketpets.app.domain.behavior.RoundEnd
+import com.pocketpets.app.domain.park.Find
+import com.pocketpets.app.domain.park.WalkResult
 import com.pocketpets.app.domain.speech.Occasion
 import com.pocketpets.app.domain.speech.Phrase
 import com.pocketpets.app.domain.speech.SpeechBank
@@ -54,6 +56,7 @@ import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 data class PetUiState(
@@ -482,6 +485,49 @@ class PetViewModel(
         }
     }
 
+    /** The player wants to take the cat out. True if it goes; if not, it may say why. */
+    fun onLeadTapped(): Boolean {
+        val pet = state.value.pet ?: return false
+        val now = clock.now()
+        val occasion =
+            when {
+                behaviorFlow.value.state == CatState.Eating -> return false
+                behaviorFlow.value.state == CatState.Lying || Mood.isBedtime(now, zone) -> Occasion.Asleep
+                !StatAdjustments.canWalk(StatDecay.tick(pet, now, zone)) -> Occasion.TooTired
+                else -> null
+            }
+        if (occasion != null) {
+            say(speech.on(occasion))
+            return false
+        }
+        engine.stopHiding()
+        dismissPhrase()
+        return true
+    }
+
+    private val _justFound = MutableStateFlow<Find?>(null)
+
+    /** What the cat has just brought home, for as long as it sparkles. */
+    val justFound: StateFlow<Find?> = _justFound.asStateFlow()
+
+    /** The cat is back from the park. Nothing happens if another pet is here by now, which [state] may not know yet. */
+    fun onHomecoming(walk: WalkResult) {
+        if (walk.petId != lastActivePetId) return
+        engine.walkIn()
+        _justFound.value = walk.find
+        scope.launch {
+            delay(NEW_FIND_SPARKLES)
+            _justFound.value = null
+        }
+        val occasion =
+            when {
+                walk.find == null -> Occasion.BroughtNothing
+                walk.find.rare -> Occasion.BroughtRare
+                else -> Occasion.BroughtHome
+            }
+        say(speech.on(occasion))
+    }
+
     private fun withActive(block: suspend (Long) -> Unit) {
         val id = state.value.pet?.id ?: return
         scope.launch { block(id) }
@@ -491,5 +537,6 @@ class PetViewModel(
         /** How long a cat goes on about its meal or its fur. */
         val NEWS_LASTS = 2.minutes
         val LONELY_AFTER = 8.hours
+        val NEW_FIND_SPARKLES = 3.seconds
     }
 }

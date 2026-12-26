@@ -135,7 +135,8 @@ class HabitatLayoutTest {
 
     /** Like [eachLayout], but with the size an art pixel really has on each screen, narrowest window included. */
     private fun eachRealLayout(check: (HabitatLayout) -> Unit) {
-        val screens = listOf(Triple(176, 320, 2.05f), Triple(180, 400, 2.2857f), Triple(200, 320, 2f), Triple(800, 360, 1f))
+        val screens =
+            listOf(Triple(176, 320, 2.05f), Triple(180, 400, 2.2857f), Triple(200, 320, 2f), Triple(512, 320, 2.5f), Triple(800, 360, 1f))
         for ((w, h, dp) in screens) {
             for (stage in GrowthStage.entries) check(HabitatLayout(w, h, dp, stage, bottomInset = 8))
         }
@@ -194,5 +195,30 @@ class HabitatLayoutTest {
                 assertWithMessage("the cat at $place").that(l.hidingPlaceBeside(spot, face)).isNull()
             }
             assertThat(l.hidingPlaceBeside(l.home, Position(l.home.x, l.home.y + 63 * l.dpPerArt))).isNull()
+        }
+
+    @Test
+    fun `the lead and the shelf can be tapped without touching a hiding place`() =
+        eachRealLayout { l ->
+            val targets = mapOf("lead" to l.leadTarget, "shelf" to l.shelfTarget)
+            for ((name, target) in targets) {
+                val where = "$name in ${l.width}x${l.height}"
+                assertWithMessage("$where width").that(target.right - target.left).isAtLeast(48f)
+                assertWithMessage("$where height").that(target.bottom - target.top).isAtLeast(48f)
+                assertWithMessage("$where left").that(target.left).isAtLeast(0f)
+                assertWithMessage("$where right").that(target.right).isAtMost(l.width * l.dpPerArt)
+                for ((place, other) in l.hidingTargets) assertWithMessage("$where and $place").that(target.overlaps(other)).isFalse()
+            }
+            assertThat(l.leadTarget.overlaps(l.shelfTarget)).isFalse()
+        }
+
+    @Test
+    fun `finds stand on the shelf's planks, side by side`() =
+        eachRealLayout { l ->
+            assertThat(l.shelfPlaces).hasSize(4)
+            // The planks are 40 and 19 rows down in the drawing.
+            assertThat(l.shelfPlaces.map { it.y + 16 - l.shelf.y }).containsExactly(40, 40, 19, 19).inOrder()
+            for (place in l.shelfPlaces) assertThat(place.x + 16).isAtMost(l.width)
+            assertThat(l.shelfPlaces[1].x - l.shelfPlaces[0].x).isAtLeast(16)
         }
 }

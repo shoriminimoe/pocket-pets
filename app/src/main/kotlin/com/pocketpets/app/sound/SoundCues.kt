@@ -48,7 +48,8 @@ object SoundCues {
     /** Bite [n] of a meal, each a little different from the last. */
     fun bite(n: Int): SoundCue = SoundCue(Sound.Crunch, BITES[n % BITES.size])
 
-    private fun cue(
+    /** [sound] as a cat of this [stage] makes it. */
+    internal fun cue(
         sound: Sound,
         stage: GrowthStage,
     ) = SoundCue(sound, if (sound.isVoice) voiceOf(stage) else 1f)

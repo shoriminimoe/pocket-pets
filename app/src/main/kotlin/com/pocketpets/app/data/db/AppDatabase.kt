@@ -7,8 +7,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [PetEntity::class, CareEventEntity::class, PetEnvironmentEntity::class],
-    version = 2,
+    entities = [PetEntity::class, CareEventEntity::class, PetEnvironmentEntity::class, FindEntity::class, CarriedFindEntity::class],
+    version = 3,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -18,6 +18,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun careEventDao(): CareEventDao
 
     abstract fun petEnvironmentDao(): PetEnvironmentDao
+
+    abstract fun findDao(): FindDao
 
     companion object {
         val MIGRATION_1_2 =
@@ -42,5 +44,21 @@ abstract class AppDatabase : RoomDatabase() {
                     )
                 }
             }
+
+        private val MIGRATION_2_3 =
+            object : Migration(2, 3) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS finds (find TEXT PRIMARY KEY NOT NULL, petId INTEGER NOT NULL, " +
+                            "foundAt INTEGER NOT NULL, shelf INTEGER)",
+                    )
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS carried_find (find TEXT NOT NULL, petId INTEGER NOT NULL, id INTEGER PRIMARY KEY NOT NULL)",
+                    )
+                }
+            }
+
+        /** One for every version. If one is missing, the app starts over with an empty database: every pet is gone. */
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
     }
 }

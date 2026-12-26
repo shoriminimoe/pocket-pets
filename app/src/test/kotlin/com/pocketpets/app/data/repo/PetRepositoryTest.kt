@@ -4,10 +4,13 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.pocketpets.app.data.db.AppDatabase
+import com.pocketpets.app.data.db.CarriedFindEntity
 import com.pocketpets.app.domain.Species
 import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
+import com.pocketpets.app.domain.park.Find
+import com.pocketpets.app.domain.park.WalkResult
 import com.pocketpets.app.testing.FakeClock
 import com.pocketpets.app.testing.InterleavingClock
 import com.pocketpets.app.testing.update
@@ -353,5 +356,60 @@ class PetRepositoryTest {
                 )
             repo.saveEnvironment(id, midPlaying)
             assertThat(repo.getEnvironment(id)?.catState).isEqualTo(CatState.Idle)
+        }
+
+    private suspend fun finds() = db.findDao().observe().first()
+
+    @Test fun `a walk is one care event, and its find is saved with it`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT)
+            val dao = db.petDao()
+            dao.update(dao.getById(id)!!.copy(happiness = 50f, energy = 80f))
+            db.findDao().carry(CarriedFindEntity(Find.Marble.name, id))
+            repo.walk(WalkResult(id, searches = 4, find = Find.Marble))
+            assertThat(careEventKinds(id)).containsExactly("walk")
+            assertThat(repo.getById(id)!!.stats.happiness).isEqualTo(58f)
+            assertThat(repo.getById(id)!!.stats.energy).isEqualTo(65f)
+            assertThat(finds().map { it.find }).containsExactly("Marble")
+            assertThat(db.findDao().carried()).isNull()
+        }
+
+    @Test fun `a walk without a search is no care, but its find still counts`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT)
+            val before = repo.getById(id)
+            repo.walk(WalkResult(id, searches = 0, find = Find.Daisy))
+            assertThat(careEventKinds(id)).isEmpty()
+            assertThat(repo.getById(id)).isEqualTo(before)
+            assertThat(finds().map { it.find }).containsExactly("Daisy")
+        }
+
+    @Test fun `the pet that went gets the credit, not the active one`() =
+        runTest {
+            val walker = repo.adopt("Biscuit", Species.CAT)
+            val other = repo.adopt("Whiskers", Species.CAT)
+            repo.walk(WalkResult(walker, searches = 2, find = Find.Marble))
+            assertThat(repo.getById(walker)!!.stats.energy).isEqualTo(85f)
+            assertThat(repo.getById(other)!!.stats.energy).isEqualTo(100f)
+            assertThat(finds().single().finder).isEqualTo("Biscuit")
+        }
+
+    @Test fun `a walk that cannot be saved whole isn't saved at all`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT)
+            db.openHelper.writableDatabase.execSQL("DROP TABLE carried_find")
+            val before = repo.getById(id)
+            assertThat(runCatching { repo.walk(WalkResult(id, searches = 2, find = Find.Marble)) }.isFailure).isTrue()
+            assertThat(repo.getById(id)).isEqualTo(before)
+            assertThat(careEventKinds(id)).isEmpty()
+        }
+
+    @Test fun `a find that got home on its own is not added again`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT)
+            db.findDao().carry(CarriedFindEntity(Find.Marble.name, id))
+            db.findDao().settle(clock.now())
+            repo.walk(WalkResult(id, searches = 2, find = Find.Marble))
+            assertThat(finds()).hasSize(1)
         }
 }

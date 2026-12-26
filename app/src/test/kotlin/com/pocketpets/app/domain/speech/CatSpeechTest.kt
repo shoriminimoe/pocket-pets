@@ -77,4 +77,8 @@ class CatSpeechTest {
             assertThat(CatSpeech.forMood(mood).any { "hid" in it.translation || "find me" in it.translation }).isTrue()
         }
     }
+
+    @Test fun `a cat with nothing on its mind points out the lead`() {
+        assertThat(CatSpeech.forMood(Mood.IDLE).any { "lead" in it.translation }).isTrue()
+    }
 }

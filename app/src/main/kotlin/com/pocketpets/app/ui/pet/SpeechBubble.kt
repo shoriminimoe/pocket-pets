@@ -20,6 +20,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.pocketpets.app.R
+import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.speech.Phrase
 import com.pocketpets.app.ui.pixel.PixelImage
 import com.pocketpets.app.ui.pixel.artDp
@@ -152,6 +154,46 @@ fun SpeechBubble(
             )
         }
     }
+}
+
+/** Places the bubble over the cat's head, kept on screen, tail on the cat. */
+@Composable
+internal fun CatSpeechBubble(
+    phrase: Phrase?,
+    onDismiss: () -> Unit,
+    /** The corner of its cell on the screen. */
+    cat: ArtPoint,
+    stage: GrowthStage,
+    scale: Int,
+) {
+    var tailX by remember { mutableIntStateOf(0) }
+    SpeechBubble(
+        phrase = phrase,
+        onDismiss = onDismiss,
+        tailX = { tailX },
+        modifier =
+            Modifier.layout { measurable, constraints ->
+                val bubble = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                val margin = 4 * scale
+                val placement =
+                    computeSpeechBubblePlacement(
+                        catX = (cat.x * scale).toFloat(),
+                        catY = ((cat.y + CatEffects.headTop(stage)) * scale).toFloat(),
+                        catWidth = (HabitatLayout.CELL * scale).toFloat(),
+                        bubbleWidth = bubble.width.toFloat(),
+                        bubbleHeight = bubble.height.toFloat(),
+                        screenWidth = constraints.maxWidth.toFloat(),
+                        horizontalPadding = margin.toFloat(),
+                        tailMargin = 9f * scale,
+                        tailTipGap = 0f,
+                    )
+                // The tail sprite is 9 art pixels wide with its tip in the middle.
+                tailX = placement.tailX.toInt() - 4 * scale
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    bubble.place(placement.bubbleX.toInt(), placement.bubbleY.toInt().coerceAtLeast(margin))
+                }
+            },
+    )
 }
 
 /** Reveals [text] letter by letter; the layout is full-size from the start. */

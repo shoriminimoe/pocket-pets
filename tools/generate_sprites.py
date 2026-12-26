@@ -371,31 +371,33 @@ def wall_decor():
     c.outline()
     c.save("picture")
 
-    # Shelf with books, a trailing plant and a goldfish-free bowl of treats.
-    c = Canvas(52, 32)
-    x = 4
-    for w, h, col in ((4, 14, RED), (3, 12, GOLD), (5, 15, BLUE), (3, 11, GREEN), (4, 13, PLUM)):
-        c.rect(x, 23 - h, w, h, col[2])
-        c.rect(x, 23 - h, 1, h, col[4])
-        c.rect(x + w - 1, 23 - h, 1, h, col[1])
-        c.rect(x + 1, 25 - h, w - 2, 1, GOLD[4])
-        x += w
-    c.fill(c.ellipse(29.5, 18.5, 4.6, 4.6), BLUE[2:], bias=0.1)
-    c.rect(26, 14, 7, 1, WHITE)
-    c.rect(27, 19, 5, 2, ORANGE[2])
-    c.rect(39, 16, 8, 7, CREAM[2])
-    c.rect(39, 16, 8, 1, WHITE)
-    c.rect(45, 17, 2, 6, CREAM[0])
-    for i, (vx, vy) in enumerate([(38, 14), (41, 12), (44, 12), (47, 14), (49, 17), (50, 21), (48, 24), (37, 17), (50, 26)]):
-        c.fill(c.ellipse(vx, vy, 2.3, 2.0), GREEN[1 + i % 2 : 4 + i % 2])
-    c.rect(1, 23, 50, 4, WOOD[3])
-    c.rect(1, 23, 50, 1, WOOD[5])
-    c.rect(1, 26, 50, 1, WOOD[2])
-    for bx in (8, 40):
-        c.rect(bx, 27, 3, 4, WOOD[2])
-    c.fill(c.ellipse(49, 26, 2, 2), GREEN[2:5])
+    # Two short planks between uprights, for what the cat brings home. Four finds of 16x16 stand on them.
+    c = Canvas(52, 46)
+    for y in (19, 40):
+        c.rect(1, y, 50, 4, WOOD[3])
+        c.rect(1, y, 50, 1, WOOD[5])
+        c.rect(1, y + 3, 50, 1, WOOD[2])
+    for x in (3, 46):
+        c.rect(x, 2, 3, 43, WOOD[4])
+        c.rect(x, 2, 1, 43, WOOD[5])
+        c.rect(x + 2, 2, 1, 43, WOOD[2])
+        c.rect(x, 1, 3, 1, WOOD[5])
     c.outline()
     c.save("shelf")
+
+
+def lead():
+    """The way to the park: a red lead over a brass hook."""
+    c = Canvas(24, 27)
+    c.fill(c.ellipse(12, 5, 4, 3.5), GOLD[1:5])
+    for pts in ([(11, 5), (3, 10), (5, 20), (11, 21)], [(12, 5), (22, 11), (19, 21), (12, 20)], [(12, 5), (8, 10), (9, 16), (13, 17)]):
+        c.fill(c.tube(bezier(*pts), 1.2), RED[1:4], line=RED[0])
+    c.fill(c.ellipse(12, 5, 2.2, 2), GOLD[2:5], line=GOLD[0])
+    c.fill(c.tube([(14, 16), (15.5, 20)], 1.3), GREY[2:5])
+    ring = c.ellipse(16, 22.5, 2.7, 2.9)[0] & ~c.ellipse(16, 22.5, 1.2, 1.4)[0]
+    c.px[ring] = GREY[4]
+    c.outline()
+    c.save("lead")
 
 
 def night_light():
@@ -768,6 +770,17 @@ def icons():
         ".....OO.....", "....OYYO....", "....OYYO....", "OOOOYYyyOOOO", "OYYYYyyyyyoO", ".OYYyyyyyoO.",
         "..OyyyyyoO..", "..OyyyyyoO..", ".OyyyooyyoO.", ".OyooOOooyO.", ".OOO....OOO.", "............",
     ])  # fmt: skip
+    # One for each place the cat can still search
+    paw = [
+        "............", "...XX..XX...", "...XX..XX...", "XX.XX..XX.XX", "XX........XX", "XX..XXXX..XX",
+        "...XXXXXX...", "..XXXXXXXX..", "..XXXXXXXX..", "..XXXXXXXX..", "...XX..XX...", "............",
+    ]  # fmt: skip
+    art("ic_paw", [row.replace("X", "x") for row in paw])
+    art("ic_paw_used", [row.replace("X", "d") for row in paw])
+    art("ic_home", [
+        ".....OO.....", "....OprO....", "...OprrrO...", "..OprrrrrO..", ".OprrrrrrRO.", "OOOOOOOOOOOO",
+        ".OCCCCCCCdO.", ".OCCOOOCCdO.", ".OCCOxOCCdO.", ".OCCOxOCCdO.", ".OOOOOOOOOO.", "............",
+    ])  # fmt: skip
 
 
 def particles():
@@ -779,6 +792,11 @@ def particles():
                     "..g....g.g."])  # fmt: skip
     art("fx_crumb", ["Oo.", "ohO", ".O."])
     art("fx_note", ["..OOOOOOO", "..OyyyyyO", "..OyOOOyO", "..OyO.OyO", "OOOyOOOyO", "OyyyOyyyO", "OyyyOyyyO", ".OOO.OOO."])
+    # Butterfly: wings open, wings up, 9x8 each
+    b = Canvas(18, 8)
+    b.stamp(0, 0, [".OO...OO.", "OYYO.OYYO", "OYyOOOyYO", ".OyyOyyO.", "..OOOOO..", ".OyoOoyO.", ".OoO.OoO.", "..O...O.."], KEY)
+    b.stamp(9, 0, ["...O.O...", "..OYOYO..", "..OYOYO..", "..OyOyO..", "...OOO...", "..OoOoO..", "..OoOoO..", "...O.O..."], KEY)
+    b.save("fx_butterfly")
     # Twinkle: 4 frames of 7x7
     s = Canvas(28, 7)
     frames = [
@@ -842,7 +860,7 @@ def launcher():
 
 
 def main():
-    for draw in (wall, floor, skies, curtains, window, plant, cat_tree, wall_decor, night_light, glow, rug, bed, bowls, food, scoop, toy, brush, mouse, poop,
+    for draw in (wall, floor, skies, curtains, window, plant, cat_tree, wall_decor, lead, night_light, glow, rug, bed, bowls, food, scoop, toy, brush, mouse, poop,
                  adoption_box, ui, icons, particles, launcher):  # fmt: skip
         draw()
     print(f"Wrote sprites to {RES}")

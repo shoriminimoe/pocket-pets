@@ -160,6 +160,14 @@ class BehaviorEngine(
         }
     }
 
+    /** Comes in from the side, as from a walk, and goes to its place in the middle of the room. */
+    fun walkIn() {
+        val room = room ?: return
+        val home = room.home ?: return
+        val door = Position(room.bounds.minX, home.y)
+        current.update { it.copy(state = CatState.Walking, position = door, target = home, facing = Direction.EAST, stateUntil = null) }
+    }
+
     /** Advances [current] at ~60 FPS. Time spent stopped doesn't count as movement. */
     private suspend fun animate() {
         var lastFrame = clock.now()

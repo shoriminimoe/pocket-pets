@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -79,6 +80,7 @@ fun DrawScope.drawArt(
     srcSize: IntSize = IntSize(image.width, image.height),
     alpha: Float = 1f,
     blendMode: BlendMode = BlendMode.SrcOver,
+    colorFilter: ColorFilter? = null,
 ) {
     drawImage(
         image = image,
@@ -88,6 +90,7 @@ fun DrawScope.drawArt(
         dstSize = IntSize(srcSize.width * scale, srcSize.height * scale),
         alpha = alpha,
         blendMode = blendMode,
+        colorFilter = colorFilter,
         filterQuality = FilterQuality.None,
     )
 }
@@ -99,6 +102,7 @@ fun PixelImage(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     alpha: Float = 1f,
+    colorFilter: ColorFilter? = null,
 ) {
     val image = rememberArt(resId)
     val scale = rememberPixelScale()
@@ -109,6 +113,6 @@ fun PixelImage(
             modifier.semantics { this.contentDescription = contentDescription }
         }
     Canvas(described.size(artDp(image.width), artDp(image.height))) {
-        drawArt(image, 0, 0, scale, alpha = alpha)
+        drawArt(image, 0, 0, scale, alpha = alpha, colorFilter = colorFilter)
     }
 }
