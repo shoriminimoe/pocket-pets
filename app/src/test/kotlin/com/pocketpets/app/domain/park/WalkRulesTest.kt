@@ -322,7 +322,7 @@ class WalkRulesTest {
             List(300) {
                 val owned = mutableSetOf<Find>()
                 var walks = 0
-                while (owned.size < Find.entries.size) {
+                while (owned.size < Find.entries.count { !it.fish }) {
                     walks++
                     val w = WalkRules.start(1, owned, rng)
                     val found =

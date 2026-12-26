@@ -32,4 +32,7 @@ val Find.icon: Int
             Find.OldCoin -> R.drawable.find_coin
             Find.Fossil -> R.drawable.find_fossil
             Find.StarStone -> R.drawable.find_star_stone
+            Find.Goldfish -> R.drawable.find_goldfish
+            Find.Koi -> R.drawable.find_koi
+            Find.Moonfish -> R.drawable.find_moonfish
         }

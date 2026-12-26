@@ -6,6 +6,8 @@ import kotlin.random.Random
 enum class Find(
     val label: String,
     val rare: Boolean = false,
+    /** Only from the pond. */
+    val fish: Boolean = false,
 ) {
     Feather("feather"),
     Acorn("acorn"),
@@ -28,6 +30,9 @@ enum class Find(
     OldCoin("old coin", rare = true),
     Fossil("fossil", rare = true),
     StarStone("star stone", rare = true),
+    Goldfish("goldfish", rare = true, fish = true),
+    Koi("koi", rare = true, fish = true),
+    Moonfish("moonfish", rare = true, fish = true),
     ;
 
     /** For the middle of a sentence. */
@@ -40,14 +45,27 @@ object Finds {
     /** How often a find is picked from what is still missing, if anything is. */
     private const val MISSING = 0.4f
 
-    /** Something to find that is [not] in the park already, for a player who has [owned]. */
+    /** Something to find on land that is [not] in the park already, for a player who has [owned]. */
     fun pick(
         owned: Set<Find>,
         not: Set<Find>,
         rng: Random,
     ): Find {
         val rare = rng.nextFloat() < RARE
-        val pool = Find.entries.filter { it.rare == rare && it !in not }
+        return pickFrom(Find.entries.filter { it.rare == rare && !it.fish && it !in not }, owned, rng)
+    }
+
+    /** A special fish, for a player who has [owned]. */
+    fun pickFish(
+        owned: Set<Find>,
+        rng: Random,
+    ): Find = pickFrom(Find.entries.filter { it.fish }, owned, rng)
+
+    private fun pickFrom(
+        pool: List<Find>,
+        owned: Set<Find>,
+        rng: Random,
+    ): Find {
         val missing = pool.filter { it !in owned }
         return if (missing.isNotEmpty() && rng.nextFloat() < MISSING) missing.random(rng) else pool.random(rng)
     }

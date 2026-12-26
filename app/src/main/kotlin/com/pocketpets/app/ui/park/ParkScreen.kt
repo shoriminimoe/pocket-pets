@@ -303,4 +303,5 @@ private val Spot.label
             Spot.Leaves -> "Pile of leaves"
             Spot.Wall -> "Wall"
             Spot.HollowTree -> "Hollow tree"
+            Spot.Pond -> "Pond"
         }

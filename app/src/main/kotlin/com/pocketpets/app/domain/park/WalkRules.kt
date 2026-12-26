@@ -47,6 +47,10 @@ object WalkRules {
             WalkState.Searching,
             WalkState.Found,
             WalkState.Choosing,
+            WalkState.Fishing,
+            WalkState.Swiping,
+            WalkState.Wet,
+            WalkState.Eating,
             WalkState.GoingHome,
             WalkState.Home,
         )
@@ -60,7 +64,7 @@ object WalkRules {
         val used = mutableSetOf<Find>()
 
         fun something() = Finds.pick(owned, used, rng).also(used::add)
-        val spots = Spot.entries.shuffled(rng)
+        val spots = Spot.searchable.shuffled(rng)
         val count = HOW_MANY.random(rng)
         val hidden = spots.take(count).associateWith { something() }
         val distractions = mutableMapOf<Int, Distraction>()
@@ -77,6 +81,7 @@ object WalkRules {
             sureFind = if (owned.isEmpty()) something() else null,
             at = ParkMap.GATE,
             facing = Direction.SOUTH,
+            shoals = FishRules.shoals(owned, rng),
         )
     }
 
@@ -87,18 +92,25 @@ object WalkRules {
     ): Walk {
         if (w.state in BUSY || spot in w.searched || (w.state == WalkState.Trotting && w.target == spot)) return w
         val way = ParkMap.route(w.at, ParkMap.stand.getValue(spot))
-        val turnsAt = if (w.searched.size in w.distractions) lengthOf(w.at, way) / 2 else null
+        val turnsAt = if (w.used in w.distractions) lengthOf(w.at, way) / 2 else null
         return w.copy(state = WalkState.Trotting, way = way, target = spot, turnsAt = turnsAt, stateUntil = null)
     }
 
-    /** The player keeps what the cat has, or lets it [swap] that for what it has just found. */
+    /** The player keeps what the cat has, or lets it [swap] that for what it has just found. A fish that isn't taken is eaten. */
     fun choose(
         w: Walk,
         swap: Boolean,
     ): Walk {
         if (w.state != WalkState.Choosing) return w
-        return next(w.copy(carrying = if (swap) w.offered else w.carrying, offered = null))
+        return when {
+            swap -> next(w.copy(carrying = w.offered, offered = null))
+            w.fishing != null -> FishRules.eat(w)
+            else -> next(w.copy(offered = null))
+        }
     }
+
+    /** The player taps while the cat crouches at the pond. */
+    fun swipe(w: Walk): Walk = FishRules.swipe(w)
 
     /** Turns for home, from wherever the cat is and whatever it is doing. */
     fun goHome(w: Walk): Walk {
@@ -111,6 +123,7 @@ object WalkRules {
             turnsAt = null,
             stateUntil = null,
             offered = null,
+            fishing = null,
         )
     }
 
@@ -126,6 +139,10 @@ object WalkRules {
 
             WalkState.Trotting -> {
                 trot(w, dtSeconds)
+            }
+
+            WalkState.Fishing, WalkState.Swiping, WalkState.Wet, WalkState.Eating -> {
+                FishRules.tick(w, now, dtSeconds)
             }
 
             WalkState.Startled -> {
@@ -170,13 +187,14 @@ object WalkRules {
         val on = w.walkOn(SPEED * dtSeconds)
         return when {
             on.turnsAt != null && lengthOf(on.at, on.way) <= on.turnsAt -> on.copy(state = WalkState.Startled, turnsAt = null)
+            on.way.isEmpty() && on.target == Spot.Pond -> FishRules.crouch(on)
             on.way.isEmpty() -> on.copy(state = WalkState.Searching)
             else -> on
         }
     }
 
     private fun chase(w: Walk): Walk {
-        val trip = w.searched.size
+        val trip = w.used
         val clearing = ParkMap.clearingNear(w.at)
         return w.copy(
             state = WalkState.Chasing,
@@ -204,10 +222,12 @@ object WalkRules {
         }
     }
 
-    private fun next(w: Walk): Walk = if (w.searchesLeft == 0) goHome(w) else w.copy(state = WalkState.Waiting, target = null)
+    /** Ready for the next trip, or too tired for one. */
+    internal fun next(w: Walk): Walk =
+        if (w.searchesLeft == 0) goHome(w) else w.copy(state = WalkState.Waiting, target = null, fishing = null)
 
     /** Stays in the current state for [duration], counted from its first tick. */
-    private fun after(
+    internal fun after(
         duration: Duration,
         w: Walk,
         now: Instant,

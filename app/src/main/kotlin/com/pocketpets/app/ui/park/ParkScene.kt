@@ -161,6 +161,7 @@ private fun animationFor(
         WalkState.Chasing -> if (walk.carrying == null) set.run(walk.facing) else set.trot
         WalkState.Startled -> set.alert
         WalkState.Searching -> set.search
+        WalkState.Fishing, WalkState.Swiping, WalkState.Wet, WalkState.Eating -> set.sit
         WalkState.Waiting, WalkState.Found, WalkState.Choosing, WalkState.Home -> set.sit
     }
 }

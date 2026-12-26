@@ -1,7 +1,7 @@
 # The fish pond
 
 **Date:** 2026-12-26
-**Status:** Reviewed 2026-12-26; special fish made rarer, as asked
+**Status:** Approved 2026-12-26, with special fish made rarer
 **Issue:** #105, step 2 of the [walk to the park](2026-12-23-walk-to-the-park-design.md), whose section 5 this fills in
 **Goal:** Let the cat fish in the pond: three shadows pass, and it swipes once.
 
