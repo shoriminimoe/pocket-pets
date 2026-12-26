@@ -1,7 +1,7 @@
 # The fish pond
 
 **Date:** 2026-12-26
-**Status:** Waiting for approval
+**Status:** Reviewed 2026-12-26; special fish made rarer, as asked
 **Issue:** #105, step 2 of the [walk to the park](2026-12-23-walk-to-the-park-design.md), whose section 5 this fills in
 **Goal:** Let the cat fish in the pond: three shadows pass, and it swipes once.
 
@@ -23,11 +23,11 @@ What was asked for: "The cat can explore the edge of a fish pond and try to catc
 
 | | Plain | Special |
 |---|---|---|
-| **How often** | Three shadows in four | One in four |
+| **How often** | Nine shadows in ten | One in ten |
 | **Looks like** | A dark shadow | The same, with a faint glimmer |
 | **In the patch for** | About 0.6 seconds | About 0.35 seconds |
 
-- **You can't see what is still to come.** About six goes in ten have a special fish in them.
+- **You can't see what is still to come.** About one go in four has a special fish in it.
 - **One swipe a go.** Hit or miss, the others swim off.
 - **A miss** is a splash, and a wet and offended cat that shakes itself dry.
 - **No swipe at all:** the last shadow leaves, and the cat gets up.
