@@ -1,6 +1,6 @@
 # Coats
 
-Status: waiting for approval. Part of #74 (the coats; renaming a pet stays open).
+Status: approved 2026-12-26. Part of #74 (the coats; renaming a pet stays open).
 
 ## Why
 
@@ -8,7 +8,7 @@ Every cat is ginger. A second pet looks like a copy of the first, so there is li
 
 ## What the player sees
 
-**Adopting.** Three kittens in different coats look out of a wide cardboard box. Tap one: it sits up, shuts its eyes happily, meows, and a heart rises. The text names its coat ("The black one likes you. What will you call it?"). "Adopt" works once a kitten is picked and has a name.
+**Adopting.** Three kittens in different coats look out of a wide cardboard box, evenly spaced, with the middle one's head in the middle of the box. Tap one: it sits up, shuts its eyes happily, meows, and a heart rises. The text names its coat ("The black one likes you. What will you call it?"). "Adopt" works once a kitten is picked and has a name.
 
 "Meet another litter" brings three others. Nobody is picked then, and a name that is already typed stays. The coats are dealt like cards: those you haven't met yet come first, so the third litter at the latest has shown all seven.
 

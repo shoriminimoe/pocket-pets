@@ -56,9 +56,9 @@ fun tellFor(
 ): SpriteAnimation {
     val resId =
         when (stage) {
-            GrowthStage.BABY -> R.drawable.tell_baby
-            GrowthStage.JUVENILE -> R.drawable.tell_juvenile
-            GrowthStage.ADULT -> R.drawable.tell_adult
+            GrowthStage.BABY -> R.drawable.tell_baby_ginger
+            GrowthStage.JUVENILE -> R.drawable.tell_juvenile_ginger
+            GrowthStage.ADULT -> R.drawable.tell_adult_ginger
         }
     val row =
         when (place) {

@@ -94,9 +94,9 @@ class CatAnimationSet internal constructor(
 
 /** Picks the cat's animation from its stage, behaviour and mood. */
 object CatAnimations {
-    private val baby = CatAnimationSet(R.drawable.cat_baby)
-    private val juvenile = CatAnimationSet(R.drawable.cat_juvenile)
-    private val adult = CatAnimationSet(R.drawable.cat_adult)
+    private val baby = CatAnimationSet(R.drawable.cat_baby_ginger)
+    private val juvenile = CatAnimationSet(R.drawable.cat_juvenile_ginger)
+    private val adult = CatAnimationSet(R.drawable.cat_adult_ginger)
 
     fun forStage(stage: GrowthStage): CatAnimationSet =
         when (stage) {

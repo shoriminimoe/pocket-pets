@@ -733,22 +733,24 @@ def poop():
 
 
 def adoption_box():
-    back = Canvas(68, 46)
-    back.fill(back.poly([(8, 12), (60, 12), (60, 26), (8, 26)]), [BROWN[2]])
-    back.rect(8, 12, 52, 2, BROWN[1])
+    """Room for three kittens, whose heads look out over the front. The box is in the middle of the picture."""
+    w = 108
+    back = Canvas(w, 46)
+    back.rect(8, 12, w - 16, 14, BROWN[2])
+    back.rect(8, 12, w - 16, 2, BROWN[1])
     back.outline()
     back.save("box_back")
-    c = Canvas(68, 46)
-    c.rect(6, 18, 56, 26, BROWN[4])
-    c.rect(6, 18, 56, 1, BROWN[5])
-    c.rect(56, 19, 6, 25, BROWN[3])
-    c.rect(6, 41, 56, 3, BROWN[3])
+    c = Canvas(w, 46)
+    c.rect(6, 18, w - 12, 26, BROWN[4])
+    c.rect(6, 18, w - 12, 1, BROWN[5])
+    c.rect(w - 12, 19, 6, 25, BROWN[3])
+    c.rect(6, 41, w - 12, 3, BROWN[3])
     c.fill(c.poly([(6, 18), (1, 25), (1, 29), (6, 23)]), [BROWN[5]], line=OUTLINE)
-    c.fill(c.poly([(62, 18), (67, 25), (67, 29), (62, 23)]), [BROWN[3]], line=OUTLINE)
-    for x, y in ((10, 38), (12, 38), (48, 22), (50, 22), (52, 22)):
+    c.fill(c.poly([(w - 6, 18), (w - 1, 25), (w - 1, 29), (w - 6, 23)]), [BROWN[3]], line=OUTLINE)
+    for x, y in ((10, 38), (12, 38), (w - 20, 22), (w - 18, 22), (w - 16, 22)):
         c.dot(x, y, BROWN[3])
     # A big heart where the shipping label would go
-    c.stamp(28, 24, [".rr...rr.", "rPPr.rppr", "rPppppppr", "rpppppprr", ".rpppprr.", "..rpprr..", "...rrr...", "....r...."], KEY)
+    c.stamp(w // 2 - 4, 24, [".rr..rr.", "rPPrrppr", "rPpppppr", "rppppprr", ".rppprr.", "..rprr..", "...rr..."], KEY)
     c.outline()
     c.save("box_front")
 
