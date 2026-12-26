@@ -73,7 +73,7 @@ You see these before any game is built on them:
 - the three fish, each in its bowl for the shelf and without it for the cat's mouth
 - a wet cat, sitting and shaking itself, at all three ages
 
-Crouching, wiggling, swiping and eating are drawn already. Sounds are the ones there are; a real splash comes with the park's own sounds in step 3.
+Crouching, wiggling, swiping and eating are drawn already. Sounds are the ones there are; the splash and the wet cat shaking itself came with the park's own sounds in step 3.
 
 ## 6. Approaches
 

@@ -55,8 +55,7 @@ private const val PATH_Y = 104
 private const val PATCH_WIDTH = 34
 private const val SHADOW_CELL = 20
 
-/** Seconds from the swipe to the splash, for each drawing of the splash, and for a caught fish to come down. */
-private const val PAW_LANDS = 0.11f
+/** Seconds for each drawing of the splash, and for a caught fish to come down. */
 private const val SPLASH_STEP = 0.1f
 private const val SPLASH_STEPS = 5
 private const val FLIGHT = 0.49f
@@ -196,7 +195,7 @@ private fun DrawScope.drawWater(
     drawArt(art.patch, patch.x - view - size.width / 2, patch.y - size.height / 2, scale, IntOffset(frame / 3 % 3 * PATCH_WIDTH, 0), size)
     for (shadow in fishing.shadows) {
         // One that is caught is out of the water once the paw lands.
-        if (shadow == fishing.caught && fishing.sinceSwipe > PAW_LANDS) continue
+        if (shadow == fishing.caught && (fishing.sinceSwipe ?: 0f) > FishRules.PAW_LANDS) continue
         val fish = FishRules.swim(shadow, fishing.elapsed) ?: continue
         val at = layout.point(fish.at)
         val column = listOf(0, 1, 0, 2)[frame / 2 % 4] + if (shadow.kind == null) 0 else 3
@@ -220,7 +219,7 @@ private fun DrawScope.drawSplash(
     view: Int,
     scale: Int,
 ) {
-    val since = fishing.sinceSwipe - PAW_LANDS
+    val since = (fishing.sinceSwipe ?: return) - FishRules.PAW_LANDS
     if (since < 0f) return
     val spot = layout.point(ParkMap.FISHING_SPOT)
     val step = (since / SPLASH_STEP).toInt()
@@ -235,9 +234,6 @@ private fun DrawScope.drawSplash(
         drawArt(art.fish, x - view - FIND_SIZE / 2, y - FIND_SIZE / 2, scale)
     }
 }
-
-/** Seconds since the cat swiped, or less than none if it hasn't. */
-private val Fishing.sinceSwipe get() = swipedAt?.let { elapsed - it } ?: -1f
 
 private fun DrawScope.drawTwinkles(
     sparkle: ImageBitmap,

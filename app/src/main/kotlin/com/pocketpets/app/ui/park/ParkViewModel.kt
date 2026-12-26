@@ -24,6 +24,7 @@ import com.pocketpets.app.sound.SoundCue
 import com.pocketpets.app.util.ticker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -118,16 +120,34 @@ class ParkViewModel(
             now.copy(walk = walk, signs = signs, phrase = phrase)
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), ParkUiState())
 
-    /** What to play as things happen, for a screen that is showing [state]. */
-    val sounds: Flow<SoundCue> =
+    /** The screen can come and go, but the cat comes in through the gate once. */
+    private var hasArrived = false
+
+    private val happenings: Flow<SoundCue> =
         flow {
             var before: Walk? = null
             engine.current.collect { after ->
                 val last = before
+                if (after != null && !hasArrived) {
+                    hasArrived = true
+                    emit(ParkSounds.arriving)
+                }
                 if (last != null && after != null) ParkSounds.between(last, after, state.value.stage).forEach { emit(it) }
                 before = after
             }
         }
+
+    /** Now and then something sings, wherever the cat is. */
+    private val nature: Flow<SoundCue> =
+        flow {
+            while (true) {
+                delay(Random.nextLong(SINGS_FROM_MS, SINGS_TO_MS))
+                if (engine.current.value != null) emit(ParkSounds.nature(state.value.timeOfDay))
+            }
+        }
+
+    /** What to play as things happen, for a screen that is showing [state]. */
+    val sounds: Flow<SoundCue> = merge(happenings, nature)
 
     init {
         appScope.launch { for (save in saves) save() }
@@ -176,5 +196,7 @@ class ParkViewModel(
     private companion object {
         const val SET_OFF = "set_off"
         const val SIGNS_EVERY_MS = 100L
+        const val SINGS_FROM_MS = 10_000L
+        const val SINGS_TO_MS = 25_000L
     }
 }

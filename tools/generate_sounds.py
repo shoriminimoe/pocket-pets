@@ -247,10 +247,84 @@ def tick():
     return shaped(muffled(body, 30), (0, 1), (0.3, 0.45), (0.65, 0.12), (1, 0), fade_ms=5)
 
 
-# Loudness of each sound's peak: paws and thumps sit under the voice.
+def mix(ms, *parts):
+    """Lays (start in ms, sound) parts over each other."""
+    out = np.zeros(int(RATE * ms / 1000))
+    for at, x in parts:
+        i = int(RATE * at / 1000)
+        x = x[: len(out) - i]
+        out[i : i + len(x)] += x
+    return out
+
+
+def drop(pitch, ms=55):
+    """A bubble closing: a round note that slides up."""
+    return shaped(voice(curve(ms, (0, pitch), (1, pitch * 1.7)), soft=1.0), (0, 1), (0.4, 0.6), (1, 0), fade_ms=2)
+
+
+def splash():
+    """A paw slapping the pond, the spray, and drops falling back."""
+    body = shaped(voice(curve(130, (0, 300), (0.4, 150), (1, 260)), soft=0.9), (0, 1), (1, 0)) * 0.7
+    slap = shaped(noise(70, 111, 6), (0, 1), (1, 0), fade_ms=2) * 1.8
+    # The hiss gets duller as the water falls.
+    sharp, dull = (x / np.abs(x).max() for x in (noise(480, 112, 2), noise(480, 112, 10)))
+    t = np.linspace(0, 1, len(sharp))
+    spray = shaped(sharp * (1 - t) + dull * t, (0, 0.2), (0.15, 1), (0.45, 0.4), (1, 0))
+    drops = ((260, 560, 0.45), (340, 900, 0.35), (400, 680, 0.35), (490, 1010, 0.25), (580, 760, 0.18))
+    return mix(660, (0, slap), (0, body), (20, spray * 0.8), *((at, drop(pitch, 50) * loud) for at, pitch, loud in drops))
+
+
+def shake():
+    """Wet fur flapping from side to side, and drops flying off it."""
+    parts, at = [], 0
+    for i in range(12):
+        flap = shaped(noise(85, 120 + i, 4 if i % 2 else 6), (0, 0.1), (0.35, 1), (1, 0), fade_ms=6)
+        parts.append((at, flap * np.interp(i, (0, 3, 8, 11), (0.5, 1, 0.9, 0.3))))
+        at += 88 if i <= 8 else 102
+    rng = np.random.default_rng(5)
+    for _ in range(9):
+        parts.append((rng.uniform(150, 1120), drop(rng.uniform(900, 1700), 28) * rng.uniform(0.06, 0.15)))
+    return mix(1250, *parts)
+
+
+def tweet():
+    """A small bird somewhere above: two falling notes, twice, and a trill."""
+
+    def note(ms, start, top, end, loud):
+        return shaped(voice(curve(ms, (0, start), (0.3, top), (1, end)), soft=1.0), (0, 0.3), (0.3, loud), (1, 0), fade_ms=8)
+
+    def call(loud):
+        return np.concatenate([note(85, 3000, 3700, 3100, loud), gap(35), note(120, 2700, 2900, 2300, loud), gap(110)])
+
+    ending = [x for i in range(5) for x in (note(38, 2900, 3500, 2900, 0.8 - 0.1 * i), gap(18))]
+    return np.concatenate([call(1.0), call(0.8), *ending])
+
+
+def cricket():
+    """Three soft chirrs in the grass."""
+
+    def chirr(loud):
+        x = roll(voice(curve(170, (0, 3900), (1, 4000)), soft=1.0), 29, 0.95)
+        return shaped(x, (0, 0.4), (0.4, loud), (1, loud * 0.5), fade_ms=10)
+
+    return np.concatenate([chirr(0.8), gap(190), chirr(1.0), gap(190), chirr(0.7)])
+
+
+def gate():
+    """The latch, and an old hinge."""
+    clink = shaped(voice(curve(45, (0, 1500), (1, 1380)), duty=0.3, soft=0.5), (0, 1), (0.2, 0.4), (1, 0), fade_ms=1.5)
+    rng = np.random.default_rng(8)
+    pitches = np.interp(range(14), (0, 5, 10, 13), (420, 620, 540, 700))
+    creak = voice(curve(520, *((i / 13, pitch * rng.uniform(0.95, 1.05)) for i, pitch in enumerate(pitches))), duty=0.2, soft=0.45)
+    creak = shaped(muffled(roll(creak, 47, 0.7), 9), (0, 0.1), (0.3, 0.8), (0.75, 0.7), (1, 0), fade_ms=15)
+    return mix(720, (0, clink * 0.7), (55, clink * 0.45), (150, creak * 0.6))
+
+
+# Loudness of each sound's peak: paws and thumps sit under the voice, birds and crickets far away.
 SOUNDS = {
     squeak: 0.4, chirp: 0.55, scamper: 0.3, leap: 0.6, thump: 0.6, trill: 0.55, rustle: 0.35, giggle: 0.5, meow: 0.5,
     pickup: 0.3, pour: 0.4, crunch: 0.4, snuffle: 0.3, purr: 0.5, scoop: 0.4, brush: 0.3, bounce: 0.5, tick: 0.15,
+    splash: 0.5, shake: 0.35, tweet: 0.16, cricket: 0.1, gate: 0.3,
 }  # fmt: skip
 
 

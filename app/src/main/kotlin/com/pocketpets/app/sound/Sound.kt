@@ -26,4 +26,9 @@ enum class Sound(
     Brush(R.raw.brush, isVoice = false),
     Bounce(R.raw.bounce, isVoice = false),
     Tick(R.raw.tick, isVoice = false),
+    Splash(R.raw.splash, isVoice = false),
+    Shake(R.raw.shake, isVoice = false),
+    Tweet(R.raw.tweet, isVoice = false),
+    Cricket(R.raw.cricket, isVoice = false),
+    Gate(R.raw.gate, isVoice = false),
 }

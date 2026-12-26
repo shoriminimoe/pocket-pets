@@ -135,7 +135,7 @@ It is a small change with its own pull request, before the park.
 - **Database:** version 3, with a tested migration. A table for finds: which one, which pet, when, and its place on the shelf. One row for the find that is being carried, written when it is picked up and turned into a find on arrival, or at the next start if the app was closed. Never both.
 - **Shelf and lead are targets in `HabitatLayout`,** and must not overlap the hiding places.
 - **Labels for TalkBack** on the lead, shelf, cabinet, places in the park and the keep-or-swap card. A label may say "rustling" when there is a sign to see, and nothing more.
-- **Sounds:** step 1 uses what there is (sniff, rustle, trill, pickup). New ones come in step 3, and are listened to before they are wired in.
+- **Sounds:** step 1 uses what there is (sniff, rustle, trill, pickup). Step 3 added a splash, a wet cat shaking itself, the gate on the way in and out, and a bird by day or a cricket from dusk, every 10 to 25 seconds.
 
 ## 9. Checking it
 
