@@ -127,6 +127,27 @@ class BehaviorEngine(
     /** Ends hide and seek early, wherever the cat is. Does nothing if there is no game. */
     fun stopHiding() = handInHiding(current.getAndUpdate { HideRules.stop(it, clock.now(), rng) }, interrupted = false)
 
+    /** Puts the cat where the player finds it on coming back, in the middle of [kind]. Any game is over. */
+    fun stage(kind: Surprise) {
+        endRound(RoundEnd.Interrupted) { it.copy(lure = null) }
+        handInHiding(current.getAndUpdate { it.copy(hide = null) }, interrupted = true)
+        current.update { b ->
+            val acting = SurpriseRules.act(b, kind, clock.now())
+            val spot = room?.let { SurpriseRules.spotOf(acting.state, it.anchors, it.bounds, world.value) } ?: b.position
+            acting.copy(position = spot, target = spot)
+        }
+    }
+
+    /** The player frees a cat that is stuck. Does nothing if it isn't. */
+    fun releaseCat() = current.update { SurpriseRules.release(it, clock.now()) }
+
+    /** A cat that is stuck, or only just woken, gets out at once. */
+    fun letCatGo() =
+        current.update { b ->
+            val out = room?.let { SurpriseRules.wayOut(b.state, it.anchors, it.bounds, world.value) } ?: b.position
+            if (SurpriseRules.isActing(b)) SurpriseRules.letGo(b.copy(position = out), clock.now()) else b
+        }
+
     private fun handInHiding(
         before: CatBehavior,
         interrupted: Boolean,
@@ -147,9 +168,11 @@ class BehaviorEngine(
         if (home != null) needsHome = false
         current.update { b ->
             val hidingSpot = b.hide?.let { room.anchors.hidingSpots[it.place] }
+            val surpriseSpot = SurpriseRules.spotOf(b.state, room.anchors, room.bounds, world.value)
             val atBowl = b.state == CatState.Eating || b.state == CatState.Sniffing
             val position =
                 when {
+                    surpriseSpot != null -> surpriseSpot
                     home != null -> home
                     hidingSpot != null -> hidingSpot
                     b.state == CatState.Lying -> room.anchors.bed

@@ -21,6 +21,15 @@ enum class Surprise(
 
     /** True if the cat is stuck in the middle of it. */
     val holdsCat get() = this == Bowl || this == Curtain
+
+    /** The hiding place that is out of order for now. */
+    val place: HidingPlace?
+        get() =
+            when (this) {
+                Plant -> HidingPlace.Plant
+                Curtain -> HidingPlace.LeftCurtain
+                Gift, Bowl -> null
+            }
 }
 
 /** A surprise that nobody has sorted out yet. */

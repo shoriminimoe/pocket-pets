@@ -28,6 +28,19 @@ enum class Occasion {
     BroughtHome,
     BroughtRare,
     BroughtNothing,
+
+    /** Had a present for the player: a find, or one of their own socks. */
+    GaveFind,
+    GaveSock,
+
+    /** Woken in its bowl, which it had to itself. */
+    WokenInBowl,
+
+    /** The player has put the plant back up. */
+    PlantFell,
+
+    /** Out of the curtain at last. */
+    Untangled,
 }
 
 interface SpeechBank {

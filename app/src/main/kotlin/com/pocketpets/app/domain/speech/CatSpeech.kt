@@ -185,6 +185,47 @@ object CatSpeech : SpeechBank {
             Phrase("Pfft. Mrow.", "I left it all there for next time. That's planning."),
         )
 
+    private val gaveFind =
+        listOf(
+            Phrase("Mrrrp! *beams*", "For you. I wrapped it myself."),
+            Phrase("Prrrt?", "You were gone, so I went shopping."),
+            Phrase("Mew! Mew!", "Open it! Oh, you did. Do you like it?"),
+            Phrase("Prrrr.", "I had it all day and only chewed it once."),
+            Phrase("Mrow. *pushes it closer*", "It's a present. Presents mean snacks."),
+        )
+    private val gaveSock =
+        listOf(
+            Phrase("Mrrp! *beams*", "A sock! You had one just like it."),
+            Phrase("Prrrt.", "I caught it myself. It was asleep in the laundry."),
+            Phrase("Mew?", "There were two. I'm not saying where the other one is."),
+            Phrase("Prrrr-mrow.", "It smells of you. That's why it's the best one."),
+            Phrase("Mrrrow!", "The hole was there. Then I made it better."),
+        )
+    private val wokenInBowl =
+        listOf(
+            Phrase("MROW.", "This room is taken."),
+            Phrase("Mrrrf...", "I was dreaming about dinner. From the inside."),
+            Phrase("Mrp?! *glares*", "It's a bed with a fish on it. Obviously mine."),
+            Phrase("Meh-eh-eh.", "It was empty. I filled it."),
+            Phrase("Mrow. *climbs out*", "Fine. Now there's room for food. Hint."),
+        )
+    private val plantFell =
+        listOf(
+            Phrase("Mrow?", "It was like that when I got here."),
+            Phrase("Mew. *looks away*", "Plants get tired too."),
+            Phrase("Mrrp.", "It started it."),
+            Phrase("Prrrt?", "What plant? Oh, that plant."),
+            Phrase("Mrrr-ow.", "I was testing it. It failed."),
+        )
+    private val untangled =
+        listOf(
+            Phrase("MRRROW!", "The curtain attacked me. I nearly had it."),
+            Phrase("Pfft! *shakes a paw*", "I meant to be in there. I was resting."),
+            Phrase("Mrow-ow.", "Nobody saw that. You saw nothing."),
+            Phrase("Mrrp! *licks a shoulder*", "I've been in there since breakfast. Is it still breakfast?"),
+            Phrase("Mew...", "It looked so easy to climb."),
+        )
+
     override fun on(occasion: Occasion): List<Phrase> =
         when (occasion) {
             Occasion.Asleep -> asleep
@@ -197,6 +238,11 @@ object CatSpeech : SpeechBank {
             Occasion.BroughtHome -> broughtHome
             Occasion.BroughtRare -> broughtRare
             Occasion.BroughtNothing -> broughtNothing
+            Occasion.GaveFind -> gaveFind
+            Occasion.GaveSock -> gaveSock
+            Occasion.WokenInBowl -> wokenInBowl
+            Occasion.PlantFell -> plantFell
+            Occasion.Untangled -> untangled
         }
 
     override fun afterHiding(foundFirstTry: Boolean): List<Phrase> = if (foundFirstTry) foundEveryTime else fooledYou

@@ -15,6 +15,7 @@ import com.pocketpets.app.domain.behavior.Hunt
 import com.pocketpets.app.domain.behavior.LureRules
 import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
+import com.pocketpets.app.domain.behavior.Surprise
 import com.pocketpets.app.domain.behavior.Waiting
 import com.pocketpets.app.domain.park.Find
 import com.pocketpets.app.domain.park.WalkResult
@@ -83,6 +84,7 @@ class PetViewModelTest {
         /** What waits for the player with each pet, and how long it takes to look. */
         val surprises = mutableMapOf<Long, Waiting>()
         var lookTime = Duration.ZERO
+        var looks = 0
 
         override fun observeActive(): Flow<Pet?> = activeFlow
 
@@ -138,6 +140,7 @@ class PetViewModelTest {
         }
 
         override suspend fun comeBack(id: Long): Waiting? {
+            looks++
             val waiting = surprises[id]
             delay(lookTime)
             return waiting
@@ -1593,4 +1596,278 @@ class PetViewModelTest {
             assertThat(said).isNull()
             assertThat(catPosition).isEqualTo(Position(100f, 50f))
         }
+
+    // -- what the cat was up to while nobody was there
+
+    private fun repoWith(
+        kind: Surprise,
+        gift: Find? = null,
+    ) = FakeRepo(samplePet()).apply { surprises[1] = Waiting(kind, gift) }
+
+    private val besideGift = Position(60f, 50f)
+    private val besidePlant = Position(120f, 20f)
+
+    /** [shift] moves everything, as when the phone is turned. */
+    private fun Stage.enterRoom(shift: Float = 0f) {
+        fun at(p: Position) = Position(p.x + shift, p.y)
+        vm.setHabitat(
+            HabitatBounds(0f, 0f, 200f, 100f),
+            Anchors(
+                bed = at(Position(150f, 80f)),
+                bowl = at(Position(20f, 80f)),
+                hidingSpots = HidingPlace.entries.associateWith { at(Position(40f * it.ordinal, 0f)) },
+                inBowl = Position(-10f, -40f),
+                besideGift = at(besideGift),
+                besidePlant = at(besidePlant),
+            ),
+            bowlBounds = HabitatBounds(20f + shift, 0f, 200f, 100f),
+            defaultBowlPosition = at(Position(20f, 80f)),
+            home = at(Position(100f, 50f)),
+        )
+    }
+
+    private val Stage.surprise get() = vm.world.value.surprise
+
+    /** Comes back to find [kind]. */
+    private fun comeBackTo(
+        kind: Surprise,
+        gift: Find? = null,
+        test: Stage.() -> Unit,
+    ) = onStage(repoWith(kind, gift)) {
+        show()
+        enterRoom()
+        test()
+    }
+
+    @Test fun `the cat is where its surprise is when the room opens`() {
+        val spots =
+            mapOf(
+                Surprise.Gift to (CatState.Proud to besideGift),
+                Surprise.Bowl to (CatState.InBowl to Position(10f, 40f)),
+                Surprise.Plant to (CatState.Innocent to besidePlant),
+                Surprise.Curtain to (CatState.Tangled to Position(40f * HidingPlace.LeftCurtain.ordinal, 0f)),
+            )
+        for ((kind, expected) in spots) {
+            comeBackTo(kind) {
+                assertThat(surprise).isEqualTo(Waiting(kind))
+                assertThat(cat.state to catPosition).isEqualTo(expected)
+            }
+        }
+    }
+
+    @Test fun `turning the phone keeps the cat with its surprise`() {
+        for (kind in Surprise.entries) {
+            comeBackTo(kind) {
+                val before = catPosition
+                enterRoom(shift = 30f)
+                assertWithMessage("$kind").that(catPosition).isEqualTo(Position(before.x + 30f, before.y))
+            }
+        }
+    }
+
+    @Test fun `opening a gift shows what it is and pays once`() {
+        for ((gift, occasion) in listOf(Find.Feather to Occasion.GaveFind, null to Occasion.GaveSock)) {
+            comeBackTo(Surprise.Gift, gift) {
+                val heard = listen()
+                vm.onSurpriseTapped()
+                vm.onSurpriseTapped()
+                assertThat(repo.calls).containsExactly("sortOut:1")
+                assertThat(surprise).isNull()
+                assertThat(vm.opened.value).isEqualTo(Waiting(Surprise.Gift, gift))
+                assertThat(vm.justFound.value).isEqualTo(gift)
+                assertThat(CatSpeech.on(occasion)).contains(said)
+                assertThat(heard).containsExactly(SoundCue(Sound.Rustle))
+                time.advanceTimeBy(4.seconds)
+                assertThat(vm.opened.value).isNull()
+                assertThat(vm.justFound.value).isNull()
+            }
+        }
+    }
+
+    @Test fun `a cat woken in its bowl is offended, and then gets on with its day`() =
+        comeBackTo(Surprise.Bowl) {
+            val heard = listen()
+            vm.onSurpriseTapped()
+            assertThat(cat.state).isEqualTo(CatState.Woken)
+            assertThat(heard).containsExactly(SoundCue(Sound.Meow, 1.35f))
+            assertThat(CatSpeech.on(Occasion.WokenInBowl)).contains(said)
+            assertThat(repo.calls).containsExactly("sortOut:1")
+            time.advanceTimeBy(1_500.milliseconds)
+            assertThat(cat.state).isEqualTo(CatState.Stretching)
+            assertThat(catPosition).isEqualTo(Position(20f, 80f))
+            time.advanceTimeBy(1_500.milliseconds)
+            assertThat(cat.state).isEqualTo(CatState.Idle)
+        }
+
+    @Test fun `the plant is put back first, and is a hiding place after that`() =
+        comeBackTo(Surprise.Plant) {
+            val heard = listen()
+            vm.onHidingPlaceTapped(HidingPlace.Plant)
+            assertThat(surprise).isNull()
+            assertThat(cat.hide).isNull()
+            assertThat(CatSpeech.on(Occasion.PlantFell)).contains(said)
+            assertThat(heard).containsExactly(SoundCue(Sound.Thump))
+            assertThat(repo.calls).containsExactly("sortOut:1")
+            vm.onHidingPlaceTapped(HidingPlace.Plant)
+            assertThat(cat.hide).isNotNull()
+        }
+
+    @Test fun `it takes three taps to get the cat out of the curtain`() =
+        comeBackTo(Surprise.Curtain) {
+            val heard = listen()
+            vm.onSurpriseTapped()
+            assertThat(surprise?.taps).isEqualTo(1)
+            vm.onHidingPlaceTapped(HidingPlace.LeftCurtain)
+            assertThat(surprise?.taps).isEqualTo(2)
+            assertThat(cat.state).isEqualTo(CatState.Tangled)
+            assertThat(repo.calls).isEmpty()
+            // A look in between doesn't start it over.
+            time.advanceTimeBy(61.seconds)
+            assertThat(surprise?.taps).isEqualTo(2)
+            vm.onSurpriseTapped()
+            assertThat(surprise).isNull()
+            assertThat(cat.state).isEqualTo(CatState.TumbledOut)
+            assertThat(CatSpeech.on(Occasion.Untangled)).contains(said)
+            assertThat(repo.calls).containsExactly("sortOut:1")
+            assertThat(heard.map { it.sound }).containsExactly(Sound.Rustle, Sound.Rustle, Sound.Rustle, Sound.Thump, Sound.Meow).inOrder()
+        }
+
+    /** Everything that is more interesting than being stuck. */
+    private val distractions: Map<String, Stage.() -> Unit> =
+        mapOf(
+            "tray" to { vm.onItemPickedUp() },
+            "mouse" to { vm.onMousePickedUp(Position(100f, 0f)) },
+            "lead" to { assertThat(vm.onLeadTapped()).isTrue() },
+            "hiding" to { vm.onHidingPlaceTapped(HidingPlace.Cubby) },
+        )
+
+    @Test fun `a stuck cat gets out by itself for something better, unpaid`() {
+        for (kind in listOf(Surprise.Bowl, Surprise.Curtain)) {
+            for ((name, distract) in distractions) {
+                comeBackTo(kind) {
+                    distract()
+                    assertWithMessage("$kind $name").that(repo.calls).containsExactly("drop:1")
+                    assertThat(surprise).isNull()
+                    assertThat(cat.state).isNoneOf(CatState.InBowl, CatState.Tangled)
+                    assertThat(catPosition.y).isAtLeast(30f)
+                    time.advanceTimeBy(3.seconds)
+                    assertWithMessage("$kind $name").that(cat.state).isNoneOf(CatState.InBowl, CatState.Tangled)
+                }
+            }
+        }
+    }
+
+    @Test fun `a gift and a fallen plant can wait`() {
+        for (kind in listOf(Surprise.Gift, Surprise.Plant)) {
+            for ((name, distract) in distractions - "hiding") {
+                comeBackTo(kind) {
+                    distract()
+                    assertWithMessage("$kind $name").that(repo.calls).isEmpty()
+                    assertThat(surprise).isEqualTo(Waiting(kind))
+                }
+            }
+        }
+    }
+
+    @Test fun `a tired cat stays in its bowl when it is asked out`() {
+        val repo = tired(energy = 20f).apply { surprises[1] = Waiting(Surprise.Bowl) }
+        onStage(repo) {
+            show()
+            enterRoom()
+            assertThat(vm.onLeadTapped()).isFalse()
+            assertThat(cat.state).isEqualTo(CatState.InBowl)
+            assertThat(repo.calls).isEmpty()
+        }
+    }
+
+    @Test fun `the plant is back up when the player's eyes open`() =
+        comeBackTo(Surprise.Plant) {
+            vm.onHidingPlaceTapped(HidingPlace.Cubby)
+            time.advanceTimeBy(200.milliseconds)
+            assertThat(surprise).isNotNull()
+            time.advanceTimeBy(1.seconds)
+            assertThat(cat.state).isEqualTo(CatState.Counting)
+            assertThat(surprise).isNull()
+            assertThat(repo.calls).containsExactly("drop:1")
+        }
+
+    @Test fun `a gift waits until the game is over`() =
+        comeBackTo(Surprise.Gift) {
+            vm.onHidingPlaceTapped(HidingPlace.Cubby)
+            time.advanceTimeBy(4.seconds)
+            vm.onSurpriseTapped()
+            assertThat(surprise).isEqualTo(Waiting(Surprise.Gift))
+            assertThat(repo.calls).isEmpty()
+        }
+
+    @Test fun `it is there when the player comes back to an app that was still open`() =
+        onStage {
+            show()
+            enterRoom()
+            assertThat(surprise).isNull()
+            repo.surprises[1] = Waiting(Surprise.Curtain)
+            vm.onShown()
+            assertThat(surprise).isEqualTo(Waiting(Surprise.Curtain))
+            assertThat(cat.state).isEqualTo(CatState.Tangled)
+        }
+
+    @Test fun `a cat that left its gift isn't called back to it`() =
+        comeBackTo(Surprise.Gift) {
+            time.advanceTimeBy(31.seconds)
+            assertThat(cat.state).isEqualTo(CatState.Idle)
+            vm.onShown()
+            time.advanceTimeBy(61.seconds)
+            assertThat(cat.state).isNotEqualTo(CatState.Proud)
+            assertThat(surprise).isNotNull()
+        }
+
+    @Test fun `it looks in on the cat every minute, but only while someone is there`() =
+        onStage {
+            val watching = show()
+            enterRoom()
+            val before = repo.looks
+            time.advanceTimeBy(5.minutes + 1.seconds)
+            assertThat(repo.looks - before).isEqualTo(5)
+            watching.cancel()
+            time.advanceTimeBy(6.seconds)
+            val after = repo.looks
+            time.advanceTimeBy(1.hours)
+            assertThat(repo.looks).isEqualTo(after)
+        }
+
+    @Test fun `a surprise never turns up with another pet`() =
+        onStage {
+            show()
+            enterRoom()
+            repo.lookTime = 50.milliseconds
+            repo.surprises[1] = Waiting(Surprise.Plant)
+            vm.onShown()
+            repo.activeFlow.value = samplePet(id = 2)
+            time.advanceTimeBy(1.seconds)
+            assertThat(cat.petId).isEqualTo(2)
+            assertThat(surprise).isNull()
+            assertThat(cat.state).isNotEqualTo(CatState.Innocent)
+            repo.activeFlow.value = samplePet(id = 1)
+            time.advanceTimeBy(1.seconds)
+            assertThat(surprise).isEqualTo(Waiting(Surprise.Plant))
+        }
+
+    @Test fun `what was sorted out during a look doesn't come back`() =
+        comeBackTo(Surprise.Plant) {
+            repo.lookTime = 50.milliseconds
+            vm.onShown()
+            vm.onSurpriseTapped()
+            time.advanceTimeBy(1.seconds)
+            assertThat(surprise).isNull()
+            assertThat(repo.calls).containsExactly("sortOut:1")
+        }
+
+    @Test fun `a cat that is stuck doesn't chatter`() {
+        for (kind in listOf(Surprise.Bowl, Surprise.Curtain)) {
+            comeBackTo(kind) {
+                time.advanceTimeBy(5.minutes)
+                assertThat(said).isNull()
+            }
+        }
+    }
 }
