@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -68,6 +69,8 @@ import com.pocketpets.app.domain.behavior.CatState
 import com.pocketpets.app.domain.behavior.HideRules
 import com.pocketpets.app.domain.behavior.HidingPlace
 import com.pocketpets.app.domain.behavior.Position
+import com.pocketpets.app.domain.behavior.Surprise
+import com.pocketpets.app.domain.behavior.Waiting
 import com.pocketpets.app.domain.park.Find
 import com.pocketpets.app.domain.speech.Phrase
 import com.pocketpets.app.sound.SoundCue
@@ -122,8 +125,13 @@ fun PetScreen(
     onGoOut: () -> Unit = {},
 ) {
     val justFound by vm.justFound.collectAsStateWithLifecycle()
+    val opened by vm.opened.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     PlaySounds(vm.sounds, sounds)
+    LifecycleStartEffect(vm) {
+        vm.onShown()
+        onStopOrDispose {}
+    }
     val pet = state.pet
     val frame = rememberAmbientFrame()
     val dragController = remember { DragController() }
@@ -181,7 +189,7 @@ fun PetScreen(
             delay(SHAKE_MS)
             leadSways = false
         }
-        Scene(state, layout, bowl, poops, dragController.inFlight?.item, loved, shaking, frame, scale, shelf, justFound, leadSways)
+        Scene(state, layout, bowl, poops, dragController.inFlight?.item, loved, shaking, frame, scale, shelf, justFound, leadSways, opened)
 
         val behavior = state.behavior
         if (pet != null && behavior != null) {
@@ -196,7 +204,18 @@ fun PetScreen(
                         tugs++
                     }
                 }
-                HidingTargets(layout, isPlaying = behavior.hide != null, onTap = onHidingPlaceTapped)
+                val surprise = state.world.surprise?.kind
+                HidingTargets(layout, isPlaying = behavior.hide != null, closed = surprise?.place, onTap = onHidingPlaceTapped)
+                if (surprise != null && behavior.hide == null) {
+                    SurpriseTarget(surprise, pet.name, layout, bowl) {
+                        if (surprise == Surprise.Curtain) {
+                            shaking = surprise.place
+                            taps++
+                        }
+                        vm.onSurpriseTapped()
+                    }
+                }
+                opened?.let { OpenedGift(it, layout, bowl) }
                 if (behavior.state.canBeTouched) {
                     CatTouchTarget(
                         pet = pet,
@@ -215,15 +234,17 @@ fun PetScreen(
                         onTalk = vm::talk,
                     )
                 }
-                BowlTouchTarget(
-                    layout = layout,
-                    bowl = bowl,
-                    onDrag = { dx, dy ->
-                        val from = vm.world.value.bowlPosition ?: layout.defaultBowlPosition
-                        vm.onBowlMoved(Position(from.x + dx, from.y + dy))
-                    },
-                    onDragEnd = vm::onBowlDragEnded,
-                )
+                if (surprise != Surprise.Bowl) {
+                    BowlTouchTarget(
+                        layout = layout,
+                        bowl = bowl,
+                        onDrag = { dx, dy ->
+                            val from = vm.world.value.bowlPosition ?: layout.defaultBowlPosition
+                            vm.onBowlMoved(Position(from.x + dx, from.y + dy))
+                        },
+                        onDragEnd = vm::onBowlDragEnded,
+                    )
+                }
             }
             Eyelids(shut = behavior.state == CatState.Counting, layout, scale)
             CatSpeechBubble(state.activePhrase, vm::dismissPhrase, layout.art(behavior.position), state.stage, scale)
@@ -292,11 +313,11 @@ internal fun PlaySounds(
     }
 }
 
-/** The player feels the cat grab the mouse, or jump out of its hiding place. */
+/** The player feels the cat grab the mouse, or jump out of its hiding place or the curtain. */
 @Composable
 private fun BuzzWhenCaught(state: CatState) {
     val haptics = LocalHapticFeedback.current
-    val caught = state == CatState.Caught || state == CatState.Found
+    val caught = state == CatState.Caught || state == CatState.Found || state == CatState.TumbledOut
     LaunchedEffect(caught) {
         if (caught) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
     }
@@ -326,6 +347,7 @@ private fun Scene(
     shelf: List<Find?>,
     justFound: Find?,
     leadSways: Boolean,
+    opened: Waiting?,
 ) {
     val finds = shelf.map { find -> find?.let { rememberArt(it.icon) } }
     val lead = rememberArt(R.drawable.lead)
@@ -359,6 +381,14 @@ private fun Scene(
     val particles =
         CatEffects.particles(catState, state.mood, state.stage, loved, frame).map { it to rememberArt(it.resId) }
     val tell = rememberTell(behavior?.hide, state.stage)
+    val surprise = state.world.surprise
+    val fallenPlant = rememberArt(R.drawable.plant_fallen)
+    val tangled = rememberArt(R.drawable.curtain_tangled)
+    val tail = rememberArt(tellFor(HidingPlace.Plant, state.stage).sheet.resId)
+    val leaf = rememberArt(R.drawable.gift)
+    val underLeaf = rememberArt(opened?.gift?.icon ?: R.drawable.sock)
+    val openedAt = remember(opened) { frame }
+    val isInBowl = catState == CatState.InBowl || catState == CatState.Woken
 
     Canvas(Modifier.fillMaxSize()) {
         drawRoom(room, frame, scale)
@@ -378,6 +408,7 @@ private fun Scene(
         }
 
         for ((image, at, place) in furniture) {
+            if (place == surprise?.kind?.place) continue
             val shake = if (place == shaking) frame % 2 * 2 - 1 else 0
             val shaken = ArtPoint(at.x + shake, at.y)
             val isCurtain = place == HidingPlace.LeftCurtain || place == HidingPlace.RightCurtain
@@ -400,9 +431,31 @@ private fun Scene(
             val justBehind = layout.hidingBaseline(tell.place) - 1
             add(tell.image, tellAt(layout, tell.place), justBehind, tell.srcOffset, IntSize(TELL_SIZE, TELL_SIZE))
         }
+        when (surprise?.kind) {
+            Surprise.Gift -> {
+                val at = layout.giftAt(bowlAt)
+                add(leaf, at, at.y + HabitatLayout.GIFT_HEIGHT)
+            }
+
+            Surprise.Plant -> {
+                add(fallenPlant, layout.fallenPlant, layout.hidingBaseline(HidingPlace.Plant))
+            }
+
+            Surprise.Curtain -> {
+                val isShaking = shaking == HidingPlace.LeftCurtain
+                val size = IntSize(TANGLED_WIDTH, TANGLED_HEIGHT)
+                val cell = tangledCell(surprise.taps, isShaking, frame)
+                val baseline = layout.hidingBaseline(HidingPlace.LeftCurtain)
+                val flick = if (isShaking) frame % 2 else frame / 6 % 2
+                add(tail, layout.tangledTail, baseline - 1, IntOffset((2 + flick) * TELL_SIZE, 0), IntSize(TELL_SIZE, TELL_SIZE))
+                add(tangled, layout.tangledCurtain, baseline, IntOffset(cell * TANGLED_WIDTH, 0), size)
+            }
+
+            Surprise.Bowl, null -> {}
+        }
         add(bedBack, layout.bed, layout.bed.y + 14)
         add(bedFront, layout.bed, layout.bed.y + 34)
-        add(bowl, bowlAt, bowlAt.y + HabitatLayout.BOWL_BASELINE)
+        if (!isInBowl) add(bowl, bowlAt, bowlAt.y + HabitatLayout.BOWL_BASELINE)
         poops.forEachIndexed { i, spot ->
             val step = (frame / 3 + i) % 4
             add(poop, spot, spot.y + 21, IntOffset(step * HabitatLayout.POOP_WIDTH, 0), IntSize(HabitatLayout.POOP_WIDTH, 22))
@@ -413,7 +466,12 @@ private fun Scene(
             val size = HabitatLayout.YARN_SIZE
             add(yarn, at, at.y + size, IntOffset(roll * size, 0), IntSize(size, size))
         }
-        if (state.pet != null && behavior != null && catState != CatState.Hidden) {
+        if (state.pet != null && behavior != null && isInBowl) {
+            // The bowl is part of the drawing.
+            val cell = IntSize(HabitatLayout.CELL, HabitatLayout.CELL)
+            val asleep = srcOffsetFor(catFrame, animation, facing)
+            add(catSheet, layout.catInBowl(bowlAt), bowlAt.y + HabitatLayout.BOWL_BASELINE, asleep, cell)
+        } else if (state.pet != null && behavior != null && catState != CatState.Hidden && catState != CatState.Tangled) {
             // A leaping cat rises off the floor, but keeps its shadow and its place in the depth order there.
             val at = layout.art(behavior.position)
             val inAir = layout.art(behavior.liftedPosition)
@@ -447,12 +505,24 @@ private fun Scene(
 
         // Feedback stays above the lighting so it reads at night too.
         if (behavior != null && state.pet != null) {
-            val at = layout.art(behavior.liftedPosition)
+            val at = if (isInBowl) layout.catInBowl(bowlAt) else layout.art(behavior.liftedPosition)
             for ((p, image) in particles) drawArt(image, at.x + p.x, at.y + p.y, scale, alpha = p.alpha)
+        }
+        if (opened != null) {
+            val at = layout.giftAt(bowlAt)
+            val age = frame - openedAt
+            drawArt(underLeaf, at.x + 10, at.y + 6 - minOf(age * 2, 8), scale)
+            val flying = leafAfter(age)
+            if (flying.alpha > 0f) drawArt(leaf, at.x + flying.x, at.y + flying.y, scale, alpha = flying.alpha)
         }
         val hints =
             dropHints(dragging, bowlAt, poops, behavior?.let { layout.art(it.position) }, state.stage) +
-                listOfNotNull(hidingHint(layout, frame / AMBIENT_FPS).takeIf { behavior?.hide == null && dragging == null })
+                listOfNotNull(
+                    hidingHint(layout, frame / AMBIENT_FPS).takeIf {
+                        behavior?.hide == null && dragging == null &&
+                            surprise == null
+                    },
+                )
         val newFind = shelf.indexOf(justFound).takeIf { justFound != null }?.let(layout.shelfPlaces::getOrNull)
         for (spot in hints + listOfNotNull(newFind?.let { ArtPoint(it.x - 4, it.y + 2) })) {
             repeat(3) { i ->
