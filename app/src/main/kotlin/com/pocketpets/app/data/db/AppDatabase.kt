@@ -7,8 +7,15 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [PetEntity::class, CareEventEntity::class, PetEnvironmentEntity::class, FindEntity::class, CarriedFindEntity::class],
-    version = 3,
+    entities = [
+        PetEntity::class,
+        CareEventEntity::class,
+        PetEnvironmentEntity::class,
+        FindEntity::class,
+        CarriedFindEntity::class,
+        SurpriseEntity::class,
+    ],
+    version = 4,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -20,6 +27,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun petEnvironmentDao(): PetEnvironmentDao
 
     abstract fun findDao(): FindDao
+
+    abstract fun surpriseDao(): SurpriseDao
 
     companion object {
         val MIGRATION_1_2 =
@@ -58,7 +67,17 @@ abstract class AppDatabase : RoomDatabase() {
                 }
             }
 
+        private val MIGRATION_3_4 =
+            object : Migration(3, 4) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS surprises (petId INTEGER PRIMARY KEY NOT NULL, lastSeenAt INTEGER NOT NULL, " +
+                            "waiting TEXT, gift TEXT, last TEXT, FOREIGN KEY(petId) REFERENCES pets(id) ON DELETE CASCADE)",
+                    )
+                }
+            }
+
         /** One for every version. If one is missing, the app starts over with an empty database: every pet is gone. */
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
     }
 }

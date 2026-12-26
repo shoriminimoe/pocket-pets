@@ -14,4 +14,6 @@ data class HabitatWorld(
     val bowlJustFilled: Boolean = false,
     val toy: Position? = null,
     val bowlPosition: Position? = null,
+    /** What the cat was up to while nobody was there. Saved apart from the rest, through `PetRepo.comeBack`. */
+    val surprise: Waiting? = null,
 )

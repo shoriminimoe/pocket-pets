@@ -31,11 +31,10 @@ class CatAnimationsTest {
 
     @Test
     fun `each action has its own pose`() {
-        // The last five are hide and seek, where the cat is out of sight or on its way.
-        val poses =
-            (CatState.entries - setOf(CatState.Counting, CatState.Hidden, CatState.Found, CatState.Won, CatState.StrollingOut)).map {
-                CatAnimations.forState(it, GrowthStage.ADULT)
-            }
+        // In these the cat is out of sight or on its way.
+        val hiding = setOf(CatState.Counting, CatState.Hidden, CatState.Found, CatState.Won, CatState.StrollingOut)
+        val inCurtain = setOf(CatState.Tangled, CatState.TumbledOut)
+        val poses = (CatState.entries - hiding - inCurtain).map { CatAnimations.forState(it, GrowthStage.ADULT) }
         assertThat(poses).containsNoDuplicates()
         assertThat(poses).containsAtLeast(adult.sit, adult.lay, adult.eat, adult.play)
     }
@@ -129,6 +128,12 @@ class CatAnimationsTest {
         val walk = CatAnimations.forState(CatState.Walking, GrowthStage.BABY)
         val trot = CatAnimations.forState(CatState.Walking, GrowthStage.BABY, trotting = true)
         assertThat(trot).isEqualTo(walk.copy(frameMs = (walk.frameMs / CatBehaviorRules.TROT).toLong()))
+    }
+
+    @Test fun `out of the curtain it flies, and then lies there`() {
+        fun tumbling(moving: Boolean) = CatAnimations.forState(CatState.TumbledOut, GrowthStage.ADULT, moving = moving)
+        assertThat(tumbling(moving = true)).isEqualTo(adult.leap(Direction.EAST))
+        assertThat(tumbling(moving = false)).isEqualTo(adult.wornOut)
     }
 
     @Test fun `a wet cat is heard shaking when it is drawn shaking`() {

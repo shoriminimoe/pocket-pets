@@ -47,6 +47,11 @@ class StatAdjustmentsTest {
         assertThat(StatAdjustments.clean(pet(level = 95f)).stats.cleanliness).isEqualTo(100f)
     }
 
+    @Test fun `sorting out a surprise adds 5 happiness`() {
+        assertThat(StatAdjustments.sortOut(pet())).isEqualTo(pet().copy(stats = PetStats(40f, 40f, 45f, 40f)))
+        assertThat(StatAdjustments.sortOut(pet(level = 98f)).stats.happiness).isEqualTo(100f)
+    }
+
     @Test fun `petting adds 5 happiness`() {
         assertThat(StatAdjustments.pet(pet()))
             .isEqualTo(pet().copy(stats = PetStats(hunger = 40f, cleanliness = 40f, happiness = 45f, energy = 40f)))

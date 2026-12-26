@@ -15,6 +15,7 @@ import com.pocketpets.app.domain.behavior.Hunt
 import com.pocketpets.app.domain.behavior.LureRules
 import com.pocketpets.app.domain.behavior.PetEnvironment
 import com.pocketpets.app.domain.behavior.Position
+import com.pocketpets.app.domain.behavior.Waiting
 import com.pocketpets.app.domain.park.Find
 import com.pocketpets.app.domain.park.WalkResult
 import com.pocketpets.app.domain.speech.CatSpeech
@@ -79,6 +80,10 @@ class PetViewModelTest {
         val environments = mutableMapOf<Long, PetEnvironment>()
         var lastCare: Instant? = null
 
+        /** What waits for the player with each pet, and how long it takes to look. */
+        val surprises = mutableMapOf<Long, Waiting>()
+        var lookTime = Duration.ZERO
+
         override fun observeActive(): Flow<Pet?> = activeFlow
 
         override fun observeAll(): Flow<List<Pet>> = MutableStateFlow(listOfNotNull(activeFlow.value))
@@ -130,6 +135,22 @@ class PetViewModelTest {
 
         override suspend fun walk(result: WalkResult) {
             calls += "walk:${result.petId}"
+        }
+
+        override suspend fun comeBack(id: Long): Waiting? {
+            val waiting = surprises[id]
+            delay(lookTime)
+            return waiting
+        }
+
+        override suspend fun sortOut(id: Long): Waiting? {
+            calls += "sortOut:$id"
+            return surprises.remove(id)
+        }
+
+        override suspend fun dropSurprise(id: Long) {
+            calls += "drop:$id"
+            surprises -= id
         }
 
         override suspend fun runDecayTick(id: Long) {

@@ -47,4 +47,19 @@ class CatEffectsTest {
     @Test fun `nothing floats over a cat that is busy sniffing`() {
         for (mood in Mood.entries) assertWithMessage("$mood").that(pictures(CatState.Sniffing, mood)).isEmpty()
     }
+
+    @Test fun `a cat snores in its bowl, whatever its mood`() {
+        for (mood in Mood.entries) assertThat(pictures(CatState.InBowl, mood)).containsExactly(R.drawable.fx_zzz)
+    }
+
+    @Test fun `it is pleased with its gift, and whistles beside the plant`() {
+        assertThat(pictures(CatState.Proud, Mood.SAD)).containsExactly(R.drawable.fx_heart)
+        assertThat(pictures(CatState.Innocent, Mood.SAD)).containsExactly(R.drawable.fx_note)
+    }
+
+    @Test fun `nothing floats over a cat in the curtain, or on its way out of something`() {
+        for (state in listOf(CatState.Woken, CatState.Stretching, CatState.Tangled, CatState.TumbledOut)) {
+            assertThat(pictures(state, Mood.SLEEPY)).isEmpty()
+        }
+    }
 }

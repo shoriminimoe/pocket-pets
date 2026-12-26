@@ -181,6 +181,10 @@ class AppDatabaseMigrationTest {
                         AppDatabase.MIGRATION_1_2.migrate(db)
                         db.execSQL("INSERT INTO pet_environment VALUES (5, 10.0, 20.0, 'WEST', 'Idle', 1.0, 2.0, 1, NULL, NULL)")
                     }
+                    if (version >= 3) {
+                        AppDatabase.MIGRATIONS[1].migrate(db)
+                        db.execSQL("INSERT INTO finds VALUES ('Acorn', 5, 0, 2)")
+                    }
                 }
 
                 override fun onUpgrade(
@@ -209,7 +213,7 @@ class AppDatabaseMigrationTest {
 
     @Test fun `an update from any older version keeps every pet`() =
         runTest {
-            for (version in 1..2) {
+            for (version in 1..3) {
                 val name = "from_$version.db"
                 oldFile(version, name)
                 val db = openNow(name)
@@ -217,8 +221,23 @@ class AppDatabaseMigrationTest {
                 assertThat(pet.name).isEqualTo("Whiskers")
                 assertThat(pet.energy).isEqualTo(60f)
                 assertThat(pet.isActive).isTrue()
-                assertThat(db.petEnvironmentDao().getByPetId(5)?.catX).isEqualTo(if (version == 2) 10f else null)
-                assertThat(db.findDao().observe().first()).isEmpty()
+                assertThat(db.petEnvironmentDao().getByPetId(5)?.catX).isEqualTo(if (version >= 2) 10f else null)
+                assertThat(
+                    db
+                        .findDao()
+                        .observe()
+                        .first()
+                        .map { it.find },
+                ).isEqualTo(
+                    if (version ==
+                        3
+                    ) {
+                        listOf("Acorn")
+                    } else {
+                        emptyList<String>()
+                    },
+                )
+                assertThat(db.surpriseDao().of(5)).isNull()
                 db.close()
             }
         }
