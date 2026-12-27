@@ -9,6 +9,7 @@ import com.pocketpets.app.data.db.PetEnvironmentEntity
 import com.pocketpets.app.data.db.SurpriseEntity
 import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.Pet
+import com.pocketpets.app.domain.PetName
 import com.pocketpets.app.domain.Species
 import com.pocketpets.app.domain.StatAdjustments
 import com.pocketpets.app.domain.StatDecay
@@ -40,6 +41,12 @@ interface PetRepo {
         species: Species,
         coat: Coat,
     ): Long
+
+    /** Changes only the name. A name that isn't [PetName.isValid] is ignored. */
+    suspend fun rename(
+        id: Long,
+        name: String,
+    )
 
     suspend fun setActive(id: Long)
 
@@ -153,6 +160,13 @@ class PetRepository(
             )
         petDao.setActiveExclusive(id)
         return id
+    }
+
+    override suspend fun rename(
+        id: Long,
+        name: String,
+    ) {
+        if (PetName.isValid(name)) petDao.rename(id, name.trim())
     }
 
     override suspend fun setActive(id: Long) = petDao.setActiveExclusive(id)

@@ -1,6 +1,6 @@
 # Renaming and Vibration Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Rename a pet from the list of pets, and feel a light tap when a care action works, with a switch for all vibration.
 
@@ -22,7 +22,7 @@
 - Renaming a pet that isn't the current one: the current one stays.
 - Renaming while stats are being written: neither is lost.
 - Back on the rename page: to the list, not out of the sheet.
-- The switch covers vibration inside the bottom sheet too, which brings its own.
+- The switch is looked at for every vibration, so it works at once, without leaving the room.
 
 ### Task 1: The name
 
@@ -30,8 +30,8 @@
 
 **Produces:** `PetName.isValid(name: String): Boolean`; `PetRepo.rename(id: Long, name: String)`; `PetSelectorViewModel.rename(id: Long, name: String)`.
 
-- [ ] Failing tests: the rule; a trimmed name is saved; an invalid one changes nothing; stats, coat and current pet stay; finds show the new name
-- [ ] Implement, tests pass
+- [x] Failing tests: the rule; a trimmed name is saved; an invalid one changes nothing; stats, coat and current pet stay; finds show the new name
+- [x] Implement, tests pass
 
 ### Task 2: The rename page
 
@@ -40,17 +40,17 @@
 **Consumes:** `PetName.isValid`, `PetSelectorViewModel.rename`.
 **Produces:** `PetSheet(pets, stageOf, ageInDays, onSelect, onAdopt, onRename: (Pet, String) -> Unit)`.
 
-- [ ] Failing tests: the pencil opens the page; save, Done, "Never mind" and back; "Save" off for bad names; sizes on a small phone with large text; the whole way from the room to the new name
-- [ ] Implement, look at the pictures
+- [x] Failing tests: the pencil opens the page; save, Done, "Never mind" and back; "Save" off for bad names; sizes on a small phone with large text; the whole way from the room to the new name
+- [x] Implement, look at the pictures
 
 ### Task 3: Vibration
 
-**Files:** `ui/haptics/GameHaptics.kt` (new), `data/settings/SettingsDataStore.kt`, `ui/settings/*`, `ui/nav/AppNav.kt`, `ui/pet/PetScreen.kt`, `ui/select/PetSelectorSheet.kt`. Tests: `GameHapticsTest`, `SettingsDataStoreTest`, `CareHapticsTest`.
+**Files:** `ui/haptics/GameHaptics.kt` (new), `data/settings/SettingsDataStore.kt`, `ui/settings/*`, `ui/nav/AppNav.kt`, `ui/pet/PetScreen.kt`. Tests: `GameHapticsTest`, `SettingsDataStoreTest`, `ScreenRenderTest`, `WalkJourneyTest`.
 
 **Produces:** `GameHaptics(isOn: () -> Boolean, out: HapticFeedback) : HapticFeedback`; `SettingsDataStore.vibrationOn: Flow<Boolean>`, `setVibrationOn(on: Boolean)`.
 
-- [ ] Failing tests: on by default and stays off; the wrapper; one light tap for each care action that works, none for one that doesn't; the switch in Settings; off means still in the whole app
-- [ ] Implement, tests pass
+- [x] Failing tests: on by default and stays off; the wrapper; one light tap for each care action that works, none for one that doesn't; the switch in Settings; off means still in the whole app
+- [x] Implement, tests pass
 
 ### Task 4: Finish
 

@@ -25,6 +25,12 @@ interface PetDao {
     @Update(entity = PetEntity::class)
     suspend fun updateCare(update: PetCareUpdate)
 
+    @Query("UPDATE pets SET name = :name WHERE id = :id")
+    suspend fun rename(
+        id: Long,
+        name: String,
+    )
+
     @Query("UPDATE pets SET isActive = 0")
     suspend fun clearActiveFlag()
 

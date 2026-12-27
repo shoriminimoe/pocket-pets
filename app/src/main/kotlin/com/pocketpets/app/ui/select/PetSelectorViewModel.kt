@@ -19,6 +19,13 @@ class PetSelectorViewModel(
 
     fun ageInDays(pet: Pet): Int = (clock.now() - pet.bornAt).inWholeDays.toInt()
 
+    fun rename(
+        id: Long,
+        name: String,
+    ) {
+        viewModelScope.launch { repo.rename(id, name) }
+    }
+
     fun select(id: Long) {
         viewModelScope.launch { repo.setActive(id) }
     }

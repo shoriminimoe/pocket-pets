@@ -100,6 +100,11 @@ class PetViewModelTest {
             coat: Coat,
         ): Long = error("nyi")
 
+        override suspend fun rename(
+            id: Long,
+            name: String,
+        ) = error("nyi")
+
         override suspend fun setActive(id: Long) {}
 
         override suspend fun feed(id: Long) {

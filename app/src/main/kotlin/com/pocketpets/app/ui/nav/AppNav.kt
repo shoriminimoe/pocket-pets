@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
@@ -32,6 +33,7 @@ import com.pocketpets.app.sound.SoundCue
 import com.pocketpets.app.sound.isPhoneSilent
 import com.pocketpets.app.ui.adopt.AdoptPetScreen
 import com.pocketpets.app.ui.adopt.AdoptViewModel
+import com.pocketpets.app.ui.haptics.GameHaptics
 import com.pocketpets.app.ui.park.ParkScreen
 import com.pocketpets.app.ui.park.ParkViewModel
 import com.pocketpets.app.ui.pet.PetScreen
@@ -59,6 +61,11 @@ fun AppNav() {
             GameSounds(isOn = { soundsOn.value }, isPhoneSilent = context::isPhoneSilent, out = container.speaker)
         }
 
+    // As with the sounds, still until the setting has been read.
+    val vibrationOn = container.settings.vibrationOn.collectAsStateWithLifecycle(initialValue = false)
+    val phone = LocalHapticFeedback.current
+    val haptics = remember(phone) { GameHaptics(isOn = { vibrationOn.value }, out = phone) }
+
     // Followed once, or it would undo a switch to another pet on every return to the room.
     val deepLinkId = LocalDeepLinkPetId.current
     var followed by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -80,7 +87,10 @@ fun AppNav() {
         value = if (pets.isEmpty()) "adopt" else "pet"
     }
 
-    CompositionLocalProvider(LocalClickSound provides { sounds.play(SoundCue(Sound.Tick)) }) {
+    CompositionLocalProvider(
+        LocalClickSound provides { sounds.play(SoundCue(Sound.Tick)) },
+        LocalHapticFeedback provides haptics,
+    ) {
         NavHost(navController = nav, startDestination = start ?: return@CompositionLocalProvider) {
             composable("adopt") {
                 val vm: AdoptViewModel =

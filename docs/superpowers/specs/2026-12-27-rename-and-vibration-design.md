@@ -1,6 +1,6 @@
 # Renaming a pet, and vibration
 
-Status: approved 2026-12-27. Finishes #74 and #80.
+Status: built. Approved 2026-12-27. Finishes #74 and #80.
 
 ## Why
 
@@ -31,3 +31,5 @@ A name is what makes a pet yours, and a typo at adoption shouldn't be for life. 
 
 - The light tap is Android's "context click". The newer "confirm" does nothing before Android 11, and the app runs on 7.
 - Nothing vibrates until the setting has been read, as with sounds.
+- A sheet has a window of its own, which the switch doesn't reach. Nothing of the game vibrates there, only what Android does itself when text is selected.
+- In the list of pets, the age has a line of its own and the star stands beside the name. With the pencil there, "30 days old" no longer fitted after the coat.

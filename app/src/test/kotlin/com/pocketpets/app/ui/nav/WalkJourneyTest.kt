@@ -1,5 +1,9 @@
 package com.pocketpets.app.ui.nav
 
+import android.view.HapticFeedbackConstants
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentDialog
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -7,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
+import androidx.core.view.children
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.pocketpets.app.LocalDeepLinkPetId
@@ -20,12 +25,15 @@ import com.pocketpets.app.domain.speech.CatSpeech
 import com.pocketpets.app.domain.speech.Occasion
 import com.pocketpets.app.testing.update
 import com.pocketpets.app.ui.ScreenTest
+import com.pocketpets.app.ui.pet.ArtPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowDialog
 import java.util.TimeZone
 
 /** The whole app, with a real database, from the lead to the shelf. */
@@ -209,6 +217,74 @@ class WalkJourneyTest : ScreenTest() {
             val pets = runBlocking { container.petRepository.observeAll().first() }
             assertThat(pets.map { it.name to it.coat }).containsExactly("Pepper" to coat)
         }) { AppNav() }
+    }
+
+    /** The sheet is in a window of its own. */
+    private val sheet get() = ShadowDialog.getLatestDialog() as ComponentDialog
+
+    private fun inSheet() = nodes(checkNotNull(sheet.window).decorView).map { it.config }
+
+    private fun sheetShows(label: String) = ShadowDialog.getLatestDialog() != null && inSheet().any { it.label?.startsWith(label) == true }
+
+    private fun clickInSheet(label: String) {
+        inSheet().single { it.label == label && it.getOrNull(SemanticsActions.OnClick) != null }[SemanticsActions.OnClick].action!!()
+        idle(100)
+    }
+
+    @Test fun `a pet gets a new name from the list, and the room shows it`() {
+        render("journey_rename", afterStart = {
+            waitFor("Biscuit") { sees("Biscuit") }
+            click("Switch pet")
+            waitFor("list") { sheetShows("Rename Biscuit") }
+            clickInSheet("Rename Biscuit")
+            sheet.onBackPressedDispatcher.onBackPressed()
+            idle(500)
+            assertThat(sheet.isShowing).isTrue()
+            assertThat(sheetShows("Your pets")).isTrue()
+
+            clickInSheet("Rename Biscuit")
+            val field = inSheet().single { it.getOrNull(SemanticsActions.SetText) != null }
+            field[SemanticsActions.SetText].action!!(AnnotatedString("Pepper"))
+            idle(100)
+            clickInSheet("Save")
+            waitFor("new name in the list") { sheetShows("Rename Pepper") }
+            waitFor("new name in the room") { sees("Pepper") }
+            assertThat(runBlocking { container.petRepository.getById(cat) }?.name).isEqualTo("Pepper")
+        }) { AppNav() }
+    }
+
+    /** Picks the scoop up out of the tray and returns what the phone was asked to do, or null. */
+    private fun feltPickingUp(): Int? {
+        val scoop = nodes().single { it.config.label == "Scoop" }
+        val at = scoop.boundsInRoot.center.let { ArtPoint((it.x / artScale).toInt(), (it.y / artScale).toInt()) }
+        tap(at)
+
+        fun views(view: View): List<View> = listOf(view) + ((view as? ViewGroup)?.children?.flatMap(::views)?.toList() ?: emptyList())
+        return views(activity.window.decorView).map { shadowOf(it).lastHapticFeedbackPerformed() }.singleOrNull { it != -1 }
+    }
+
+    @Test fun `the phone vibrates unless that is switched off`() {
+        render("journey_vibration", afterStart = {
+            waitFor("tray") { sees("Scoop") && sees("Biscuit") }
+            idle(500)
+            assertThat(feltPickingUp()).isEqualTo(HapticFeedbackConstants.LONG_PRESS)
+        }) { AppNav() }
+        try {
+            render("journey_no_vibration", afterStart = {
+                waitFor("settings button") { sees("Settings") && sees("Biscuit") }
+                click("Settings")
+                waitFor("switch") { sees("Vibration") }
+                click("Vibration")
+                waitFor("saved setting") { runBlocking { !container.settings.vibrationOn.first() } }
+                click("Back")
+                waitFor("tray") { sees("Scoop") && sees("Biscuit") }
+                idle(500)
+                assertThat(feltPickingUp()).isNull()
+            }) { AppNav() }
+        } finally {
+            // All tests in a process share one store.
+            runBlocking { container.settings.setVibrationOn(true) }
+        }
     }
 
     @Test fun `a cat that catches a fish comes home less hungry`() {

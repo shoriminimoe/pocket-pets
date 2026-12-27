@@ -32,6 +32,20 @@ class SettingsDataStoreTest {
             }
         }
 
+    @Test fun `vibration is on until switched off, and stays off`() =
+        runTest {
+            val store = SettingsDataStore(context)
+            assertThat(store.vibrationOn.first()).isTrue()
+            try {
+                store.setVibrationOn(false)
+                assertThat(SettingsDataStore(context).vibrationOn.first()).isFalse()
+                assertThat(store.soundsOn.first()).isTrue()
+            } finally {
+                // All tests in a process share one store.
+                store.setVibrationOn(true)
+            }
+        }
+
     @Test fun `a damaged settings file goes back to the defaults`() =
         runTest {
             val file = folder.newFile("damaged.preferences_pb").apply { writeText("not a settings file") }

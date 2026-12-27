@@ -18,9 +18,13 @@ class SettingsViewModel(
     private val _soundsOn = MutableStateFlow<Boolean?>(null)
     val soundsOn: StateFlow<Boolean?> = _soundsOn
 
+    private val _vibrationOn = MutableStateFlow<Boolean?>(null)
+    val vibrationOn: StateFlow<Boolean?> = _vibrationOn
+
     init {
         viewModelScope.launch {
             _soundsOn.value = store.soundsOn.first()
+            _vibrationOn.value = store.vibrationOn.first()
             _settings.value = store.notificationSettings.first()
         }
     }
@@ -33,5 +37,10 @@ class SettingsViewModel(
     fun setSoundsOn(on: Boolean) {
         _soundsOn.value = on
         viewModelScope.launch { store.setSoundsOn(on) }
+    }
+
+    fun setVibrationOn(on: Boolean) {
+        _vibrationOn.value = on
+        viewModelScope.launch { store.setVibrationOn(on) }
     }
 }

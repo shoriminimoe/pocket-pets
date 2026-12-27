@@ -66,6 +66,49 @@ class PetRepositoryTest {
             }
         }
 
+    @Test fun `renaming a pet changes its name and nothing else`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Calico)
+            val current = repo.adopt("Marmalade", Species.CAT, Coat.Ginger)
+            clock.advanceBy(2L * 3_600_000)
+            repo.runDecayTick(id)
+            val before = repo.getById(id)!!
+            repo.rename(id, "  Miso ")
+            assertThat(repo.getById(id)).isEqualTo(before.copy(name = "Miso"))
+            assertThat(repo.getById(current)?.name).isEqualTo("Marmalade")
+            assertThat(repo.observeActive().first()?.id).isEqualTo(current)
+        }
+
+    @Test fun `a pet keeps its new name when it is looked after`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
+            repo.rename(id, "Miso")
+            repo.feed(id)
+            assertThat(repo.getById(id)?.name).isEqualTo("Miso")
+        }
+
+    @Test fun `a pet can't lose its name`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
+            repo.rename(id, "Miso")
+            for (name in listOf("", "  ", "x".repeat(21))) repo.rename(id, name)
+            assertThat(repo.getById(id)?.name).isEqualTo("Miso")
+        }
+
+    @Test fun `what a pet found is under its new name`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
+            repo.walk(WalkResult(id, searches = 1, find = Find.Marble, eaten = 0))
+            repo.rename(id, "Miso")
+            assertThat(
+                CollectionRepository(db, clock)
+                    .observe()
+                    .first()
+                    .single()
+                    .finder,
+            ).isEqualTo("Miso")
+        }
+
     @Test fun `feed bumps hunger and sets lastFedAt`() =
         runTest {
             val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)

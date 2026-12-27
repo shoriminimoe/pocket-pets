@@ -253,6 +253,7 @@ fun PetScreen(
 
         Hud(state, frame, onOpenSettings, onOpenSelector)
 
+        val haptics = LocalHapticFeedback.current
         if (pet != null) {
             DraggableTray(
                 layout = layout,
@@ -261,6 +262,8 @@ fun PetScreen(
                 poops = poops,
                 controller = dragController,
                 onDrop = { target ->
+                    // Lighter than picking it up. Yarn on the floor hasn't done anything yet.
+                    if (target !is DropTarget.Floor) haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                     when (target) {
                         DropTarget.Bowl -> {
                             vm.onFoodDroppedOnBowl()

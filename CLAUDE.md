@@ -69,6 +69,10 @@ A pet has one `Coat` for life, picked from a litter of three on the adoption scr
 - `LitterBox` places the kittens by their heads, because the tail makes a sitting kitten wider on one side.
 - `Coat`s are saved by name, so don't rename one.
 
+### Names
+
+`PetName.isValid` is the rule wherever a name is typed (`NameField`). `PetRepo.rename` writes only the name, and stat writes (`PetCareUpdate`) never do, so neither can undo the other. Always look a name up by pet id, as the cabinet does for who found something, so that a new name shows everywhere.
+
 ### Talking and eating
 
 - Everything the cat says goes through `PetViewModel.say`, which never repeats the last line. `occasionFor` picks what a tapped cat talks about: being woken, a meal or brushing in the last 2 minutes, 8 hours without care, or else its mood.
@@ -80,6 +84,10 @@ A pet has one `Coat` for life, picked from a litter of three on the adoption scr
 `PetViewModel.sounds` merges three sources: changes in the cat (`SoundCues.between`), bites while it eats, and `actionSounds` for what the player does. A sound that nobody is listening to is dropped, never played late. Buttons click through `LocalClickSound`: use the widgets in `PixelWidgets.kt`, or wrap the action in `clicking`.
 
 `ParkViewModel.sounds` merges changes in the walk (`ParkSounds.between`) with a bird or a cricket every 10 to 25 seconds. The splash and the wet cat's shake are timed by `Fishing.sinceSwipe`, so they stay in step with the drawing.
+
+### Vibration
+
+Vibrate through `LocalHapticFeedback`: `AppNav` provides `GameHaptics` there, which knows the switch in Settings. `LongPress` is for picking up and catching, the lighter `ContextClick` for a care action that worked. The newer types, like `Confirm`, do nothing on older phones. A bottom sheet or dialog has a window of its own and brings its own `LocalHapticFeedback`: pass ours in if something there has to vibrate.
 
 ### The mouse on a string
 

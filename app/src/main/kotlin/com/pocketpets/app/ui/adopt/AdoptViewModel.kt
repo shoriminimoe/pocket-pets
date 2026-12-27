@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.pocketpets.app.data.repo.PetRepo
 import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.Litters
+import com.pocketpets.app.domain.PetName
 import com.pocketpets.app.domain.Species
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,7 +20,7 @@ data class AdoptState(
     val litter: List<Coat>,
     val picked: Coat? = null,
 ) {
-    val canSubmit get() = picked != null && name.trim().length in 1..20
+    val canSubmit get() = picked != null && PetName.isValid(name)
 }
 
 class AdoptViewModel(

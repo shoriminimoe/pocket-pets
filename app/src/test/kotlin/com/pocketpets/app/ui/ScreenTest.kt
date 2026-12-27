@@ -160,6 +160,11 @@ abstract class ScreenTest {
             return 1
         }
 
+        override suspend fun rename(
+            id: Long,
+            name: String,
+        ) = Unit
+
         override suspend fun setActive(id: Long) = Unit
 
         override suspend fun feed(id: Long) = Unit
@@ -305,9 +310,10 @@ abstract class ScreenTest {
 
     protected fun semantics(): List<SemanticsConfiguration> = nodes().map { it.config }
 
-    protected fun nodes(): List<SemanticsNode> {
+    /** Everything on the screen, or in the window of [decor]. */
+    protected fun nodes(decor: View = activity.window.decorView): List<SemanticsNode> {
         fun roots(view: View): List<View> = listOf(view) + ((view as? ViewGroup)?.children?.flatMap(::roots)?.toList() ?: emptyList())
-        val root = roots(activity.window.decorView).filterIsInstance<RootForTest>().first()
+        val root = roots(decor).filterIsInstance<RootForTest>().first()
         // Otherwise that waits for the next touch.
         root.measureAndLayoutForTest()
         return root.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true)
