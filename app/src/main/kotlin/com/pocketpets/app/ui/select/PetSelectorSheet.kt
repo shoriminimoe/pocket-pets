@@ -17,6 +17,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
@@ -32,6 +35,7 @@ import com.pocketpets.app.ui.pet.CatAnimations
 import com.pocketpets.app.ui.pet.CatEffects
 import com.pocketpets.app.ui.pet.stageLabel
 import com.pocketpets.app.ui.pixel.PixelButton
+import com.pocketpets.app.ui.pixel.PixelIconButton
 import com.pocketpets.app.ui.pixel.PixelImage
 import com.pocketpets.app.ui.pixel.artDp
 import com.pocketpets.app.ui.pixel.clicking
@@ -57,7 +61,7 @@ fun PetSelectorSheet(
         shape = RectangleShape,
         containerColor = Cream,
     ) {
-        PetList(
+        PetSheet(
             pets = pets,
             stageOf = vm::stageOf,
             ageInDays = vm::ageInDays,
@@ -66,6 +70,36 @@ fun PetSelectorSheet(
                 onSelect()
             },
             onAdopt = onAdopt,
+            onRename = { pet, name -> vm.rename(pet.id, name) },
+        )
+    }
+}
+
+/** The list of pets, or the page to rename one of them. */
+@Composable
+internal fun PetSheet(
+    pets: List<Pet>,
+    stageOf: (Pet) -> GrowthStage,
+    ageInDays: (Pet) -> Int,
+    onSelect: (Pet) -> Unit,
+    onAdopt: () -> Unit,
+    onRename: (Pet, String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var renaming by rememberSaveable { mutableStateOf<Long?>(null) }
+    val pet = pets.firstOrNull { it.id == renaming }
+    if (pet == null) {
+        PetList(pets, stageOf, ageInDays, onSelect, onAdopt, onRename = { renaming = it.id }, modifier)
+    } else {
+        RenamePet(
+            pet,
+            stageOf(pet),
+            onSave = {
+                onRename(pet, it)
+                renaming = null
+            },
+            onCancel = { renaming = null },
+            modifier,
         )
     }
 }
@@ -77,6 +111,7 @@ internal fun PetList(
     ageInDays: (Pet) -> Int,
     onSelect: (Pet) -> Unit,
     onAdopt: () -> Unit,
+    onRename: (Pet) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -85,7 +120,7 @@ internal fun PetList(
     ) {
         Text("Your pets", style = MaterialTheme.typography.titleLarge)
         pets.forEach { pet ->
-            PetRow(pet, stageOf(pet), ageInDays(pet), onClick = { onSelect(pet) })
+            PetRow(pet, stageOf(pet), ageInDays(pet), onClick = { onSelect(pet) }, onRename = { onRename(pet) })
         }
         PixelButton("Adopt new pet", onClick = onAdopt, modifier = Modifier.fillMaxWidth())
     }
@@ -97,6 +132,7 @@ private fun PetRow(
     stage: GrowthStage,
     days: Int,
     onClick: () -> Unit,
+    onRename: () -> Unit,
 ) {
     Row(
         modifier =
@@ -110,20 +146,27 @@ private fun PetRow(
     ) {
         Portrait(stage, pet.coat)
         Column(Modifier.weight(1f)) {
-            Text(pet.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                "${stageLabel(stage)} ${pet.coat.label} ${pet.species.name.lowercase()} · ${ageLabel(days)}",
-                style = MaterialTheme.typography.labelLarge,
-                color = InkSoft,
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    pet.name,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (pet.isActive) PixelImage(R.drawable.ic_star, contentDescription = "Current pet")
+            }
+            val details = MaterialTheme.typography.labelLarge
+            Text("${stageLabel(stage)} ${pet.coat.label} ${pet.species.name.lowercase()}", style = details, color = InkSoft)
+            Text(ageLabel(days), style = details, color = InkSoft)
         }
-        if (pet.isActive) PixelImage(R.drawable.ic_star, contentDescription = "Current pet")
+        PixelIconButton(R.drawable.ic_pencil, contentDescription = "Rename ${pet.name}", onClick = onRename)
     }
 }
 
 /** Head-and-ears crop of the pet's idle animation. */
 @Composable
-private fun Portrait(
+internal fun Portrait(
     stage: GrowthStage,
     coat: Coat,
 ) {

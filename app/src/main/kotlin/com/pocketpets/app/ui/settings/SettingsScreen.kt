@@ -39,10 +39,12 @@ fun SettingsScreen(
 ) {
     val s by vm.settings.collectAsState()
     val sounds by vm.soundsOn.collectAsState()
+    val vibration by vm.vibrationOn.collectAsState()
     Box(modifier.fillMaxSize()) {
         WallpaperBackground()
         val current = s ?: return@Box
         val soundsOn = sounds ?: return@Box
+        val vibrationOn = vibration ?: return@Box
         Column(
             modifier =
                 Modifier
@@ -60,8 +62,9 @@ fun SettingsScreen(
                 PixelIconButton(R.drawable.ic_back, contentDescription = "Back", onClick = onBack)
                 Text("Settings", style = MaterialTheme.typography.titleLarge)
             }
-            Section("Sound") {
+            Section("Sound and touch") {
                 PixelToggleRow("Sounds", soundsOn, vm::setSoundsOn)
+                PixelToggleRow("Vibration", vibrationOn, vm::setVibrationOn)
             }
             Section("Notifications") {
                 PixelToggleRow("All notifications", current.masterOn, { vm.update(current.copy(masterOn = it)) })

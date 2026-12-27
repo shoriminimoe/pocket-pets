@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,10 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pocketpets.app.R
@@ -37,12 +33,12 @@ import com.pocketpets.app.ui.pet.drawRoom
 import com.pocketpets.app.ui.pet.drawRoomLight
 import com.pocketpets.app.ui.pet.rememberAmbientFrame
 import com.pocketpets.app.ui.pet.rememberRoomArt
+import com.pocketpets.app.ui.pixel.NameField
 import com.pocketpets.app.ui.pixel.PixelButton
 import com.pocketpets.app.ui.pixel.artDp
 import com.pocketpets.app.ui.pixel.nineSlice
 import com.pocketpets.app.ui.pixel.rememberPixelScale
 import com.pocketpets.app.ui.theme.InkSoft
-import com.pocketpets.app.ui.theme.Rose
 
 @Composable
 fun AdoptPetScreen(
@@ -93,31 +89,6 @@ fun AdoptPetScreen(
             }
         }
     }
-}
-
-@Composable
-private fun NameField(
-    name: String,
-    onNameChange: (String) -> Unit,
-) {
-    val style = MaterialTheme.typography.titleMedium
-    BasicTextField(
-        value = name,
-        onValueChange = onNameChange,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Name, 1 to 20 characters" },
-        singleLine = true,
-        textStyle = style.copy(textAlign = TextAlign.Center),
-        cursorBrush = SolidColor(Rose),
-        decorationBox = { field ->
-            Box(
-                Modifier.nineSlice(R.drawable.ui_card).padding(horizontal = 16.dp, vertical = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (name.isEmpty()) Text("Name (1–20 characters)", color = InkSoft.copy(alpha = 0.7f))
-                field()
-            }
-        },
-    )
 }
 
 @Composable

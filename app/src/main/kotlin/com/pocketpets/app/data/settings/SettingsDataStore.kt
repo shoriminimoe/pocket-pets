@@ -40,6 +40,7 @@ class SettingsDataStore internal constructor(
         val QUIET_START = intPreferencesKey("quiet_start_hour")
         val QUIET_END = intPreferencesKey("quiet_end_hour")
         val SOUNDS = booleanPreferencesKey("sounds_on")
+        val VIBRATION = booleanPreferencesKey("vibration_on")
 
         fun notifyFlag(
             petId: Long,
@@ -74,6 +75,12 @@ class SettingsDataStore internal constructor(
 
     suspend fun setSoundsOn(on: Boolean) {
         store.edit { it[Keys.SOUNDS] = on }
+    }
+
+    val vibrationOn: Flow<Boolean> = store.data.map { it[Keys.VIBRATION] ?: true }
+
+    suspend fun setVibrationOn(on: Boolean) {
+        store.edit { it[Keys.VIBRATION] = on }
     }
 
     suspend fun isNotifyFlagSet(

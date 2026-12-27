@@ -171,10 +171,10 @@ class CoatRenderTest : ScreenTest() {
             val lines = semantics().flatMap { it.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text }
             assertThat(
                 lines,
-            ).containsAtLeast("Adult ginger cat · 30 days old", "Adult grey tabby cat · 30 days old", "Adult Siamese cat · 30 days old")
+            ).containsAtLeast("Adult ginger cat", "Adult grey tabby cat", "Adult Siamese cat")
         }
         render("coat_list", afterStart = check, check = { picture = it }) {
-            PetList(pets, { GrowthStage.ADULT }, { 30 }, onSelect = {}, onAdopt = {})
+            PetList(pets, { GrowthStage.ADULT }, { 30 }, onSelect = {}, onAdopt = {}, onRename = {})
         }
         for (coat in Coat.entries - Coat.Ginger) {
             val colour = marker(catSheet(GrowthStage.ADULT, coat), catSheet(GrowthStage.ADULT, Coat.Ginger))

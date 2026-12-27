@@ -21,7 +21,10 @@ import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -306,18 +309,22 @@ class ScreenRenderTest : ScreenTest() {
     /** Runs the pet screen in an app that [test] can leave and come back to. */
     private fun inApp(
         sounds: SoundPlayer = SoundPlayer.Silent,
+        pet: Pet = pet(days = 30),
+        haptics: HapticFeedback = NoHaptics,
         test: (PetViewModel, ActivityController<ComponentActivity>) -> Unit,
     ) {
         val main = Handler(Looper.getMainLooper()).asCoroutineDispatcher()
         val job = SupervisorJob()
         val recomposer = Recomposer(job + main + LooperFrameClock)
         CoroutineScope(job + main + LooperFrameClock).launch { recomposer.runRecomposeAndApplyChanges() }
-        val vm = PetViewModel(FakeRepo(pet(days = 30)), looperClock, TimeZone.UTC, CatSpeech, Random(4), CoroutineScope(job + main))
+        val vm = PetViewModel(FakeRepo(pet), looperClock, TimeZone.UTC, CatSpeech, Random(4), CoroutineScope(job + main))
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         activity = controller.get()
         try {
             controller.get().setContent(recomposer) {
-                PocketPetsTheme { PetScreen(vm, onOpenSettings = {}, onOpenSelector = {}, sounds = sounds) }
+                CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                    PocketPetsTheme { PetScreen(vm, onOpenSettings = {}, onOpenSelector = {}, sounds = sounds) }
+                }
             }
             idle(400)
             test(vm, controller)
@@ -396,7 +403,14 @@ class ScreenRenderTest : ScreenTest() {
         val pets = listOf(pet(0), pet(5, id = 2, name = "Marmalade"), pet(40, id = 3, name = "Sir Pounce"))
         val stages = GrowthStage.entries
         render("pet_list") {
-            PetList(pets, { stages[pets.indexOf(it)] }, { listOf(0, 5, 40)[pets.indexOf(it)] }, onSelect = {}, onAdopt = {})
+            PetList(
+                pets,
+                { stages[pets.indexOf(it)] },
+                { listOf(0, 5, 40)[pets.indexOf(it)] },
+                onSelect = {},
+                onAdopt = {},
+                onRename = {},
+            )
         }
     }
 
@@ -631,7 +645,7 @@ class ScreenRenderTest : ScreenTest() {
         val used = mutableListOf<String>()
         val useAll = {
             val actions = semantics().mapNotNull { it.getOrNull(SemanticsActions.OnClick)?.action }
-            assertThat(actions).hasSize(6)
+            assertThat(actions).hasSize(8)
             actions.forEach { it() }
         }
         render("clicks", afterStart = useAll) {
@@ -641,12 +655,19 @@ class ScreenRenderTest : ScreenTest() {
                     PixelIconButton(R.drawable.ic_back, "Icon", onClick = { used += "icon" })
                     PixelToggleRow("Switch", checked = true, onCheckedChange = { used += "switch" })
                     val pets = listOf(pet(0), pet(5, id = 2, name = "Marmalade"))
-                    PetList(pets, { GrowthStage.BABY }, { 1 }, onSelect = { used += it.name }, onAdopt = { used += "adopt" })
+                    PetList(
+                        pets,
+                        { GrowthStage.BABY },
+                        { 1 },
+                        onSelect = { used += it.name },
+                        onAdopt = { used += "adopt" },
+                        onRename = { used += "rename ${it.name}" },
+                    )
                 }
             }
         }
-        assertThat(used).containsExactly("button", "icon", "switch", "Biscuit", "Marmalade", "adopt")
-        assertThat(clicks).isEqualTo(6)
+        assertThat(used).containsExactly("button", "icon", "switch", "Biscuit", "rename Biscuit", "Marmalade", "rename Marmalade", "adopt")
+        assertThat(clicks).isEqualTo(8)
     }
 
     @Test
@@ -665,6 +686,62 @@ class ScreenRenderTest : ScreenTest() {
         }
     }
 
+    /** What is felt while [from] the tray, an item is carried to a spot in the room. */
+    private fun feltCarrying(
+        from: Int,
+        pet: Pet = pet(days = 30),
+        to: (PetViewModel) -> ArtPoint,
+    ): List<HapticFeedbackType> {
+        val felt = mutableListOf<HapticFeedbackType>()
+        val haptics =
+            object : HapticFeedback {
+                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                    felt += hapticFeedbackType
+                }
+            }
+        inApp(pet = pet, haptics = haptics) { vm, _ ->
+            val spot = to(vm)
+            drag(traySlot(from), underPreview(spot.x, spot.y))
+            idle(200)
+        }
+        return felt
+    }
+
+    private val pickedUp = HapticFeedbackType.LongPress
+    private val done = HapticFeedbackType.ContextClick
+
+    private fun bowl() = phone(GrowthStage.ADULT).defaultBowl.let { ArtPoint(it.x + 16, it.y + 10) }
+
+    @Test
+    fun `food landing in the bowl is felt`() {
+        assertThat(feltCarrying(from = 0) { bowl() }).containsExactly(pickedUp, done).inOrder()
+    }
+
+    @Test
+    fun `scooping up a mess is felt`() {
+        val messy = pet(days = 30, poops = 1)
+        val poop = phone(GrowthStage.ADULT).poopTarget(phone(GrowthStage.ADULT).poopSpots(messy.id).first())
+        val middle = phone(GrowthStage.ADULT).art(Position((poop.left + poop.right) / 2, (poop.top + poop.bottom) / 2))
+        assertThat(feltCarrying(from = 1, pet = messy) { middle }).containsExactly(pickedUp, done).inOrder()
+    }
+
+    @Test
+    fun `the brush reaching the cat is felt`() {
+        val felt =
+            feltCarrying(from = 3) { vm ->
+                val cat = phone(GrowthStage.ADULT).art(vm.behaviorFlow.value.position)
+                ArtPoint(cat.x + 32, cat.y + 40)
+            }
+        assertThat(felt).containsExactly(pickedUp, done).inOrder()
+    }
+
+    @Test
+    fun `a tool that does nothing isn't felt, and neither is the yarn`() {
+        val nowhere = ArtPoint(90, 90)
+        for (item in listOf(0, 1, 3)) assertThat(feltCarrying(item) { nowhere }).containsExactly(pickedUp)
+        assertThat(feltCarrying(from = 2) { ArtPoint(100, 330) }).containsExactly(pickedUp)
+    }
+
     private fun sniffAt(
         name: String,
         days: Int,
@@ -681,4 +758,8 @@ class ScreenRenderTest : ScreenTest() {
 
     @Test
     fun `an adult sniffs at its bowl`() = sniffAt("sniff_adult", 30, GrowthStage.ADULT)
+}
+
+private object NoHaptics : HapticFeedback {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
 }
