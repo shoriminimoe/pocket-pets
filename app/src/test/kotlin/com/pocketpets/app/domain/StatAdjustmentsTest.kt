@@ -1,6 +1,7 @@
 package com.pocketpets.app.domain
 
 import com.google.common.truth.Truth.assertThat
+import com.pocketpets.app.domain.Coat
 import org.junit.Test
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
@@ -15,6 +16,7 @@ class StatAdjustmentsTest {
         id = 1,
         name = "Whiskers",
         species = Species.CAT,
+        coat = Coat.Ginger,
         bornAt = t0,
         stats = PetStats(level, level, level, level),
         lastTickAt = t0,

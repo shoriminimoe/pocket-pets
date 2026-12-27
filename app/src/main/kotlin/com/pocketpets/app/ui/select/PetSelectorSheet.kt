@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.pocketpets.app.R
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.ui.pet.CatAnimations
@@ -107,11 +108,11 @@ private fun PetRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Portrait(stage)
+        Portrait(stage, pet.coat)
         Column(Modifier.weight(1f)) {
             Text(pet.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                "${stageLabel(stage)} ${pet.species.name.lowercase()} · ${ageLabel(days)}",
+                "${stageLabel(stage)} ${pet.coat.label} ${pet.species.name.lowercase()} · ${ageLabel(days)}",
                 style = MaterialTheme.typography.labelLarge,
                 color = InkSoft,
             )
@@ -122,9 +123,12 @@ private fun PetRow(
 
 /** Head-and-ears crop of the pet's idle animation. */
 @Composable
-private fun Portrait(stage: GrowthStage) {
+private fun Portrait(
+    stage: GrowthStage,
+    coat: Coat,
+) {
     AnimatedSprite(
-        CatAnimations.forStage(stage).sit,
+        CatAnimations.forStage(stage, coat).sit,
         rememberPixelScale(),
         modifier = Modifier.size(artDp(PORTRAIT)),
         cropOffset = IntOffset(16, CatEffects.headTop(stage) - 2),

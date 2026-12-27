@@ -1,5 +1,6 @@
 package com.pocketpets.app.ui
 
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.TimeOfDay
 import com.pocketpets.app.domain.behavior.Position
@@ -45,8 +46,9 @@ class ParkRenderTest : ScreenTest() {
         signs: Set<Spot> = emptySet(),
         layout: ParkLayout = ParkLayout(180, 400, 6 / 2.625f),
         scale: Int = 6,
+        coat: Coat = Coat.Ginger,
     ) = render(name) {
-        ParkScene(layout, walk, stage, time, layout.viewFor(walk.at), signs, rememberAmbientFrame(), scale)
+        ParkScene(layout, walk, stage, coat, time, layout.viewFor(walk.at), signs, rememberAmbientFrame(), scale)
     }
 
     @Test fun `the park at every time of day`() {

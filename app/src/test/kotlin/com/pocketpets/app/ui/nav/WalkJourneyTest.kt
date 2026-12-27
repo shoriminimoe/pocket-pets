@@ -1,16 +1,19 @@
 package com.pocketpets.app.ui.nav
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.pocketpets.app.LocalDeepLinkPetId
 import com.pocketpets.app.PocketPetsApp
 import com.pocketpets.app.data.db.CarriedFindEntity
 import com.pocketpets.app.di.AppContainer
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.Species
 import com.pocketpets.app.domain.park.Find
 import com.pocketpets.app.domain.speech.CatSpeech
@@ -35,7 +38,7 @@ class WalkJourneyTest : ScreenTest() {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         container = AppContainer(ApplicationProvider.getApplicationContext(), looperClock)
         ApplicationProvider.getApplicationContext<PocketPetsApp>().container = container
-        cat = runBlocking { container.petRepository.adopt("Biscuit", Species.CAT) }
+        cat = runBlocking { container.petRepository.adopt("Biscuit", Species.CAT, Coat.Ginger) }
     }
 
     @After fun stopApp() {
@@ -151,7 +154,7 @@ class WalkJourneyTest : ScreenTest() {
     }
 
     @Test fun `a notification only picks the pet once, so another one can go for a walk`() {
-        val other = runBlocking { container.petRepository.adopt("Marmalade", Species.CAT) }
+        val other = runBlocking { container.petRepository.adopt("Marmalade", Species.CAT, Coat.Ginger) }
         render("journey_deep_link", afterStart = {
             waitFor("Biscuit") { sees("Biscuit") }
             runBlocking { container.petRepository.setActive(other) }
@@ -169,7 +172,7 @@ class WalkJourneyTest : ScreenTest() {
     }
 
     @Test fun `a pet that was switched to during a walk doesn't claim the find`() {
-        val other = runBlocking { container.petRepository.adopt("Marmalade", Species.CAT) }
+        val other = runBlocking { container.petRepository.adopt("Marmalade", Species.CAT, Coat.Ginger) }
         runBlocking { container.petRepository.setActive(cat) }
         val claims = (CatSpeech.on(Occasion.BroughtHome) + CatSpeech.on(Occasion.BroughtRare)).map { it.animal }
         render("journey_switched", afterStart = {
@@ -187,6 +190,24 @@ class WalkJourneyTest : ScreenTest() {
                 assertThat(claims.filter(::sees)).isEmpty()
             }
             assertThat(finds().single().finder).isEqualTo("Biscuit")
+        }) { AppNav() }
+    }
+
+    @Test fun `the kitten that is adopted walks into the room in its own coat`() {
+        runBlocking(Dispatchers.IO) { container.database.clearAllTables() }
+        render("journey_adopt", afterStart = {
+            waitFor("litter") { sees("Adopt a Pet") }
+            repeat(2) { click("Meet another litter") }
+            val kitten = semantics().last { it.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
+            val coat = Coat.entries.single { "${it.label} kitten".equals(kitten.label, ignoreCase = true) }
+            click(kitten.label!!)
+            val field = semantics().single { it.getOrNull(SemanticsActions.SetText) != null }
+            field[SemanticsActions.SetText].action!!(AnnotatedString("Pepper"))
+            idle(100)
+            click("Adopt")
+            waitFor("living room") { sees("Pepper") && sees("Lead") }
+            val pets = runBlocking { container.petRepository.observeAll().first() }
+            assertThat(pets.map { it.name to it.coat }).containsExactly("Pepper" to coat)
         }) { AppNav() }
     }
 

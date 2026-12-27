@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CarriedFindEntity::class,
         SurpriseEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -77,7 +77,15 @@ abstract class AppDatabase : RoomDatabase() {
                 }
             }
 
+        /** Every cat was ginger. */
+        private val MIGRATION_4_5 =
+            object : Migration(4, 5) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE pets ADD COLUMN coat TEXT NOT NULL DEFAULT 'Ginger'")
+                }
+            }
+
         /** One for every version. If one is missing, the app starts over with an empty database: every pet is gone. */
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
     }
 }

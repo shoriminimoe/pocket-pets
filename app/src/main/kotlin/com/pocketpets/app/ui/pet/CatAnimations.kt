@@ -1,6 +1,7 @@
 package com.pocketpets.app.ui.pet
 
 import com.pocketpets.app.R
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.behavior.CatBehaviorRules
@@ -94,16 +95,13 @@ class CatAnimationSet internal constructor(
 
 /** Picks the cat's animation from its stage, behaviour and mood. */
 object CatAnimations {
-    private val baby = CatAnimationSet(R.drawable.cat_baby)
-    private val juvenile = CatAnimationSet(R.drawable.cat_juvenile)
-    private val adult = CatAnimationSet(R.drawable.cat_adult)
+    private val sets =
+        Coat.entries.associateWith { coat -> GrowthStage.entries.associateWith { CatAnimationSet(catSheet(it, coat)) } }
 
-    fun forStage(stage: GrowthStage): CatAnimationSet =
-        when (stage) {
-            GrowthStage.BABY -> baby
-            GrowthStage.JUVENILE -> juvenile
-            GrowthStage.ADULT -> adult
-        }
+    fun forStage(
+        stage: GrowthStage,
+        coat: Coat,
+    ): CatAnimationSet = sets.getValue(coat).getValue(stage)
 
     /**
      * [loved] is true for a moment after the user pets the cat. [facing] picks the
@@ -114,13 +112,14 @@ object CatAnimations {
     fun forState(
         state: CatState,
         stage: GrowthStage,
+        coat: Coat,
         mood: Mood = Mood.IDLE,
         loved: Boolean = false,
         facing: Direction = Direction.SOUTH,
         moving: Boolean = false,
         trotting: Boolean = false,
     ): SpriteAnimation {
-        val set = forStage(stage)
+        val set = forStage(stage, coat)
         return when (state) {
             CatState.Walking -> {
                 if (trotting) set.trot else set.walk

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pocketpets.app.data.repo.CollectionRepo
 import com.pocketpets.app.data.repo.PetRepo
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.TimeOfDay
@@ -50,7 +51,9 @@ data class ParkUiState(
     val walk: Walk? = null,
     val signs: Set<Spot> = emptySet(),
     val phrase: Phrase? = null,
-)
+) {
+    val coat: Coat get() = pet?.coat ?: Coat.Ginger
+}
 
 /** One walk with one pet, from the gate and back. */
 class ParkViewModel(

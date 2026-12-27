@@ -3,6 +3,7 @@ package com.pocketpets.app.data.db
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.Species
 import com.pocketpets.app.testing.update
 import kotlinx.coroutines.flow.first
@@ -39,6 +40,7 @@ class PetDaoTest {
     ) = PetEntity(
         name = name,
         species = Species.CAT,
+        coat = Coat.Ginger,
         bornAt = Instant.parse("2026-01-01T00:00:00Z"),
         hunger = 100f,
         cleanliness = 100f,

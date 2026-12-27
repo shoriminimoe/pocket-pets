@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.pocketpets.app.R
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.TimeOfDay
 import com.pocketpets.app.domain.park.Find
@@ -66,6 +67,7 @@ fun ParkScene(
     layout: ParkLayout,
     walk: Walk,
     stage: GrowthStage,
+    coat: Coat,
     time: TimeOfDay,
     view: Int,
     signs: Set<Spot>,
@@ -91,7 +93,7 @@ fun ParkScene(
     val butterfly = rememberArt(R.drawable.fx_butterfly)
     val paw = rememberArt(R.drawable.ic_paw_used)
 
-    val animation = animationFor(walk, stage)
+    val animation = animationFor(walk, stage, coat)
     val isWalking = animation.row == 0
     val catSheet = rememberArt(animation.sheet.resId)
     val catFrame = rememberSpriteFrame(animation)
@@ -252,8 +254,9 @@ private fun DrawScope.drawTwinkles(
 private fun animationFor(
     walk: Walk,
     stage: GrowthStage,
+    coat: Coat,
 ): SpriteAnimation {
-    val set = CatAnimations.forStage(stage)
+    val set = CatAnimations.forStage(stage, coat)
     return when (walk.state) {
         WalkState.Trotting -> set.walk
         WalkState.GoingHome -> set.trot

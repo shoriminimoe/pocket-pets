@@ -124,7 +124,7 @@ fun ParkScreen(
             if (needsTheView) animate(look.toFloat(), 0f, animationSpec = tween(LOOK_BACK_MS)) { value, _ -> look = value.roundToInt() }
         }
         val view = layout.viewFor(walk.at, look)
-        ParkScene(layout, walk, state.stage, state.timeOfDay, view, state.signs, rememberAmbientFrame(), scale)
+        ParkScene(layout, walk, state.stage, state.coat, state.timeOfDay, view, state.signs, rememberAmbientFrame(), scale)
 
         val isChoosing = walk.state == WalkState.Choosing
         if (walk.state == WalkState.Fishing) {

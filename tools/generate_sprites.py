@@ -732,25 +732,31 @@ def poop():
     s.save("poop")
 
 
-def adoption_box():
-    back = Canvas(68, 46)
-    back.fill(back.poly([(8, 12), (60, 12), (60, 26), (8, 26)]), [BROWN[2]])
-    back.rect(8, 12, 52, 2, BROWN[1])
+def adoption_box(name, w):
+    """Room for three kittens, whose heads look out over the front. See LitterBox.kt."""
+    back = Canvas(w, 46)
+    back.rect(8, 12, w - 16, 14, BROWN[2])
+    back.rect(8, 12, w - 16, 2, BROWN[1])
     back.outline()
-    back.save("box_back")
-    c = Canvas(68, 46)
-    c.rect(6, 18, 56, 26, BROWN[4])
-    c.rect(6, 18, 56, 1, BROWN[5])
-    c.rect(56, 19, 6, 25, BROWN[3])
-    c.rect(6, 41, 56, 3, BROWN[3])
+    back.save(f"{name}_back")
+    c = Canvas(w, 46)
+    c.rect(6, 18, w - 12, 26, BROWN[4])
+    c.rect(6, 18, w - 12, 1, BROWN[5])
+    c.rect(w - 12, 19, 6, 25, BROWN[3])
+    c.rect(6, 41, w - 12, 3, BROWN[3])
     c.fill(c.poly([(6, 18), (1, 25), (1, 29), (6, 23)]), [BROWN[5]], line=OUTLINE)
-    c.fill(c.poly([(62, 18), (67, 25), (67, 29), (62, 23)]), [BROWN[3]], line=OUTLINE)
-    for x, y in ((10, 38), (12, 38), (48, 22), (50, 22), (52, 22)):
+    c.fill(c.poly([(w - 6, 18), (w - 1, 25), (w - 1, 29), (w - 6, 23)]), [BROWN[3]], line=OUTLINE)
+    for x, y in ((10, 38), (12, 38), (w - 20, 22), (w - 18, 22), (w - 16, 22)):
         c.dot(x, y, BROWN[3])
     # A big heart where the shipping label would go
-    c.stamp(28, 24, [".rr...rr.", "rPPr.rppr", "rPppppppr", "rpppppprr", ".rpppprr.", "..rpprr..", "...rrr...", "....r...."], KEY)
+    c.stamp(w // 2 - 4, 24, [".rr..rr.", "rPPrrppr", "rPpppppr", "rppppprr", ".rppprr.", "..rprr..", "...rr..."], KEY)
     c.outline()
-    c.save("box_front")
+    c.save(f"{name}_front")
+
+
+def adoption_boxes():
+    adoption_box("box", 108)
+    adoption_box("box_wide", 150)
 
 
 # -- UI ----------------------------------------------------------------------
@@ -800,6 +806,8 @@ def ui():
     flat_nine("ui_card_active", 12, GOLD[4], GOLD[5], GOLD[2], tall=2, line=GOLD[0])
     flat_nine("ui_button", 12, RED[2], RED[4], RED[1], tall=3)
     flat_nine("ui_button_pressed", 12, RED[1], RED[1], RED[1])
+    flat_nine("ui_button_quiet", 12, CREAM[2], CREAM[4], CREAM[1], tall=3)
+    flat_nine("ui_button_quiet_pressed", 12, CREAM[1], CREAM[1], CREAM[1])
     flat_nine("ui_button_off", 12, GREY[3], GREY[4], GREY[2], tall=3)
     flat_nine("ui_icon_button", 12, WOOD[3], WOOD[5], WOOD[1], tall=2)
     flat_nine("ui_bubble", 12, WHITE, WHITE, CREAM[1], tall=1)
@@ -952,7 +960,7 @@ def launcher():
 
 def main():
     for draw in (wall, floor, skies, curtains, window, plant, fallen_plant, tangled_curtain, gift, sock, cat_tree, wall_decor, lead, night_light, glow, rug, bed, bowls, food, scoop, toy, brush, mouse, poop,
-                 adoption_box, ui, icons, particles, launcher):  # fmt: skip
+                 adoption_boxes, ui, icons, particles, launcher):  # fmt: skip
         draw()
     print(f"Wrote sprites to {RES}")
 

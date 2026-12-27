@@ -6,6 +6,7 @@ data class Pet(
     val id: Long,
     val name: String,
     val species: Species,
+    val coat: Coat,
     val bornAt: Instant,
     val stats: PetStats,
     val lastTickAt: Instant,

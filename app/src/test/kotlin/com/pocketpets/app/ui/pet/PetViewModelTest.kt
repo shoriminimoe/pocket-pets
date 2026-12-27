@@ -3,6 +3,7 @@ package com.pocketpets.app.ui.pet
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import com.pocketpets.app.data.repo.PetRepo
+import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.Mood
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.PetStats
@@ -64,6 +65,7 @@ class PetViewModelTest {
         id = id,
         name = "Whiskers",
         species = Species.CAT,
+        coat = Coat.Ginger,
         bornAt = clock.now(),
         stats = PetStats(hunger, 80f, 80f, 80f),
         lastTickAt = clock.now(),
@@ -95,6 +97,7 @@ class PetViewModelTest {
         override suspend fun adopt(
             name: String,
             species: Species,
+            coat: Coat,
         ): Long = error("nyi")
 
         override suspend fun setActive(id: Long) {}
