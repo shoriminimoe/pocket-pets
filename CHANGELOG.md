@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.0](https://github.com/shoriminimoe/pocket-pets/compare/v0.10.0...v0.11.0) (2026-12-27)
+
+
+### Features
+
+* decide and save what the cat was up to while nobody was there ([798ee73](https://github.com/shoriminimoe/pocket-pets/commit/798ee73f575ff3ab41335c378587ac175d16b27d))
+* draw the cat in seven coats, and a box for three kittens ([050ddf2](https://github.com/shoriminimoe/pocket-pets/commit/050ddf2ecc3ba3df9d09803b2f76eacb8872e3da))
+* pick a kitten from a litter, and it keeps its own coat ([bd9b4d5](https://github.com/shoriminimoe/pocket-pets/commit/bd9b4d556f158b52ba3a283692b43034662f7d4c))
+* rename a pet, and feel it when looking after the cat works ([cae1832](https://github.com/shoriminimoe/pocket-pets/commit/cae1832c44dd7552fbc901c51ce1407577999a46))
+* show what the cat was up to, and sort it out with a tap ([189406a](https://github.com/shoriminimoe/pocket-pets/commit/189406a0bba49d5a9ae5cb1edc81490b1d3df529))
+* the cat has been up to something when you come back ([cffb022](https://github.com/shoriminimoe/pocket-pets/commit/cffb0225371d47213d4190dbc185985ae4dee964))
+
 ## [0.10.0](https://github.com/shoriminimoe/pocket-pets/compare/v0.9.1...v0.10.0) (2026-12-26)
 
 
