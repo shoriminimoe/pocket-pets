@@ -165,7 +165,7 @@ abstract class ScreenTest {
             name: String,
         ) = Unit
 
-        override suspend fun setActive(id: Long) = Unit
+        override suspend fun setActive(id: Long) = true
 
         override suspend fun feed(id: Long) = Unit
 

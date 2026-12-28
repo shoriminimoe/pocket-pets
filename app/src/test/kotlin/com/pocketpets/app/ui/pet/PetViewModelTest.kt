@@ -105,7 +105,7 @@ class PetViewModelTest {
             name: String,
         ) = error("nyi")
 
-        override suspend fun setActive(id: Long) {}
+        override suspend fun setActive(id: Long) = true
 
         override suspend fun feed(id: Long) {
             calls += "feed:$id"

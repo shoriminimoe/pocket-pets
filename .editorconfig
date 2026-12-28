@@ -16,7 +16,7 @@ ktlint_function_naming_ignore_when_annotated_with = Composable
 # CompositionLocals deliberately exposed by this app. New entries should be
 # justified — these are the only legitimate uses today. LocalClickSound is what
 # lets every button click without each screen having to pass a sound player down.
-compose_allowed_composition_locals = LocalDeepLinkPetId,LocalClickSound
+compose_allowed_composition_locals = LocalNotificationTap,LocalClickSound
 
 [*.{xml,yml,yaml,json,toml,md}]
 indent_size = 2

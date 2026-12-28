@@ -48,7 +48,8 @@ interface PetRepo {
         name: String,
     )
 
-    suspend fun setActive(id: Long)
+    /** Returns false, and leaves the current pet alone, if there is no such pet. */
+    suspend fun setActive(id: Long): Boolean
 
     suspend fun feed(id: Long)
 
@@ -169,7 +170,7 @@ class PetRepository(
         if (PetName.isValid(name)) petDao.rename(id, name.trim())
     }
 
-    override suspend fun setActive(id: Long) = petDao.setActiveExclusive(id)
+    override suspend fun setActive(id: Long): Boolean = petDao.setActiveExclusive(id)
 
     override suspend fun feed(id: Long) = mutate(id, "feed") { StatAdjustments.feed(it, clock.now()) }
 

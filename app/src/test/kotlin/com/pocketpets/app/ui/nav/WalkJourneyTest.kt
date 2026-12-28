@@ -14,7 +14,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.core.view.children
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
-import com.pocketpets.app.LocalDeepLinkPetId
+import com.pocketpets.app.LocalNotificationTap
+import com.pocketpets.app.NotificationTap
 import com.pocketpets.app.PocketPetsApp
 import com.pocketpets.app.data.db.CarriedFindEntity
 import com.pocketpets.app.di.AppContainer
@@ -36,76 +37,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowDialog
 import java.util.TimeZone
 
-/** The whole app, with a real database, from the lead to the shelf. */
-class WalkJourneyTest : ScreenTest() {
-    private val zone = TimeZone.getDefault()
-    private lateinit var container: AppContainer
-    private var cat = 0L
-
-    @Before fun startApp() {
-        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
-        container = AppContainer(ApplicationProvider.getApplicationContext(), looperClock)
-        ApplicationProvider.getApplicationContext<PocketPetsApp>().container = container
-        cat = runBlocking { container.petRepository.adopt("Biscuit", Species.CAT, Coat.Ginger) }
-    }
-
-    @After fun stopApp() {
-        container.database.close()
-        TimeZone.setDefault(zone)
-    }
-
-    private val SemanticsConfiguration.label
-        get() =
-            getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull()
-                ?: getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
-
-    private fun sees(label: String) = semantics().any { it.label?.startsWith(label) == true }
-
-    private fun click(label: String) {
-        val node = semantics().firstOrNull { it.label?.startsWith(label) == true && it.getOrNull(SemanticsActions.OnClick) != null }
-        checkNotNull(node?.getOrNull(SemanticsActions.OnClick)?.action) { "no $label among ${semantics().map { it.label }}" }.invoke()
-        idle(100)
-    }
-
-    /** The database has threads of its own, so give those some real time too. */
-    private fun waitFor(
-        what: String,
-        each: () -> Unit = {},
-        condition: () -> Boolean,
-    ) {
-        repeat(1_500) {
-            if (condition()) return
-            each()
-            idle(100)
-            Thread.sleep(2)
-        }
-        error("no $what among ${semantics().map { it.label }}")
-    }
-
-    private fun walkEvents() =
-        runBlocking(Dispatchers.IO) {
-            container.database.query("SELECT COUNT(*) FROM care_events WHERE kind = 'walk'", null).use {
-                it.moveToFirst()
-                it.getInt(0)
-            }
-        }
-
-    private fun finds() =
-        runBlocking {
-            container.database
-                .findDao()
-                .observe()
-                .first()
-        }
-
+/** From the lead to the shelf. */
+class WalkJourneyTest : JourneyTest() {
     private fun energy() = runBlocking { checkNotNull(container.petRepository.getById(cat)).stats.energy }
-
-    private fun goOut() {
-        waitFor("lead") { sees("Lead") }
-        idle(500)
-        click("Lead")
-        waitFor("park") { sees("6 searches left") }
-    }
 
     @Test fun `a first walk brings something home, once`() {
         val before = energy()
@@ -175,7 +109,7 @@ class WalkJourneyTest : ScreenTest() {
             idle(500)
             assertThat(sees("Marmalade")).isTrue()
         }) {
-            CompositionLocalProvider(LocalDeepLinkPetId provides cat) { AppNav() }
+            CompositionLocalProvider(LocalNotificationTap provides NotificationTap(cat, number = 1)) { AppNav() }
         }
     }
 
@@ -217,18 +151,6 @@ class WalkJourneyTest : ScreenTest() {
             val pets = runBlocking { container.petRepository.observeAll().first() }
             assertThat(pets.map { it.name to it.coat }).containsExactly("Pepper" to coat)
         }) { AppNav() }
-    }
-
-    /** The sheet is in a window of its own. */
-    private val sheet get() = ShadowDialog.getLatestDialog() as ComponentDialog
-
-    private fun inSheet() = nodes(checkNotNull(sheet.window).decorView).map { it.config }
-
-    private fun sheetShows(label: String) = ShadowDialog.getLatestDialog() != null && inSheet().any { it.label?.startsWith(label) == true }
-
-    private fun clickInSheet(label: String) {
-        inSheet().single { it.label == label && it.getOrNull(SemanticsActions.OnClick) != null }[SemanticsActions.OnClick].action!!()
-        idle(100)
     }
 
     @Test fun `a pet gets a new name from the list, and the room shows it`() {
