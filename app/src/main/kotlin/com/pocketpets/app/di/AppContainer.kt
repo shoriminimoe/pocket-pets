@@ -1,6 +1,7 @@
 package com.pocketpets.app.di
 
 import android.content.Context
+import android.util.Log
 import androidx.room.Room
 import com.pocketpets.app.data.db.AppDatabase
 import com.pocketpets.app.data.repo.CollectionRepo
@@ -25,13 +26,30 @@ class AppContainer(
     /** For what has to be finished even if the screen that started it is gone. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** Throws an [IllegalStateException] when it is first used if [canReadPets] is false. Never let Room wipe the file instead. */
     val database: AppDatabase by lazy {
         Room
             .databaseBuilder(appContext, AppDatabase::class.java, "pocket_pets.db")
             .addMigrations(*AppDatabase.MIGRATIONS)
-            .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
     }
+
+    private val opening by lazy {
+        appScope.async(Dispatchers.IO) {
+            try {
+                database.openHelper.writableDatabase.isOpen
+            } catch (e: IllegalStateException) {
+                Log.e("AppContainer", "This version of the app can't read the pets", e)
+                false
+            }
+        }
+    }
+
+    /**
+     * False if the file was written by a version of the app that this one can't follow: a newer one, or
+     * one without a migration. The pets are safe in it. Ask this before anything that needs the [database].
+     */
+    suspend fun canReadPets(): Boolean = opening.await()
 
     val petRepository: PetRepository by lazy {
         PetRepository(database, clock, TimeZone.currentSystemDefault())

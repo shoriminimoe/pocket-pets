@@ -208,7 +208,7 @@ class AppDatabaseMigrationTest {
             ).use { it.writableDatabase }
     }
 
-    /** Opens it like the app does, but without the fallback that would wipe it. Room compares every table with its entity. */
+    /** Opens it like the app does. Room compares every table with its entity. */
     private fun openNow(name: String) =
         Room
             .databaseBuilder(ctx, AppDatabase::class.java, name)
@@ -216,9 +216,20 @@ class AppDatabaseMigrationTest {
             .allowMainThreadQueries()
             .build()
 
+    /** The version that `AppDatabase` declares, as Room writes it into a new file. */
+    private fun currentVersion() =
+        Room.inMemoryDatabaseBuilder(ctx, AppDatabase::class.java).build().run {
+            openHelper.readableDatabase.version.also { close() }
+        }
+
+    @Test fun `there is a migration for every step up to the current version`() {
+        val steps = AppDatabase.MIGRATIONS.map { it.startVersion to it.endVersion }
+        assertThat(steps).containsExactlyElementsIn((1 until currentVersion()).map { it to it + 1 }).inOrder()
+    }
+
     @Test fun `an update from any older version keeps every pet`() =
         runTest {
-            for (version in 1..4) {
+            for (version in 1 until currentVersion()) {
                 val name = "from_$version.db"
                 oldFile(version, name)
                 val db = openNow(name)

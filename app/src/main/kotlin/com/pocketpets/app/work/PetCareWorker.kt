@@ -14,6 +14,7 @@ class PetCareWorker(
     private val repo: PetRepo,
     private val settings: SettingsDataStore,
     private val notifications: NotificationHelper,
+    private val canReadPets: suspend () -> Boolean,
 ) : CoroutineWorker(appContext, params) {
     constructor(appContext: Context, params: WorkerParameters) : this(
         appContext,
@@ -25,9 +26,12 @@ class PetCareWorker(
                 appContext,
                 (appContext.applicationContext as PocketPetsApp).container.settings,
             ),
+        canReadPets = (appContext.applicationContext as PocketPetsApp).container::canReadPets,
     )
 
     override suspend fun doWork(): Result {
+        // The app itself tells the player. There is nothing to do until it is updated.
+        if (!canReadPets()) return Result.success()
         val pets = repo.observeAll().first()
         val ns = settings.notificationSettings.first()
         for (pet in pets) {

@@ -62,6 +62,7 @@ class PetCareWorkerTest {
                                     repo = repo,
                                     settings = SettingsDataStore(appContext),
                                     notifications = NotificationHelper(appContext, SettingsDataStore(appContext), clock),
+                                    canReadPets = { true },
                                 )
                         },
                     ).build()

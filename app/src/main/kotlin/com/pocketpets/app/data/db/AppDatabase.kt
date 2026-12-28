@@ -85,7 +85,7 @@ abstract class AppDatabase : RoomDatabase() {
                 }
             }
 
-        /** One for every version. If one is missing, the app starts over with an empty database: every pet is gone. */
+        /** One for every version. If one is missing, nobody who updates from that version can reach their pets. */
         val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
     }
 }
