@@ -81,6 +81,12 @@ android {
     }
 }
 
+tasks.withType<Test>().configureEach {
+    // Only in CI, where nothing else needs the memory: each process takes about
+    // 2 GB. A third one made the tests slower on the four cores there.
+    if (providers.environmentVariable("CI").isPresent) maxParallelForks = 2
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
