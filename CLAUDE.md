@@ -12,7 +12,7 @@ Single-module Android (Kotlin 2.5 + Jetpack Compose), Gradle 9.6.0, JDK 17, AGP 
 | Run a single test class | `./gradlew :app:testDebugUnitTest --tests "com.pocketpets.app.domain.StatDecayTest"` |
 | Run one test method | `./gradlew :app:testDebugUnitTest --tests "com.pocketpets.app.domain.StatDecayTest.poop spawns 30 minutes after feeding when none scheduled"` |
 | Build debug APK | `./gradlew :app:assembleDebug` |
-| Build release APK with explicit versionCode | `./gradlew :app:assembleDebug -PreleaseVersionCode=20300` |
+| Build unsigned release APK with explicit versionCode | `./gradlew :app:assembleRelease -PreleaseVersionCode=20300` |
 | Lint (Kotlin style) | `./gradlew ktlintCheck` |
 | Auto-fix Kotlin style | `./gradlew ktlintFormat` |
 | Android Lint | `./gradlew :app:lintDebug` |
@@ -170,6 +170,8 @@ Follow the `superpowers:test-driven-development` skill for all production code c
 - `release-please` (config in `release-please-config.json`, manifest in `.release-please-manifest.json`) opens a release PR on every push to `main`. Merging it tags + creates the GitHub release. **All releases are marked pre-release** (`prerelease: true`) until explicitly turned off.
 - The `versionName` in `app/build.gradle.kts` is bumped automatically via the `// x-release-please-version` anchor — leave that comment in place.
 - `versionCode` is **not** committed-bumped; it's derived at release-build time as `major*10000 + minor*100 + patch` (floored at 100) and passed in as `-PreleaseVersionCode=N`. The committed default of `1` is a dev-build placeholder.
+- A release carries a release build, signed by `tools/sign_release.sh` with a private key. Only the Actions secrets `RELEASE_KEYSTORE_BASE64` and `RELEASE_KEYSTORE_PASSWORD` and the maintainer's backup hold it. Without them the job fails; it never falls back to `app/debug.keystore`, which is public. Gradle itself leaves the release variant unsigned, so forks and local machines need no key.
+- Releases up to 0.11.0 were signed with that debug key. The script adds a signing lineage from it to the private key, so that Android 9 and later install an update over them. Keep both signers in every release: without the lineage, 0.x can't be updated, and without the debug key, no phone with Android 8.1 or older can.
 - The release-build job lives **inline** in `.github/workflows/release-please.yml`, not in a separate workflow listening on `release: published`. That's because `GITHUB_TOKEN`-created releases don't trigger downstream workflows (GitHub anti-recursion guard) — keep it inline unless you switch to a PAT or GitHub App token.
 
 ## Agent skills
