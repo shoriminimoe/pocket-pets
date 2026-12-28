@@ -1,9 +1,7 @@
 package com.pocketpets.app.ui.adopt
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,27 +15,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.pocketpets.app.R
 import com.pocketpets.app.domain.GrowthStage
-import com.pocketpets.app.domain.TimeOfDay
 import com.pocketpets.app.sound.SoundCues
 import com.pocketpets.app.sound.SoundPlayer
-import com.pocketpets.app.ui.pet.HabitatLayout
-import com.pocketpets.app.ui.pet.drawRoom
-import com.pocketpets.app.ui.pet.drawRoomLight
-import com.pocketpets.app.ui.pet.rememberAmbientFrame
-import com.pocketpets.app.ui.pet.rememberRoomArt
+import com.pocketpets.app.ui.pet.EmptyRoom
 import com.pocketpets.app.ui.pixel.NameField
 import com.pocketpets.app.ui.pixel.PixelButton
 import com.pocketpets.app.ui.pixel.artDp
 import com.pocketpets.app.ui.pixel.nineSlice
-import com.pocketpets.app.ui.pixel.rememberPixelScale
 import com.pocketpets.app.ui.theme.InkSoft
 
 @Composable
@@ -49,7 +39,7 @@ fun AdoptPetScreen(
 ) {
     val s by vm.state.collectAsState()
     Box(modifier.fillMaxSize()) {
-        RoomBackground()
+        EmptyRoom()
         Column(
             modifier =
                 Modifier
@@ -87,28 +77,6 @@ fun AdoptPetScreen(
                 PixelButton("Adopt", onClick = { vm.adopt(onAdopt) }, enabled = s.canSubmit)
                 PixelButton("Meet another litter", onClick = vm::meetAnotherLitter, quiet = true)
             }
-        }
-    }
-}
-
-@Composable
-private fun RoomBackground() {
-    val frame = rememberAmbientFrame()
-    val scale = rememberPixelScale()
-    val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val layout =
-            remember(constraints, scale, density) {
-                HabitatLayout(
-                    width = (constraints.maxWidth + scale - 1) / scale,
-                    height = (constraints.maxHeight + scale - 1) / scale,
-                    dpPerArt = scale / density.density,
-                )
-            }
-        val room = rememberRoomArt(layout, TimeOfDay.DAY)
-        Canvas(Modifier.fillMaxSize()) {
-            drawRoom(room, frame, scale)
-            drawRoomLight(room, frame, scale)
         }
     }
 }

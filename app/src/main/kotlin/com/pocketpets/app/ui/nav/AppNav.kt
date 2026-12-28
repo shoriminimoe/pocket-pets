@@ -48,6 +48,9 @@ import com.pocketpets.app.ui.shelf.ShelfViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.TimeZone
 
+/** In place of a start destination: a route for it could be left again. */
+private const val PETS_ARE_SAFE = "pets are safe"
+
 @Composable
 fun AppNav() {
     val context = LocalContext.current
@@ -70,7 +73,7 @@ fun AppNav() {
     val deepLinkId = LocalDeepLinkPetId.current
     var followed by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(deepLinkId) {
-        if (deepLinkId != null && deepLinkId != followed) {
+        if (deepLinkId != null && deepLinkId != followed && container.canReadPets()) {
             followed = deepLinkId
             container.petRepository.setActive(deepLinkId)
         }
@@ -79,12 +82,21 @@ fun AppNav() {
     // Decided once, when the first read lands. Until then the themed window
     // background shows, rather than a flash of the adoption screen.
     val start by produceState<String?>(initialValue = null, container) {
+        if (!container.canReadPets()) {
+            value = PETS_ARE_SAFE
+            return@produceState
+        }
         container.settle()
         val pets =
             container.petRepository
                 .observeAll()
                 .first()
         value = if (pets.isEmpty()) "adopt" else "pet"
+    }
+
+    if (start == PETS_ARE_SAFE) {
+        PetsAreSafeScreen()
+        return
     }
 
     CompositionLocalProvider(

@@ -130,7 +130,9 @@ Tapping the lead opens `park/{petId}`: one walk with one pet, in `WalkRules` (pu
 
 ### Database changes
 
-Raise the version, add a migration to `AppDatabase.MIGRATIONS` and extend `AppDatabaseMigrationTest`. `AppContainer` falls back to an empty database, so a missing or wrong migration silently deletes every pet.
+Raise the version, add a migration to `AppDatabase.MIGRATIONS` and extend `AppDatabaseMigrationTest`, which fails if a step is missing.
+
+If Room can't open the file (it comes from a newer version, or a migration is missing or leaves the wrong tables), it throws and the file stays as it was. Never add `fallbackToDestructiveMigration`: it deletes every pet. `AppContainer.canReadPets` finds this out once per process. Ask it before anything outside `AppNav`'s `NavHost` touches the database: `AppNav` then shows only `PetsAreSafeScreen`, and `PetCareWorker` does nothing.
 
 ### One pixel grid
 
