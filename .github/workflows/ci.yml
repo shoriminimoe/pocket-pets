@@ -15,6 +15,9 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# One Gradle command per job: the configuration cache lets it work on debug and
+# release at the same time, and the build cache skips what hasn't changed since
+# an earlier run.
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -38,11 +41,9 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.event_name != 'pull_request' }}
 
-      - name: ktlint
-        run: ./gradlew ktlintCheck --stacktrace
-
-      - name: Android Lint
-        run: ./gradlew :app:lintDebug --stacktrace
+      # --continue, so that a complaint from one doesn't hide those of the other.
+      - name: ktlint and Android Lint
+        run: ./gradlew ktlintCheck :app:lintDebug --continue --configuration-cache --build-cache --stacktrace
 
       - name: Upload lint reports on failure
         if: failure()
@@ -78,12 +79,16 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.event_name != 'pull_request' }}
 
-      - name: Run unit tests
-        run: ./gradlew test --stacktrace
+      # Robolectric downloads Android itself, past Gradle and its cache.
+      - name: Cache Robolectric's Android
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/src/test/resources/robolectric.properties') }}
 
       # The release variant too, so that it can't turn out broken only when it is released.
-      - name: Assemble APKs
-        run: ./gradlew :app:assembleDebug :app:assembleRelease --stacktrace
+      - name: Run unit tests and assemble APKs
+        run: ./gradlew test :app:assembleDebug :app:assembleRelease --configuration-cache --build-cache --stacktrace
 
       - name: Upload test reports on failure
         if: failure()
