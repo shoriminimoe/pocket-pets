@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.1](https://github.com/shoriminimoe/pocket-pets/compare/v0.11.0...v0.11.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* never delete the pets when the database can't be opened ([09afd51](https://github.com/shoriminimoe/pocket-pets/commit/09afd51a014e577c40e18f46f74936b43c66e38d)), closes [#129](https://github.com/shoriminimoe/pocket-pets/issues/129)
+* publish release builds, signed with a private key ([fe38090](https://github.com/shoriminimoe/pocket-pets/commit/fe380909b582367cf26ceca5c34e198616c5c0eb)), closes [#128](https://github.com/shoriminimoe/pocket-pets/issues/128)
+
 ## [0.11.0](https://github.com/shoriminimoe/pocket-pets/compare/v0.10.0...v0.11.0) (2026-12-27)
 
 
