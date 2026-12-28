@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.core.graphics.get
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
+import com.pocketpets.app.data.repo.FoundItem
 import com.pocketpets.app.domain.GrowthStage
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.PetStats
@@ -24,6 +25,7 @@ import com.pocketpets.app.ui.pet.ArtPoint
 import com.pocketpets.app.ui.pet.HabitatLayout
 import com.pocketpets.app.ui.pet.PetScreen
 import com.pocketpets.app.ui.pet.PetViewModel
+import com.pocketpets.app.ui.shelf.Treasures
 import com.pocketpets.app.ui.theme.Cream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -59,7 +61,7 @@ class ShelfRenderTest : ScreenTest() {
                     vm,
                     onOpenSettings = {},
                     onOpenSelector = {},
-                    shelf = shelf,
+                    treasures = Treasures(pet.id, shelf.mapIndexedNotNull { slot, find -> find?.let { FoundItem(it, noon, slot) } }),
                     onOpenShelf = { openings++ },
                     onGoOut = { walks++ },
                 )

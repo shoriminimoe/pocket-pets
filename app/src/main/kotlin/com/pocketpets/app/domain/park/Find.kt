@@ -45,7 +45,7 @@ object Finds {
     /** How often a find is picked from what is still missing, if anything is. */
     private const val MISSING = 0.4f
 
-    /** Something to find on land that is [not] in the park already, for a player who has [owned]. */
+    /** Something to find on land that is [not] in the park already, for a pet that has [owned]. */
     fun pick(
         owned: Set<Find>,
         not: Set<Find>,
@@ -55,7 +55,7 @@ object Finds {
         return pickFrom(Find.entries.filter { it.rare == rare && !it.fish && it !in not }, owned, rng)
     }
 
-    /** A special fish, for a player who has [owned]. */
+    /** A special fish, for a pet that has [owned]. */
     fun pickFish(
         owned: Set<Find>,
         rng: Random,

@@ -1605,6 +1605,16 @@ class PetViewModelTest {
             assertThat(catPosition).isEqualTo(Position(100f, 50f))
         }
 
+    @Test fun `what one pet brought home doesn't sparkle on the shelf of the next`() =
+        onStage {
+            show()
+            enterSmallRoom()
+            vm.onHomecoming(WalkResult(1, searches = 3, find = Find.Twig))
+            assertThat(vm.justFound.value).isEqualTo(Find.Twig)
+            repo.activeFlow.value = samplePet(id = 2)
+            assertThat(vm.justFound.value).isNull()
+        }
+
     // -- what the cat was up to while nobody was there
 
     private fun repoWith(

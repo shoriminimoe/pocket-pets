@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.common.truth.Truth.assertThat
+import com.pocketpets.app.data.repo.FoundItem
 import com.pocketpets.app.data.repo.PetRepo
 import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.GrowthStage
@@ -13,6 +14,7 @@ import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.domain.PetStats
 import com.pocketpets.app.domain.Species
 import com.pocketpets.app.domain.TimeOfDay
+import com.pocketpets.app.domain.park.Find
 import com.pocketpets.app.domain.park.ParkMap
 import com.pocketpets.app.domain.park.Spot
 import com.pocketpets.app.domain.park.WalkResult
@@ -82,6 +84,7 @@ class ParkViewModelTest {
         saveTime: Duration = Duration.ZERO,
         seed: Int = 3,
         startsAt: Instant = noon,
+        treasures: Map<Long, List<FoundItem>> = emptyMap(),
     ) {
         val time = TestCoroutineScheduler()
         val scope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher(time))
@@ -100,7 +103,7 @@ class ParkViewModelTest {
                         ParkViewModel(
                             petId = 7,
                             repo = FakePets(pet, log, saveTime),
-                            collection = FakeCollection(log),
+                            collection = FakeCollection(log).apply { items.value = treasures },
                             clock = clock,
                             zone = TimeZone.UTC,
                             speech = CatSpeech,
@@ -164,6 +167,20 @@ class ParkViewModelTest {
             assertThat(walk.petId).isEqualTo(7)
             assertThat(walk.at).isEqualTo(ParkMap.GATE)
         }
+
+    @Test fun `the first walk of a pet is sure to find something, whatever other pets have`() {
+        val marble = listOf(FoundItem(Find.Marble, noon, shelf = 0))
+        onStage(Stage(treasures = mapOf(1L to marble))) {
+            show()
+            assertThat(walk.sureFind).isNotNull()
+            assertThat(vm.state.value.owned).isEmpty()
+        }
+        onStage(Stage(treasures = mapOf(7L to marble))) {
+            show()
+            assertThat(walk.sureFind).isNull()
+            assertThat(vm.state.value.owned).containsExactly(Find.Marble)
+        }
+    }
 
     @Test fun `it says something as it sets off`() =
         onStage {

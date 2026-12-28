@@ -10,24 +10,31 @@ import kotlin.time.Instant
 
 @Dao
 interface FindDao {
-    @Query("SELECT finds.find, finds.foundAt, finds.shelf, pets.name FROM finds LEFT JOIN pets ON pets.id = finds.petId")
-    fun observe(): Flow<List<FindWithFinder>>
+    @Query("SELECT * FROM finds WHERE petId = :petId")
+    fun observe(petId: Long): Flow<List<FindEntity>>
 
-    @Query("SELECT find FROM finds")
-    suspend fun names(): List<String>
+    @Query("SELECT find FROM finds WHERE petId = :petId")
+    suspend fun names(petId: Long): List<String>
+
+    @Query("SELECT EXISTS (SELECT 1 FROM pets WHERE id = :petId)")
+    suspend fun hasPet(petId: Long): Boolean
 
     /** Keeps an older record of the same find. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(find: FindEntity)
 
-    @Query("SELECT shelf FROM finds WHERE shelf IS NOT NULL")
-    suspend fun takenPlaces(): List<Int>
+    @Query("SELECT shelf FROM finds WHERE petId = :petId AND shelf IS NOT NULL")
+    suspend fun takenPlaces(petId: Long): List<Int>
 
-    @Query("UPDATE finds SET shelf = NULL WHERE shelf = :slot")
-    suspend fun clearPlace(slot: Int)
+    @Query("UPDATE finds SET shelf = NULL WHERE petId = :petId AND shelf = :slot")
+    suspend fun clearPlace(
+        petId: Long,
+        slot: Int,
+    )
 
-    @Query("UPDATE finds SET shelf = :slot WHERE find = :find")
+    @Query("UPDATE finds SET shelf = :slot WHERE petId = :petId AND find = :find")
     suspend fun setPlace(
+        petId: Long,
         find: String,
         slot: Int?,
     )
@@ -35,48 +42,59 @@ interface FindDao {
     /** Whatever stood there goes back to the cabinet. */
     @Transaction
     suspend fun putOnShelf(
+        petId: Long,
         find: String,
         slot: Int,
     ) {
-        clearPlace(slot)
-        setPlace(find, slot)
+        clearPlace(petId, slot)
+        setPlace(petId, find, slot)
     }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun carry(find: CarriedFindEntity)
+    suspend fun insertCarried(find: CarriedFindEntity)
 
-    @Query("SELECT * FROM carried_find LIMIT 1")
-    suspend fun carried(): CarriedFindEntity?
+    /** Does nothing for a pet that is gone. */
+    @Transaction
+    suspend fun carry(
+        petId: Long,
+        find: String,
+    ) {
+        if (hasPet(petId)) insertCarried(CarriedFindEntity(petId, find))
+    }
 
-    @Query("DELETE FROM carried_find")
-    suspend fun dropCarried()
+    @Query("SELECT * FROM carried_find")
+    suspend fun carried(): List<CarriedFindEntity>
 
-    /** Adds a find to the collection, on the shelf if there is room. */
+    @Query("DELETE FROM carried_find WHERE petId = :petId")
+    suspend fun dropCarried(petId: Long)
+
+    /** Gives a find to a pet, on its shelf if there is room. Does nothing for a pet that is gone. */
     @Transaction
     suspend fun add(
-        find: String,
         petId: Long,
+        find: String,
         at: Instant,
     ) {
-        val taken = takenPlaces()
-        insert(FindEntity(find, petId, at, shelf = (0 until SHELF_PLACES).firstOrNull { it !in taken }))
+        if (!hasPet(petId)) return
+        val taken = takenPlaces(petId)
+        insert(FindEntity(petId, find, at, shelf = (0 until SHELF_PLACES).firstOrNull { it !in taken }))
     }
 
     /** [add]s what a cat was carrying. It has nothing in its mouth after that. */
     @Transaction
     suspend fun bringHome(
-        find: String,
         petId: Long,
+        find: String,
         at: Instant,
     ) {
-        add(find, petId, at)
-        dropCarried()
+        add(petId, find, at)
+        dropCarried(petId)
     }
 
     /** Brings home what was being carried when the app was closed, if anything. */
     @Transaction
     suspend fun settle(at: Instant) {
-        carried()?.let { bringHome(it.find, it.petId, at) }
+        for (it in carried()) bringHome(it.petId, it.find, at)
     }
 
     companion object {

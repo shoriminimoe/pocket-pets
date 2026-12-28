@@ -47,21 +47,21 @@ import com.pocketpets.app.ui.theme.InkSoft
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
-/** Everything the cats have found, and what of it stands on the shelf. */
+/** Everything the current pet has found, and what of it stands on the shelf. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CabinetSheet(
     vm: ShelfViewModel,
     onDismiss: () -> Unit,
 ) {
-    val items by vm.items.collectAsStateWithLifecycle()
+    val treasures by vm.treasures.collectAsStateWithLifecycle()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RectangleShape,
         containerColor = Cream,
     ) {
-        Cabinet(items, TimeZone.currentSystemDefault(), onPut = vm::put, onTakeOff = vm::takeOff)
+        Cabinet(treasures.items, TimeZone.currentSystemDefault(), onPut = vm::put, onTakeOff = vm::takeOff)
     }
 }
 
@@ -100,7 +100,7 @@ internal fun Cabinet(
         val item = found[chosen]
         when {
             item == null -> {
-                Text(if (found.isEmpty()) "Take the cat to the park to find something." else "Tap one to see who found it.")
+                Text(if (found.isEmpty()) "Take the cat to the park to find something." else "Tap one to see when it was found.")
             }
 
             makingRoom -> {
@@ -190,6 +190,5 @@ internal fun foundLine(
         date.month.name
             .lowercase()
             .replaceFirstChar(Char::uppercase)
-    val found = if (item.finder.isEmpty()) "Found" else "${item.finder} found it"
-    return "${item.find.title}. $found on ${date.day} $month."
+    return "${item.find.title}. Found on ${date.day} $month."
 }

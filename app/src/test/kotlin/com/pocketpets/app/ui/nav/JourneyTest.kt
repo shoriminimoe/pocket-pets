@@ -86,11 +86,11 @@ abstract class JourneyTest : ScreenTest() {
             }
         }
 
-    protected fun finds() =
+    protected fun finds(petId: Long = cat) =
         runBlocking {
             container.database
                 .findDao()
-                .observe()
+                .observe(petId)
                 .first()
         }
 

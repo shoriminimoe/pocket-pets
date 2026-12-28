@@ -47,6 +47,7 @@ import com.pocketpets.app.ui.settings.SettingsViewModel
 import com.pocketpets.app.ui.shelf.CabinetSheet
 import com.pocketpets.app.ui.shelf.ShelfViewModel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
 
 /** In place of a start destination: a route for it could be left again. */
@@ -156,10 +157,10 @@ fun AppNav() {
                     viewModel(
                         factory =
                             viewModelFactory {
-                                initializer { ShelfViewModel(container.collection) }
+                                initializer { ShelfViewModel(container.collection, container.petRepository.observeActive().map { it?.id }) }
                             },
                     )
-                val shelf by shelfVm.shelf.collectAsStateWithLifecycle()
+                val treasures by shelfVm.treasures.collectAsStateWithLifecycle()
                 LaunchedEffect(entry, petVm) {
                     entry.savedStateHandle.takeWalk()?.let(petVm::onHomecoming)
                 }
@@ -168,7 +169,7 @@ fun AppNav() {
                     onOpenSettings = { nav.navigate("settings") },
                     onOpenSelector = { sheetOpen = true },
                     sounds = sounds,
-                    shelf = shelf,
+                    treasures = treasures,
                     onOpenShelf = { cabinetOpen = true },
                     onGoOut = {
                         petVm.state.value.pet

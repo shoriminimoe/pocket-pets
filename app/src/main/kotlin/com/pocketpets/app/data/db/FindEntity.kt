@@ -1,33 +1,45 @@
 package com.pocketpets.app.data.db
 
-import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
 import kotlin.time.Instant
 
-/** Something a pet brought home from the park. All pets share these. */
-@Entity(tableName = "finds")
+/** Something a pet brought home. It belongs to that pet, and another one can have the same. */
+@Entity(
+    tableName = "finds",
+    primaryKeys = ["petId", "find"],
+    foreignKeys = [
+        ForeignKey(
+            entity = PetEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["petId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
 data class FindEntity(
+    val petId: Long,
     /** Name of a [com.pocketpets.app.domain.park.Find], maybe one that only a newer version of the app knows. */
-    @PrimaryKey val find: String,
-    val petId: Long,
+    val find: String,
     val foundAt: Instant,
-    /** Its place on the shelf, or null in the cabinet. */
+    /** Its place on the pet's shelf, or null in the cabinet. */
     val shelf: Int?,
 )
 
-/** What the cat has in its mouth on a walk, in case the app doesn't live to see it get home. At most one row. */
-@Entity(tableName = "carried_find")
+/** What a cat has in its mouth on a walk, in case the app doesn't live to see it get home. */
+@Entity(
+    tableName = "carried_find",
+    foreignKeys = [
+        ForeignKey(
+            entity = PetEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["petId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
 data class CarriedFindEntity(
+    @PrimaryKey val petId: Long,
     val find: String,
-    val petId: Long,
-    @PrimaryKey val id: Int = 1,
-)
-
-/** A find with the name of the pet that found it. */
-data class FindWithFinder(
-    val find: String,
-    val foundAt: Instant,
-    val shelf: Int?,
-    @ColumnInfo(name = "name") val finder: String?,
 )

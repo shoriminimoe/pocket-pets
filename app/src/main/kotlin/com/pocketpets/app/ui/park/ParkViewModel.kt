@@ -46,7 +46,7 @@ data class ParkUiState(
     val pet: Pet? = null,
     val stage: GrowthStage = GrowthStage.BABY,
     val timeOfDay: TimeOfDay = TimeOfDay.DAY,
-    /** What the household has already. */
+    /** What this pet has already. */
     val owned: Set<Find> = emptySet(),
     val walk: Walk? = null,
     val signs: Set<Spot> = emptySet(),
@@ -98,7 +98,7 @@ class ParkViewModel(
 
     /** The part of [state] that only changes with the minute. */
     private val now: Flow<ParkUiState> =
-        combine(pet, collection.observe(), ticker(60_000L)) { pet, items, _ ->
+        combine(pet, collection.observe(petId), ticker(60_000L)) { pet, items, _ ->
             val now = clock.now()
             ParkUiState(
                 pet = pet,
@@ -165,7 +165,7 @@ class ParkViewModel(
             _home.send(null)
             return
         }
-        val owned = collection.owned()
+        val owned = collection.owned(petId)
         saved[SET_OFF] = true
         this.pet.value = pet
         engine.start(WalkRules.start(petId, owned, rng))

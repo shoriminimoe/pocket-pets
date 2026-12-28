@@ -130,6 +130,11 @@ class PetViewModel(
     /** The gift that was just opened, for as long as it can be seen. */
     val opened: StateFlow<Waiting?> = _opened.asStateFlow()
 
+    private val _justFound = MutableStateFlow<Find?>(null)
+
+    /** What the cat has just brought home, for as long as it sparkles. */
+    val justFound: StateFlow<Find?> = _justFound.asStateFlow()
+
     private val engine = BehaviorEngine(currentMood, _world, clock, rng, petWithRoom, ::onRoundOver, ::onHideOver)
 
     /**
@@ -322,6 +327,7 @@ class PetViewModel(
     ) {
         currentPhrase.value = null
         _opened.value = null
+        _justFound.value = null
         engine.load(petId, env)
         _world.value =
             if (env == null) {
@@ -539,11 +545,6 @@ class PetViewModel(
         dismissPhrase()
         return true
     }
-
-    private val _justFound = MutableStateFlow<Find?>(null)
-
-    /** What the cat has just brought home, for as long as it sparkles. */
-    val justFound: StateFlow<Find?> = _justFound.asStateFlow()
 
     /** The cat is back from the park. Nothing happens if another pet is here by now, which [state] may not know yet. */
     fun onHomecoming(walk: WalkResult) {

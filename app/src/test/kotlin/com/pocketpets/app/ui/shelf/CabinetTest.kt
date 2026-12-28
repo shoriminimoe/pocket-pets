@@ -20,8 +20,7 @@ class CabinetTest : ScreenTest() {
     private fun item(
         find: Find,
         shelf: Int? = null,
-        finder: String = "Biscuit",
-    ) = FoundItem(find, finder, christmasEve, shelf)
+    ) = FoundItem(find, christmasEve, shelf)
 
     private val some = listOf(item(Find.Acorn, 0), item(Find.Marble), item(Find.StarStone, 1), item(Find.Twig))
     private val shelfFull = some.take(3) + item(Find.Twig, 2) + item(Find.Ribbon, 3)
@@ -52,13 +51,9 @@ class CabinetTest : ScreenTest() {
         idle(100)
     }
 
-    @Test fun `a line says who found something, and when`() {
-        assertThat(foundLine(item(Find.Marble), TimeZone.UTC)).isEqualTo("Blue marble. Biscuit found it on 24 December.")
-        assertThat(foundLine(item(Find.Marble), TimeZone.of("Europe/Berlin"))).isEqualTo("Blue marble. Biscuit found it on 25 December.")
-    }
-
-    @Test fun `without a finder it only says when`() {
-        assertThat(foundLine(item(Find.Twig, finder = ""), TimeZone.UTC)).isEqualTo("Twig. Found on 24 December.")
+    @Test fun `a line says when something was found`() {
+        assertThat(foundLine(item(Find.Marble), TimeZone.UTC)).isEqualTo("Blue marble. Found on 24 December.")
+        assertThat(foundLine(item(Find.Marble), TimeZone.of("Europe/Berlin"))).isEqualTo("Blue marble. Found on 25 December.")
     }
 
     @Test fun `what is missing keeps its name to itself`() =
@@ -71,7 +66,7 @@ class CabinetTest : ScreenTest() {
     @Test fun `putting something on the shelf uses the first free place`() {
         cabinet("cabinet_some", some) {
             click("Blue marble")
-            assertThat(labels()).contains("Blue marble. Biscuit found it on 24 December.")
+            assertThat(labels()).contains("Blue marble. Found on 24 December.")
             click("Put on the shelf")
         }
         assertThat(changes).containsExactly("put Marble on 2")

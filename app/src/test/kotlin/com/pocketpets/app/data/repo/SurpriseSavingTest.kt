@@ -142,8 +142,8 @@ class SurpriseSavingTest {
             val id = catWith(Surprise.Gift, Find.Feather)
             assertThat(repo.sortOut(id)).isEqualTo(Waiting(Surprise.Gift, Find.Feather))
             assertThat(repo.sortOut(id)).isNull()
-            assertThat(db.findDao().names()).containsExactly("Feather")
-            assertThat(db.findDao().takenPlaces()).containsExactly(0)
+            assertThat(db.findDao().names(id)).containsExactly("Feather")
+            assertThat(db.findDao().takenPlaces(id)).containsExactly(0)
             assertThat(happiness(id)).isEqualTo(55f)
             assertThat(repo.comeBack(id)).isNull()
         }
@@ -156,12 +156,29 @@ class SurpriseSavingTest {
             assertThat(repo.sortOut(id)).isEqualTo(Waiting(Surprise.Gift, gift = null))
         }
 
+    @Test fun `a gift is something this cat doesn't have, whatever the others have`() =
+        runTest {
+            val id = catWith(null, last = Surprise.Plant)
+            val other = catWith(Surprise.Gift, Find.Feather)
+            for (find in Find.entries - Find.Marble) db.findDao().add(id, find.name, clock.now())
+            db.findDao().add(other, Find.Marble.name, clock.now())
+            pass(4.hours)
+            val gifts =
+                List(200) { seed ->
+                    db.surpriseDao().save(SurpriseEntity(id, clock.now() - 4.hours))
+                    PetRepository(db, clock, TimeZone.UTC, Random(seed)).comeBack(id)?.gift
+                }
+            assertThat(gifts.filterNotNull().toSet()).containsExactly(Find.Marble)
+            assertThat(repo.sortOut(other)?.gift).isEqualTo(Find.Feather)
+        }
+
     @Test fun `opening a gift leaves alone what another cat is carrying`() =
         runTest {
             val id = catWith(Surprise.Gift, Find.Feather)
-            db.findDao().carry(CarriedFindEntity("Acorn", 9))
+            val other = catWith(null)
+            db.findDao().carry(other, "Acorn")
             repo.sortOut(id)
-            assertThat(db.findDao().carried()?.find).isEqualTo("Acorn")
+            assertThat(db.findDao().carried()).containsExactly(CarriedFindEntity(other, "Acorn"))
         }
 
     @Test fun `a cat that got out by itself is paid nothing`() =

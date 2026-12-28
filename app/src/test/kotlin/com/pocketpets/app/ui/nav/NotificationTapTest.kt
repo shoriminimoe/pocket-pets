@@ -268,8 +268,10 @@ class NotificationTapTest : JourneyTest() {
         idle(1_500)
         click("Go home")
         waitForRoomOf("Biscuit")
-        waitFor("shelf with a find") { sees("Shelf, 1 find") }
-        assertThat(finds().single().finder).isEqualTo("Marmalade")
+        waitFor("saved walk") { finds(other).size == 1 }
+        giveItTime()
+        assertThat(sees("Empty shelf")).isTrue()
+        assertThat(finds(cat)).isEmpty()
         assertThat(walkEvents()).isEqualTo(1)
     }
 }
