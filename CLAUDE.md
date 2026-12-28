@@ -148,9 +148,11 @@ Exactly one row in `pets` has `isActive=1`. `PetDao.setActiveExclusive(id)` is `
 
 `NotificationHelper` reads/writes per-pet per-event flags in DataStore (`notif_flag_<petId>_<kind>`). It fires when a stat crosses `< 25`, sets the flag, and only re-fires after the stat recovers above `25 + 10` (hysteresis). Quiet hours window is checked first. `PocketPetsApp` implements `WorkManager.Configuration.Provider` so the worker initializes on-demand without a manifest provider — required for Robolectric tests too.
 
+A tap on a notification reaches `MainActivity` in `onCreate` or, while the app runs, in `onNewIntent`. Each one becomes a numbered `NotificationTap`, which `AppNav` follows once: it makes the pet current and goes back to the living room, except from the park, where the walk goes on. The number and what was followed are saved, so that turning the phone doesn't follow a tap again. A tap for a pet that no longer exists does nothing.
+
 ## Linting
 
-- **ktlint** runs via the JLLeitschuh Gradle plugin with the default `ktlint_official` style. The Compose-aware ruleset (`io.nlopez.compose.rules:ktlint`) is added so `@Composable` PascalCase coexists with the `function-naming` rule, and `LocalDeepLinkPetId` is on the `compose_allowed_composition_locals` allowlist in `.editorconfig` — add new CompositionLocals there sparingly. ktlint version is pinned to 1.8.0 in `build.gradle.kts` (compatible with compose-rules 0.7.0).
+- **ktlint** runs via the JLLeitschuh Gradle plugin with the default `ktlint_official` style. The Compose-aware ruleset (`io.nlopez.compose.rules:ktlint`) is added so `@Composable` PascalCase coexists with the `function-naming` rule, and `LocalNotificationTap` is on the `compose_allowed_composition_locals` allowlist in `.editorconfig` — add new CompositionLocals there sparingly. ktlint version is pinned to 1.8.0 in `build.gradle.kts` (compatible with compose-rules 0.7.0).
 - **Android Lint** runs against `:app:lintDebug` with `abortOnError = true` and `warningsAsErrors = true`, no baseline. The single check that's disabled is `AndroidGradlePluginVersion` — an AGP bump can pull Gradle, Kotlin and the SDK along with it, so it gets its own dedicated PR, not a "fix lint" patch. Kotlin support is built into AGP 9, so there is no `kotlin-android` plugin.
 - WorkManager's `androidx.startup` content provider is explicitly removed from the manifest (see the `tools:node="remove"` block) because we self-initialise via `Configuration.Provider`; don't put it back.
 
@@ -158,6 +160,7 @@ Exactly one row in `pets` has `isActive=1`. `PetDao.setActiveExclusive(id)` is `
 
 - **`PetViewModelTest` does NOT use `TestScope`.** While `state` is collected, endless loops run (cat movement, idle chatter, the 60 s ticker); if the ViewModel's scope shares a `TestScheduler` with `runTest`, they keep `runTest` alive forever. Tests instead pass `externalScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)` and cancel it in `finally`. The `externalScope` constructor parameter on `PetViewModel` exists *only* to support this — production code uses the default `viewModelScope`. Tests that need virtual time use `onStage`, which has a scheduler of its own. Test the cat's movement in `BehaviorEngineTest` instead where you can: it needs no such workaround, because it collects in `runTest`'s `backgroundScope`.
 - Room/DataStore/repository tests use `@RunWith(RobolectricTestRunner::class)` and `Room.inMemoryDatabaseBuilder`. `PetCareWorkerTest` uses `TestListenableWorkerBuilder` directly — do **not** call `WorkManagerTestInitHelper.initializeTestWorkManager`; it conflicts with the app's own `Configuration.Provider`.
+- Tests of the real `MainActivity` need a recomposer paced by the looper for every activity, or its endless animations keep the looper busy: see `NotificationTapTest`.
 - Time is always injected via `kotlin.time.Clock`. Production wires `Clock.System`; tests use `app/src/test/.../testing/FakeClock.kt`.
 
 ## Test-driven development

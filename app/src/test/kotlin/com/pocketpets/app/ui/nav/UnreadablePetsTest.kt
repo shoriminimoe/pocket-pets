@@ -11,7 +11,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.google.common.truth.Truth.assertThat
-import com.pocketpets.app.LocalDeepLinkPetId
+import com.pocketpets.app.LocalNotificationTap
+import com.pocketpets.app.NotificationTap
 import com.pocketpets.app.PocketPetsApp
 import com.pocketpets.app.di.AppContainer
 import com.pocketpets.app.domain.Coat
@@ -105,7 +106,7 @@ class UnreadablePetsTest : ScreenTest() {
             waitFor("Your pets are safe")
             assertThat(semantics().filter { it.getOrNull(SemanticsActions.OnClick) != null }).isEmpty()
             assertThat(sees("Adopt")).isFalse()
-        }) { CompositionLocalProvider(LocalDeepLinkPetId provides cat) { AppNav() } }
+        }) { CompositionLocalProvider(LocalNotificationTap provides NotificationTap(cat, number = 1)) { AppNav() } }
         restart()
         assertThat(everythingInFile()).isEqualTo(before)
     }

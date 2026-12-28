@@ -204,6 +204,13 @@ class PetRepositoryTest {
             assertThat(repo.observeActive().first()!!.id).isEqualTo(a)
         }
 
+    @Test fun `switching to a pet that doesn't exist leaves the current one active`() =
+        runTest {
+            val id = repo.adopt("Whiskers", Species.CAT, Coat.Ginger)
+            repo.setActive(id + 1)
+            assertThat(repo.observeActive().first()?.id).isEqualTo(id)
+        }
+
     @Test fun `switching pets during a decay tick leaves only the new pet active`() =
         runTest {
             val b = repo.adopt("B", Species.CAT, Coat.Ginger)

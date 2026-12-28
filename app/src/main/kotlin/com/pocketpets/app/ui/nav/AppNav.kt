@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -22,7 +23,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.pocketpets.app.LocalDeepLinkPetId
+import com.pocketpets.app.LocalNotificationTap
 import com.pocketpets.app.PocketPetsApp
 import com.pocketpets.app.domain.park.Find
 import com.pocketpets.app.domain.park.WalkResult
@@ -51,6 +52,9 @@ import kotlinx.datetime.TimeZone
 /** In place of a start destination: a route for it could be left again. */
 private const val PETS_ARE_SAFE = "pets are safe"
 
+private const val ROOM = "pet"
+private const val PARK = "park/{petId}"
+
 @Composable
 fun AppNav() {
     val context = LocalContext.current
@@ -69,14 +73,17 @@ fun AppNav() {
     val phone = LocalHapticFeedback.current
     val haptics = remember(phone) { GameHaptics(isOn = { vibrationOn.value }, out = phone) }
 
-    // Followed once, or it would undo a switch to another pet on every return to the room.
-    val deepLinkId = LocalDeepLinkPetId.current
-    var followed by rememberSaveable { mutableStateOf<Long?>(null) }
-    LaunchedEffect(deepLinkId) {
-        if (deepLinkId != null && deepLinkId != followed && container.canReadPets()) {
-            followed = deepLinkId
-            container.petRepository.setActive(deepLinkId)
-        }
+    // Each tap is followed once, or it would undo a switch to another pet on every return to the room.
+    val tap = LocalNotificationTap.current
+    var followed by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(tap) {
+        if (tap == null || tap.number == followed || !container.canReadPets()) return@LaunchedEffect
+        // Nothing happens if the pet is gone, not even on the screen.
+        if (!container.petRepository.setActive(tap.petId)) return@LaunchedEffect
+        // There is nowhere to go back from until the first screen is there. A walk goes on, and ends in the room.
+        val here = nav.currentBackStackEntryFlow.first()
+        if (here.destination.route != PARK) nav.popBackStack(ROOM, inclusive = false)
+        followed = tap.number
     }
 
     // Decided once, when the first read lands. Until then the themed window
@@ -91,7 +98,7 @@ fun AppNav() {
             container.petRepository
                 .observeAll()
                 .first()
-        value = if (pets.isEmpty()) "adopt" else "pet"
+        value = if (pets.isEmpty()) "adopt" else ROOM
     }
 
     if (start == PETS_ARE_SAFE) {
@@ -115,14 +122,15 @@ fun AppNav() {
                 AdoptPetScreen(
                     vm = vm,
                     onAdopt = { _ ->
-                        nav.navigate("pet") { popUpTo("adopt") { inclusive = true } }
+                        nav.navigate(ROOM) { popUpTo("adopt") { inclusive = true } }
                     },
                     sounds = sounds,
                 )
             }
-            composable("pet") { entry ->
-                var sheetOpen by remember { mutableStateOf(false) }
-                var cabinetOpen by remember { mutableStateOf(false) }
+            composable(ROOM) { entry ->
+                // A new tap closes both, to show its pet.
+                var sheetOpen by remember(followed) { mutableStateOf(false) }
+                var cabinetOpen by remember(followed) { mutableStateOf(false) }
                 val petVm: PetViewModel =
                     viewModel(
                         factory =
@@ -180,7 +188,7 @@ fun AppNav() {
                     )
                 }
             }
-            composable("park/{petId}", listOf(navArgument("petId") { type = NavType.LongType })) { entry ->
+            composable(PARK, listOf(navArgument("petId") { type = NavType.LongType })) { entry ->
                 val vm: ParkViewModel =
                     viewModel(
                         factory =

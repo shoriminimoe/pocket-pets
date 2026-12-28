@@ -37,9 +37,12 @@ interface PetDao {
     @Query("UPDATE pets SET isActive = 1 WHERE id = :id")
     suspend fun setActive(id: Long)
 
+    /** Returns false for an unknown [id], and changes nothing, or no pet would be active any more. */
     @Transaction
-    suspend fun setActiveExclusive(id: Long) {
+    suspend fun setActiveExclusive(id: Long): Boolean {
+        if (getById(id) == null) return false
         clearActiveFlag()
         setActive(id)
+        return true
     }
 }
