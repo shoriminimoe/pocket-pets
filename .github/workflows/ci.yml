@@ -81,8 +81,9 @@ jobs:
       - name: Run unit tests
         run: ./gradlew test --stacktrace
 
-      - name: Assemble debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+      # The release variant too, so that it can't turn out broken only when it is released.
+      - name: Assemble APKs
+        run: ./gradlew :app:assembleDebug :app:assembleRelease --stacktrace
 
       - name: Upload test reports on failure
         if: failure()

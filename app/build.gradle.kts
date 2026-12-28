@@ -29,8 +29,8 @@ android {
     signingConfigs {
         // Stable, repo-committed debug keystore so CI-built APKs match
         // locally-built ones and can be sideloaded over each other without
-        // a forced uninstall. The keystore is debug-only with the
-        // well-known default credentials; it grants no production access.
+        // a forced uninstall. Everybody has this key, so it must never sign
+        // a release alone: tools/sign_release.sh does that with the private one.
         getByName("debug") {
             storeFile = file("debug.keystore")
             storePassword = "android"

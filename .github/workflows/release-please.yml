@@ -63,14 +63,17 @@ jobs:
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "Derived versionCode=$CODE for ${{ needs.release-please.outputs.tag_name }}"
 
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug -PreleaseVersionCode=${{ steps.ver.outputs.code }} --stacktrace
+      - name: Build release APK
+        run: ./gradlew :app:assembleRelease -PreleaseVersionCode=${{ steps.ver.outputs.code }} --stacktrace
 
-      - name: Rename APK
+      - name: Sign and check APK
         run: |
           mkdir -p release-artifacts
-          cp app/build/outputs/apk/debug/app-debug.apk \
-             "release-artifacts/pocket-pets-${{ needs.release-please.outputs.tag_name }}-debug.apk"
+          tools/sign_release.sh app/build/outputs/apk/release/app-release-unsigned.apk \
+             "release-artifacts/pocket-pets-${{ needs.release-please.outputs.tag_name }}.apk"
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
 
       - name: Attach APK to release
         run: |
