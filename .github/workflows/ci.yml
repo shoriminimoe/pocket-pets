@@ -15,9 +15,9 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# One Gradle command per job: the configuration cache lets it work on debug and
-# release at the same time, and the build cache skips what hasn't changed since
-# an earlier run.
+# One Gradle command per job: the configuration cache lets it do several things
+# at the same time, and the build cache skips what hasn't changed since an
+# earlier run.
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -57,7 +57,13 @@ jobs:
             app/build/intermediates/lint_intermediate_text_report/
           if-no-files-found: ignore
 
+  # The release variant too, so that it can't turn out broken only when it is
+  # released. Each has a runner of its own, because one is too small for both.
   test-and-build:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [Debug, Release]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -86,19 +92,19 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/src/test/resources/robolectric.properties') }}
 
-      # The release variant too, so that it can't turn out broken only when it is released.
-      - name: Run unit tests and assemble APKs
-        run: ./gradlew test :app:assembleDebug :app:assembleRelease --configuration-cache --build-cache --stacktrace
+      - name: Run unit tests and assemble APK
+        run: ./gradlew :app:test${{ matrix.variant }}UnitTest :app:assemble${{ matrix.variant }} --configuration-cache --build-cache --stacktrace
 
       - name: Upload test reports on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-reports
+          name: test-reports-${{ matrix.variant }}
           path: app/build/reports/tests/
           if-no-files-found: ignore
 
       - name: Upload debug APK
+        if: matrix.variant == 'Debug'
         uses: actions/upload-artifact@v4
         with:
           name: app-debug
