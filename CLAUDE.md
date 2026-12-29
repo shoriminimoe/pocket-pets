@@ -73,6 +73,15 @@ A pet has one `Coat` for life, picked from a litter of three on the adoption scr
 
 `PetName.isValid` is the rule wherever a name is typed (`NameField`). `PetRepo.rename` writes only the name, and stat writes (`PetCareUpdate`) never do, so neither can undo the other. Always look a name up by pet id, so that a new name shows everywhere.
 
+### Releasing a pet
+
+The "⋯" in the list of pets opens the pet's options, and from there it can be renamed or released: `PetSheet` holds the pages. A pet only leaves when the player says so twice. The game never suggests it, and what it says about it is always kind (`NewHomes`).
+
+- `PetRepo.release` removes the pet and makes the first one that is left current, in one transaction. A new table with a `petId` needs a foreign key with `CASCADE`, or its rows removed there like those of `care_events`.
+- Things may still arrive for a pet that is gone: `PetViewModel` saves the room of the pet that was current before. A write in `PetRepository` has to do nothing then, instead of failing on the foreign key.
+- `NotificationHelper.forget` takes back what is showing and removes the flags. `PetCareWorker` calls it too, if the pet was released while it was at work.
+- After the last pet, `AppNav` opens the adoption screen as soon as the sheet is closed, and takes the room off the back stack.
+
 ### Talking and eating
 
 - Everything the cat says goes through `PetViewModel.say`, which never repeats the last line. `occasionFor` picks what a tapped cat talks about: being woken, a meal or brushing in the last 2 minutes, 8 hours without care, or else its mood.

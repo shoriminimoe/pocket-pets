@@ -869,9 +869,9 @@ def icons():
         ".....OO.....", "....OYYO....", "....OYYO....", "OOOOYYyyOOOO", "OYYYYyyyyyoO", ".OYYyyyyyoO.",
         "..OyyyyyoO..", "..OyyyyyoO..", ".OyyyooyyoO.", ".OyooOOooyO.", ".OOO....OOO.", "............",
     ])  # fmt: skip
-    art("ic_pencil", [
-        "........OO..", ".......OprO.", "......OPprrO", ".....OYOprRO", "....OYyoORO.", "...OYyohOO..",
-        "..OYyohO....", ".OCyohO.....", ".OCChO......", ".OOCO.......", ".OOO........", "............",
+    art("ic_more", [
+        "............", "............", "............", "............", ".OO..OO..OO.", "OCCOOCCOOCCO",
+        "OCdOOCdOOCdO", ".OO..OO..OO.", "............", "............", "............", "............",
     ])  # fmt: skip
     # One for each place the cat can still search
     paw = [

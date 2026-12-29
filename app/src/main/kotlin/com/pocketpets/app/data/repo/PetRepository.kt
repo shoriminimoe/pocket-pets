@@ -48,6 +48,12 @@ interface PetRepo {
         name: String,
     )
 
+    /**
+     * The pet leaves for good, with everything that belongs to it. If it was the
+     * current one, the first of those that are left comes next.
+     */
+    suspend fun release(id: Long)
+
     /** Returns false, and leaves the current pet alone, if there is no such pet. */
     suspend fun setActive(id: Long): Boolean
 
@@ -107,7 +113,8 @@ interface PetRepo {
      * Upserts the per-pet habitat snapshot for [id]. [CatState.momentary]
      * states are duration-bounded by a `stateUntil` timer that isn't part of the
      * snapshot, so the writer collapses them to [CatState.Idle] before storage —
-     * that's the only sanitisation; all other fields are stored as-is.
+     * that's the only sanitisation; all other fields are stored as-is. Does
+     * nothing for a pet that has been released.
      */
     suspend fun saveEnvironment(
         id: Long,
@@ -169,6 +176,14 @@ class PetRepository(
     ) {
         if (PetName.isValid(name)) petDao.rename(id, name.trim())
     }
+
+    override suspend fun release(id: Long) =
+        db.withTransaction {
+            val pet = petDao.getById(id) ?: return@withTransaction
+            petDao.delete(id)
+            careDao.deleteAll(id)
+            if (pet.isActive) petDao.firstId()?.let { petDao.setActiveExclusive(it) }
+        }
 
     override suspend fun setActive(id: Long): Boolean = petDao.setActiveExclusive(id)
 
@@ -271,7 +286,9 @@ class PetRepository(
             } else {
                 env
             }
-        envDao.upsert(PetEnvironmentEntity.fromDomain(id, sanitised))
+        db.withTransaction {
+            if (petDao.getById(id) != null) envDao.upsert(PetEnvironmentEntity.fromDomain(id, sanitised))
+        }
     }
 
     /**

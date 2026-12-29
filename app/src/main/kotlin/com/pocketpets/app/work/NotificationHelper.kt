@@ -99,6 +99,18 @@ class NotificationHelper(
         return fired
     }
 
+    /** The pet is gone: takes back what is showing about it, and forgets what was sent. */
+    suspend fun forget(petId: Long) {
+        val notifications = NotificationManagerCompat.from(context)
+        for (kind in listOf(EVT_HUNGRY, EVT_DIRTY, EVT_SAD)) notifications.cancel(idOf(petId, kind))
+        settings.forgetNotifyFlags(petId)
+    }
+
+    private fun idOf(
+        petId: Long,
+        kind: String,
+    ) = "$petId$kind".hashCode()
+
     private fun inQuietHours(ns: NotificationSettings): Boolean {
         val hour = clock.now().toLocalDateTime(zone).hour
         return if (ns.quietStartHour <= ns.quietEndHour) {
@@ -121,7 +133,7 @@ class NotificationHelper(
         val pi =
             PendingIntent.getActivity(
                 context,
-                "$petId$kind".hashCode(),
+                idOf(petId, kind),
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
@@ -145,6 +157,6 @@ class NotificationHelper(
         ) {
             return
         }
-        NotificationManagerCompat.from(context).notify("$petId$kind".hashCode(), notif)
+        NotificationManagerCompat.from(context).notify(idOf(petId, kind), notif)
     }
 }

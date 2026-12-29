@@ -409,7 +409,7 @@ class ScreenRenderTest : ScreenTest() {
                 { listOf(0, 5, 40)[pets.indexOf(it)] },
                 onSelect = {},
                 onAdopt = {},
-                onRename = {},
+                onOptions = {},
             )
         }
     }
@@ -661,12 +661,14 @@ class ScreenRenderTest : ScreenTest() {
                         { 1 },
                         onSelect = { used += it.name },
                         onAdopt = { used += "adopt" },
-                        onRename = { used += "rename ${it.name}" },
+                        onOptions = { used += "options ${it.name}" },
                     )
                 }
             }
         }
-        assertThat(used).containsExactly("button", "icon", "switch", "Biscuit", "rename Biscuit", "Marmalade", "rename Marmalade", "adopt")
+        assertThat(
+            used,
+        ).containsExactly("button", "icon", "switch", "Biscuit", "options Biscuit", "Marmalade", "options Marmalade", "adopt")
         assertThat(clicks).isEqualTo(8)
     }
 

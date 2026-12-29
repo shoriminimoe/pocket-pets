@@ -177,19 +177,25 @@ class WalkJourneyTest : JourneyTest() {
         render("journey_rename", afterStart = {
             waitFor("Biscuit") { sees("Biscuit") }
             click("Switch pet")
-            waitFor("list") { sheetShows("Rename Biscuit") }
-            clickInSheet("Rename Biscuit")
-            sheet.onBackPressedDispatcher.onBackPressed()
-            idle(500)
-            assertThat(sheet.isShowing).isTrue()
+            waitFor("list") { sheetShows("Options for Biscuit") }
+            clickInSheet("Options for Biscuit")
+            clickInSheet("Rename")
+            repeat(2) {
+                sheet.onBackPressedDispatcher.onBackPressed()
+                idle(500)
+                assertThat(sheet.isShowing).isTrue()
+            }
             assertThat(sheetShows("Your pets")).isTrue()
 
-            clickInSheet("Rename Biscuit")
+            clickInSheet("Options for Biscuit")
+            clickInSheet("Rename")
             val field = inSheet().single { it.getOrNull(SemanticsActions.SetText) != null }
             field[SemanticsActions.SetText].action!!(AnnotatedString("Pepper"))
             idle(100)
             clickInSheet("Save")
-            waitFor("new name in the list") { sheetShows("Rename Pepper") }
+            waitFor("new name in the options") { sheetShows("Pepper") }
+            clickInSheet("Back")
+            waitFor("new name in the list") { sheetShows("Options for Pepper") }
             waitFor("new name in the room") { sees("Pepper") }
             assertThat(runBlocking { container.petRepository.getById(cat) }?.name).isEqualTo("Pepper")
         }) { AppNav() }

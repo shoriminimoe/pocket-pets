@@ -150,7 +150,14 @@ fun AppNav() {
                     viewModel(
                         factory =
                             viewModelFactory {
-                                initializer { PetSelectorViewModel(container.petRepository, container.clock) }
+                                initializer {
+                                    PetSelectorViewModel(
+                                        container.petRepository,
+                                        container.clock,
+                                        container.notifications,
+                                        container.appScope,
+                                    )
+                                }
                             },
                     )
                 val shelfVm: ShelfViewModel =
@@ -160,6 +167,11 @@ fun AppNav() {
                                 initializer { ShelfViewModel(container.collection, container.petRepository.observeActive().map { it?.id }) }
                             },
                     )
+                // The goodbye comes first. It is over when the sheet is closed, however that happens.
+                val isHomeEmpty by selVm.isHomeEmpty.collectAsStateWithLifecycle(initialValue = false)
+                if (isHomeEmpty && !sheetOpen) {
+                    LaunchedEffect(Unit) { nav.navigate("adopt") { popUpTo(ROOM) { inclusive = true } } }
+                }
                 val treasures by shelfVm.treasures.collectAsStateWithLifecycle()
                 LaunchedEffect(entry, petVm) {
                     entry.savedStateHandle.takeWalk()?.let(petVm::onHomecoming)

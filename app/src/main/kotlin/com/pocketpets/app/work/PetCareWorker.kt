@@ -38,6 +38,8 @@ class PetCareWorker(
             repo.runDecayTick(pet.id)
             val refreshed = repo.getById(pet.id) ?: continue
             notifications.maybeNotify(refreshed, ns)
+            // The player may have released it in the meantime.
+            if (repo.getById(pet.id) == null) notifications.forget(pet.id)
         }
         return Result.success()
     }
