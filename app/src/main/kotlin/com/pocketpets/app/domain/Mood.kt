@@ -15,8 +15,8 @@ enum class Mood {
 
     companion object {
         // Sleep window is [22:00, 07:00) device-local
-        private const val SLEEP_START_HOUR = 22
-        private const val WAKE_HOUR = 7
+        internal const val SLEEP_START_HOUR = 22
+        internal const val WAKE_HOUR = 7
 
         fun isBedtime(
             now: Instant,

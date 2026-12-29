@@ -97,6 +97,23 @@ class StatDecayTest {
         assertThat(eveningAfter(days = 30)).isAtLeast(30f)
     }
 
+    @Test fun `energy after one long gap counts every day and every night in it`() {
+        val morning = Instant.parse("2026-01-01T08:00:00Z")
+
+        fun energyAfter(hours: Int) = StatDecay.tick(pet(lastTickAt = morning), morning.plusHours(hours), TimeZone.UTC).stats.energy
+        // Down to 44 by 22:00, full again at 7:00, and an hour of the next day.
+        assertThat(energyAfter(24)).isWithin(0.01f).of(96f)
+        assertThat(energyAfter(36)).isWithin(0.01f).of(48f)
+        assertThat(energyAfter(72)).isWithin(0.01f).of(96f)
+    }
+
+    @Test fun `the night the clocks go forward is an hour shorter`() {
+        val bedtime = Instant.parse("2026-03-08T04:00:00Z")
+        // 8 hours of sleep until 7:00, and an hour awake.
+        val out = StatDecay.tick(pet(energy = 0f, lastTickAt = bedtime), bedtime.plusHours(9), chicago)
+        assertThat(out.stats.energy).isWithin(0.01f).of(92f)
+    }
+
     @Test fun `energy drains in the local evening even when it is night in UTC`() {
         val fivePm = Instant.parse("2026-01-01T23:00:00Z")
         val out = StatDecay.tick(pet(energy = 50f, lastTickAt = fivePm), fivePm.plusHours(1), chicago)

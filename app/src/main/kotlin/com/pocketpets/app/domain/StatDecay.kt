@@ -1,7 +1,14 @@
 package com.pocketpets.app.domain
 
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
+import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
+import kotlin.time.DurationUnit
 import kotlin.time.Instant
 
 object StatDecay {
@@ -30,17 +37,6 @@ object StatDecay {
         val newCleanliness = clamp(pet.stats.cleanliness - (cleanRate * hours).toFloat())
         val newHappiness = clamp(pet.stats.happiness - (HAPPINESS_PER_HOUR * hours).toFloat())
 
-        // Energy: decays only while awake (mid-window check is good enough at 30-min ticks).
-        val midpointMs = pet.lastTickAt.toEpochMilliseconds() + elapsedMs / 2
-        val midHour = Instant.fromEpochMilliseconds(midpointMs).toLocalDateTime(zone).hour
-        val awake = midHour in 7..21
-        val newEnergy =
-            if (awake) {
-                clamp(pet.stats.energy - (ENERGY_PER_HOUR * hours).toFloat())
-            } else {
-                clamp(pet.stats.energy + (ENERGY_RECOVER_PER_HOUR * hours).toFloat())
-            }
-
         // Poop scheduling: spawn one at most when 30 min have passed since lastFedAt.
         // Setting lastFedAt to null after consuming this feeding's poop ensures we
         // don't spawn repeatedly for one feeding.
@@ -59,11 +55,44 @@ object StatDecay {
             }
 
         return pet.copy(
-            stats = PetStats(newHunger, newCleanliness, newHappiness, newEnergy),
+            stats = PetStats(newHunger, newCleanliness, newHappiness, energyAt(now, pet, zone)),
             lastTickAt = now,
             poopCount = newPoopCount,
             lastFedAt = newLastFedAt,
         )
+    }
+
+    /**
+     * Goes from one bedtime or morning to the next. A gap can hold several, if the
+     * phone was off or Android held the worker back, and a full cat gains nothing more.
+     */
+    private fun energyAt(
+        now: Instant,
+        pet: Pet,
+        zone: TimeZone,
+    ): Float {
+        var energy = pet.stats.energy
+        var at = pet.lastTickAt
+        while (at < now) {
+            val until = minOf(now, nextTurn(at, zone))
+            val perHour = if (Mood.isBedtime(at, zone)) ENERGY_RECOVER_PER_HOUR else -ENERGY_PER_HOUR
+            energy = clamp(energy + (perHour * (until - at).toDouble(DurationUnit.HOURS)).toFloat())
+            at = until
+        }
+        return energy
+    }
+
+    /** When a cat next falls asleep or wakes up after [at]. */
+    private fun nextTurn(
+        at: Instant,
+        zone: TimeZone,
+    ): Instant {
+        val today = at.toLocalDateTime(zone).date
+        return listOf(
+            LocalDateTime(today, LocalTime(Mood.WAKE_HOUR, 0)),
+            LocalDateTime(today, LocalTime(Mood.SLEEP_START_HOUR, 0)),
+            LocalDateTime(today.plus(1, DateTimeUnit.DAY), LocalTime(Mood.WAKE_HOUR, 0)),
+        ).map { it.toInstant(zone, TransitionHandler.FIND_EARLIEST_VALID_TIME) }.first { it > at }
     }
 
     private fun clamp(v: Float): Float = v.coerceIn(0f, 100f)
