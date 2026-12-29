@@ -19,4 +19,7 @@ interface CareEventDao {
             "(SELECT id FROM care_events WHERE petId = :petId ORDER BY id DESC LIMIT 100)",
     )
     suspend fun pruneToLast100(petId: Long)
+
+    @Query("DELETE FROM care_events WHERE petId = :petId")
+    suspend fun deleteAll(petId: Long)
 }

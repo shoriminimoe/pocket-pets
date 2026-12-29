@@ -45,7 +45,10 @@ class SettingsDataStore internal constructor(
         fun notifyFlag(
             petId: Long,
             kind: String,
-        ) = booleanPreferencesKey("notif_flag_${petId}_$kind")
+        ) = booleanPreferencesKey(notifyFlags(petId) + kind)
+
+        /** What the flags of a pet start with. */
+        fun notifyFlags(petId: Long) = "notif_flag_${petId}_"
     }
 
     val notificationSettings: Flow<NotificationSettings> =
@@ -97,5 +100,16 @@ class SettingsDataStore internal constructor(
         value: Boolean,
     ) {
         store.edit { it[Keys.notifyFlag(petId, kind)] = value }
+    }
+
+    /** Nothing in the settings mentions this pet any more. */
+    suspend fun forgetNotifyFlags(petId: Long) {
+        store.edit { prefs ->
+            prefs
+                .asMap()
+                .keys
+                .filter { it.name.startsWith(Keys.notifyFlags(petId)) }
+                .forEach { prefs.remove(it) }
+        }
     }
 }

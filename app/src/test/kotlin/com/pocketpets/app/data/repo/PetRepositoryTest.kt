@@ -469,4 +469,97 @@ class PetRepositoryTest {
             repo.walk(WalkResult(id, searches = 2, find = Find.Marble))
             assertThat(finds(id)).hasSize(1)
         }
+
+    // -- releasing a pet
+
+    /** A pet that has everything a pet can have. */
+    private suspend fun settledPet(name: String): Long {
+        val id = repo.adopt(name, Species.CAT, Coat.Ginger)
+        repo.feed(id)
+        repo.saveEnvironment(id, PetEnvironment(Position(1f, 2f), Direction.SOUTH, CatState.Idle, null, bowlFilled = true, null))
+        repo.walk(WalkResult(id, searches = 1, find = Find.Marble))
+        repo.comeBack(id)
+        db.findDao().carry(id, Find.Twig.name)
+        return id
+    }
+
+    /** The tables with a row about this pet. */
+    private fun tablesWith(id: Long): List<String> {
+        val tables = mutableListOf<String>()
+        db.query("SELECT name FROM sqlite_master WHERE type = 'table'", null).use { while (it.moveToNext()) tables += it.getString(0) }
+        return tables.filter { table ->
+            val columns = mutableListOf<String>()
+            db.query("PRAGMA table_info('$table')", null).use { while (it.moveToNext()) columns += it.getString(1) }
+            val column = if (table == "pets") "id" else "petId"
+            column in columns && db.query("SELECT 1 FROM $table WHERE $column = $id", null).use { it.count > 0 }
+        }
+    }
+
+    private suspend fun activeIds() =
+        repo
+            .observeAll()
+            .first()
+            .filter { it.isActive }
+            .map { it.id }
+
+    @Test fun `everything that belongs to a released pet goes with it`() =
+        runTest {
+            val miso = settledPet("Miso")
+            val biscuit = settledPet("Biscuit")
+            val everywhere = listOf("pets", "care_events", "pet_environment", "finds", "carried_find", "surprises")
+            assertThat(tablesWith(miso)).containsExactlyElementsIn(everywhere)
+            repo.release(miso)
+            assertThat(tablesWith(miso)).isEmpty()
+            assertThat(tablesWith(biscuit)).containsExactlyElementsIn(everywhere)
+        }
+
+    @Test fun `after the current pet comes the first that is left`() =
+        runTest {
+            val (one, two, three) = listOf("One", "Two", "Three").map { repo.adopt(it, Species.CAT, Coat.Ginger) }
+            repo.release(three)
+            assertThat(activeIds()).containsExactly(one)
+            repo.release(one)
+            assertThat(activeIds()).containsExactly(two)
+        }
+
+    @Test fun `releasing another pet leaves the current one alone`() =
+        runTest {
+            val one = repo.adopt("One", Species.CAT, Coat.Ginger)
+            val two = repo.adopt("Two", Species.CAT, Coat.Ginger)
+            repo.adopt("Three", Species.CAT, Coat.Ginger)
+            repo.setActive(two)
+            repo.release(one)
+            assertThat(activeIds()).containsExactly(two)
+            repo.release(99)
+            assertThat(activeIds()).containsExactly(two)
+        }
+
+    @Test fun `the last pet can go too, and the next one to be adopted is current`() =
+        runTest {
+            repo.release(repo.adopt("Miso", Species.CAT, Coat.Ginger))
+            assertThat(repo.observeAll().first()).isEmpty()
+            assertThat(repo.observeActive().first()).isNull()
+            val next = repo.adopt("Biscuit", Species.CAT, Coat.Ginger)
+            assertThat(activeIds()).containsExactly(next)
+        }
+
+    @Test fun `whatever still arrives for a released pet does nothing`() =
+        runTest {
+            val biscuit = repo.adopt("Biscuit", Species.CAT, Coat.Ginger)
+            val miso = settledPet("Miso")
+            val room = checkNotNull(repo.getEnvironment(miso))
+            repo.release(miso)
+            repo.saveEnvironment(miso, room)
+            repo.feed(miso)
+            repo.play(miso, leaps = 3)
+            repo.walk(WalkResult(miso, searches = 2, find = Find.Marble))
+            repo.runDecayTick(miso)
+            repo.rename(miso, "Ghost")
+            repo.dropSurprise(miso)
+            assertThat(repo.sortOut(miso)).isNull()
+            assertThat(repo.comeBack(miso)).isNull()
+            assertThat(repo.setActive(miso)).isFalse()
+            assertThat(tablesWith(miso)).isEmpty()
+            assertThat(activeIds()).containsExactly(biscuit)
+        }
 }

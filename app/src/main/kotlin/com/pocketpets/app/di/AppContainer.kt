@@ -10,6 +10,7 @@ import com.pocketpets.app.data.repo.PetRepository
 import com.pocketpets.app.data.settings.SettingsDataStore
 import com.pocketpets.app.sound.SoundPlayer
 import com.pocketpets.app.sound.SoundPoolPlayer
+import com.pocketpets.app.work.NotificationHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -69,6 +70,10 @@ class AppContainer(
 
     val settings: SettingsDataStore by lazy {
         SettingsDataStore(appContext)
+    }
+
+    val notifications: NotificationHelper by lazy {
+        NotificationHelper(appContext, settings, clock)
     }
 
     /** Plays whatever it is given. The screens go through `GameSounds`, which knows when to be quiet. */

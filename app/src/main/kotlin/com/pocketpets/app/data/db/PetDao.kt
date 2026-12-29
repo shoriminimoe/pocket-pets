@@ -31,6 +31,13 @@ interface PetDao {
         name: String,
     )
 
+    /** What belongs to it in other tables goes too, except its care events. */
+    @Query("DELETE FROM pets WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("SELECT MIN(id) FROM pets")
+    suspend fun firstId(): Long?
+
     @Query("UPDATE pets SET isActive = 0")
     suspend fun clearActiveFlag()
 

@@ -174,7 +174,7 @@ class CoatRenderTest : ScreenTest() {
             ).containsAtLeast("Adult ginger cat", "Adult grey tabby cat", "Adult Siamese cat")
         }
         render("coat_list", afterStart = check, check = { picture = it }) {
-            PetList(pets, { GrowthStage.ADULT }, { 30 }, onSelect = {}, onAdopt = {}, onRename = {})
+            PetList(pets, { GrowthStage.ADULT }, { 30 }, onSelect = {}, onAdopt = {}, onOptions = {})
         }
         for (coat in Coat.entries - Coat.Ginger) {
             val colour = marker(catSheet(GrowthStage.ADULT, coat), catSheet(GrowthStage.ADULT, Coat.Ginger))

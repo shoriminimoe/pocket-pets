@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.pocketpets.app.R
 import com.pocketpets.app.domain.Coat
 import com.pocketpets.app.domain.GrowthStage
+import com.pocketpets.app.domain.NewHomes
 import com.pocketpets.app.domain.Pet
 import com.pocketpets.app.ui.pet.CatAnimations
 import com.pocketpets.app.ui.pet.CatEffects
@@ -71,11 +72,16 @@ fun PetSelectorSheet(
             },
             onAdopt = onAdopt,
             onRename = { pet, name -> vm.rename(pet.id, name) },
+            onRelease = { vm.release(it.id) },
+            onNobodyLeft = onDismiss,
         )
     }
 }
 
-/** The list of pets, or the page to rename one of them. */
+/** What the sheet shows about one pet, in place of the list. */
+private enum class Page { Options, Rename, Release }
+
+/** The list of pets, or a page about one of them. */
 @Composable
 internal fun PetSheet(
     pets: List<Pet>,
@@ -84,23 +90,70 @@ internal fun PetSheet(
     onSelect: (Pet) -> Unit,
     onAdopt: () -> Unit,
     onRename: (Pet, String) -> Unit,
+    onRelease: (Pet) -> Unit,
+    onNobodyLeft: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var renaming by rememberSaveable { mutableStateOf<Long?>(null) }
-    val pet = pets.firstOrNull { it.id == renaming }
-    if (pet == null) {
-        PetList(pets, stageOf, ageInDays, onSelect, onAdopt, onRename = { renaming = it.id }, modifier)
+    var chosen by rememberSaveable { mutableStateOf<Long?>(null) }
+    var page by rememberSaveable { mutableStateOf(Page.Options) }
+    var farewell by rememberSaveable { mutableStateOf<Farewell?>(null) }
+    var isLeaving by rememberSaveable { mutableStateOf(false) }
+
+    // Saving a release takes a moment, and until then the pet is still among them.
+    val here = pets.filter { it.id != farewell?.petId }
+    val pet = here.firstOrNull { it.id == chosen }
+    val gone = farewell
+    if (gone != null && isLeaving) {
+        // With nobody left there is no list to go on to.
+        Goodbye(gone, onDone = { if (here.isEmpty()) onNobodyLeft() else isLeaving = false }, modifier)
+    } else if (pet == null) {
+        val onOptions = { it: Pet ->
+            chosen = it.id
+            page = Page.Options
+        }
+        PetList(here, stageOf, ageInDays, onSelect, onAdopt, onOptions, modifier)
     } else {
-        RenamePet(
-            pet,
-            stageOf(pet),
-            onSave = {
-                onRename(pet, it)
-                renaming = null
-            },
-            onCancel = { renaming = null },
-            modifier,
-        )
+        val toOptions = { page = Page.Options }
+        when (page) {
+            Page.Options -> {
+                PetOptions(
+                    pet,
+                    stageOf(pet),
+                    onRename = { page = Page.Rename },
+                    onRelease = { page = Page.Release },
+                    onBack = { chosen = null },
+                    modifier,
+                )
+            }
+
+            Page.Rename -> {
+                RenamePet(
+                    pet,
+                    stageOf(pet),
+                    onSave = {
+                        onRename(pet, it)
+                        toOptions()
+                    },
+                    onCancel = toOptions,
+                    modifier,
+                )
+            }
+
+            Page.Release -> {
+                ReleasePet(
+                    pet,
+                    stageOf(pet),
+                    onRelease = {
+                        farewell = Farewell(pet.id, pet.name, stageOf(pet), pet.coat, NewHomes.lineFor(pet.name))
+                        isLeaving = true
+                        chosen = null
+                        onRelease(pet)
+                    },
+                    onKeep = toOptions,
+                    modifier,
+                )
+            }
+        }
     }
 }
 
@@ -111,7 +164,7 @@ internal fun PetList(
     ageInDays: (Pet) -> Int,
     onSelect: (Pet) -> Unit,
     onAdopt: () -> Unit,
-    onRename: (Pet) -> Unit,
+    onOptions: (Pet) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -120,7 +173,7 @@ internal fun PetList(
     ) {
         Text("Your pets", style = MaterialTheme.typography.titleLarge)
         pets.forEach { pet ->
-            PetRow(pet, stageOf(pet), ageInDays(pet), onClick = { onSelect(pet) }, onRename = { onRename(pet) })
+            PetRow(pet, stageOf(pet), ageInDays(pet), onClick = { onSelect(pet) }, onOptions = { onOptions(pet) })
         }
         PixelButton("Adopt new pet", onClick = onAdopt, modifier = Modifier.fillMaxWidth())
     }
@@ -132,7 +185,7 @@ private fun PetRow(
     stage: GrowthStage,
     days: Int,
     onClick: () -> Unit,
-    onRename: () -> Unit,
+    onOptions: () -> Unit,
 ) {
     Row(
         modifier =
@@ -160,7 +213,7 @@ private fun PetRow(
             Text("${stageLabel(stage)} ${pet.coat.label} ${pet.species.name.lowercase()}", style = details, color = InkSoft)
             Text(ageLabel(days), style = details, color = InkSoft)
         }
-        PixelIconButton(R.drawable.ic_pencil, contentDescription = "Rename ${pet.name}", onClick = onRename)
+        PixelIconButton(R.drawable.ic_more, contentDescription = "Options for ${pet.name}", onClick = onOptions)
     }
 }
 

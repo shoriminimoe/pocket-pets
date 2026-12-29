@@ -18,7 +18,7 @@ import org.junit.Test
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** Giving a pet another name, from the list of pets. */
+/** Giving a pet another name, from its options. */
 class RenameScreenTest : ScreenTest() {
     private var pets by mutableStateOf(
         listOf(
@@ -44,6 +44,8 @@ class RenameScreenTest : ScreenTest() {
                 renamed += pet.id to name
                 pets = pets.map { if (it.id == pet.id) it.copy(name = name.trim()) else it }
             },
+            onRelease = {},
+            onNobodyLeft = {},
         )
     }
 
@@ -70,11 +72,16 @@ class RenameScreenTest : ScreenTest() {
 
     private fun isOff(label: String) = button(label).config.getOrNull(SemanticsProperties.Disabled) != null
 
-    private fun seesTheList() = sees("Your pets") && sees("Adopt new pet")
+    private fun startRenaming(name: String) {
+        press("Options for $name")
+        press("Rename")
+    }
 
-    @Test fun `every pet has a pencil`() =
+    private fun seesTheOptionsOf(name: String) = sees(name) && sees("Release") && sees("Back")
+
+    @Test fun `every pet has options`() =
         inSheet("rename_list") {
-            for (pet in pets) button("Rename ${pet.name}")
+            for (pet in pets) button("Options for ${pet.name}")
             val lines = nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text }
             assertThat(lines).containsAtLeast("Sir Pounce", "Adult grey tabby cat", "30 days old").inOrder()
             assertThat(selected).isEmpty()
@@ -82,7 +89,7 @@ class RenameScreenTest : ScreenTest() {
 
     @Test fun `the page starts with the name the pet has, ready to type`() =
         inSheet("rename") {
-            press("Rename Marmalade")
+            startRenaming("Marmalade")
             assertThat(sees("Your pets")).isFalse()
             assertThat(sees("Rename Marmalade")).isTrue()
             val field = field().config
@@ -92,51 +99,51 @@ class RenameScreenTest : ScreenTest() {
             assertThat(isOff("Save")).isFalse()
         }
 
-    @Test fun `saving goes back to the list, with the new name`() =
+    @Test fun `saving goes back to the options, with the new name`() =
         inSheet("rename_saved") {
-            press("Rename Marmalade")
+            startRenaming("Marmalade")
             type("Pepper")
             press("Save")
             assertThat(renamed).containsExactly(2L to "Pepper")
-            assertThat(seesTheList()).isTrue()
-            assertThat(sees("Pepper")).isTrue()
+            assertThat(seesTheOptionsOf("Pepper")).isTrue()
             assertThat(selected).isEmpty()
         }
 
     @Test fun `done on the keyboard saves too`() =
         inSheet("rename_done") {
-            press("Rename Biscuit")
+            startRenaming("Biscuit")
             type("Pepper")
             field().config[SemanticsActions.OnImeAction].action!!()
             idle(100)
             assertThat(renamed).containsExactly(1L to "Pepper")
-            assertThat(seesTheList()).isTrue()
+            assertThat(seesTheOptionsOf("Pepper")).isTrue()
         }
 
     @Test fun `never mind and back change nothing, and the next try starts afresh`() =
         inSheet("rename_cancelled") {
+            press("Options for Marmalade")
             for (leave in listOf({ press("Never mind") }, { activity.onBackPressedDispatcher.onBackPressed() })) {
-                press("Rename Marmalade")
+                press("Rename")
                 type("Pepper")
                 leave()
                 idle(100)
-                assertThat(seesTheList()).isTrue()
+                assertThat(seesTheOptionsOf("Marmalade")).isTrue()
                 assertThat(activity.isFinishing).isFalse()
             }
-            press("Rename Marmalade")
+            press("Rename")
             assertThat(field().config[SemanticsProperties.EditableText].text).isEqualTo("Marmalade")
             assertThat(renamed).isEmpty()
         }
 
     @Test fun `a pet needs a name of up to 20 characters`() =
         inSheet("rename_too_long") {
-            press("Rename Marmalade")
+            startRenaming("Marmalade")
             for (name in listOf("", "   ", "Marmalade the Magnificent")) {
                 type(name)
                 assertWithMessage("'$name'").that(isOff("Save")).isTrue()
                 field().config[SemanticsActions.OnImeAction].action!!()
                 idle(100)
-                assertThat(seesTheList()).isFalse()
+                assertThat(sees("Never mind")).isTrue()
             }
             assertThat(renamed).isEmpty()
         }
@@ -154,7 +161,7 @@ class RenameScreenTest : ScreenTest() {
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun `the list on a small phone with large text`() {
         RuntimeEnvironment.setFontScale(1.5f)
-        inSheet("rename_list_small") { bigEnough("Rename Biscuit", "Rename Marmalade", "Rename Sir Pounce") }
+        inSheet("rename_list_small") { bigEnough("Options for Biscuit", "Options for Marmalade", "Options for Sir Pounce") }
     }
 
     @Test
@@ -162,7 +169,7 @@ class RenameScreenTest : ScreenTest() {
     fun `the page on a small phone with large text`() {
         RuntimeEnvironment.setFontScale(1.5f)
         inSheet("rename_small") {
-            press("Rename Sir Pounce")
+            startRenaming("Sir Pounce")
             bigEnough("Save", "Never mind")
         }
     }
