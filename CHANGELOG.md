@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.12.0](https://github.com/shoriminimoe/pocket-pets/compare/v0.11.1...v0.12.0) (2026-12-29)
+
+
+### Features
+
+* give every pet its own treasures ([f4a22f5](https://github.com/shoriminimoe/pocket-pets/commit/f4a22f52ff09dcf4bd8b945f5d8e30fec620ce15)), closes [#133](https://github.com/shoriminimoe/pocket-pets/issues/133)
+* release a pet to a new home ([16fe70f](https://github.com/shoriminimoe/pocket-pets/commit/16fe70fa7a63273601a841f42afa424ee909e3b3)), closes [#126](https://github.com/shoriminimoe/pocket-pets/issues/126)
+* show the font's licence in the app ([4e42ec3](https://github.com/shoriminimoe/pocket-pets/commit/4e42ec3333a9602c7349990d6557fc6039a9570b))
+
+
+### Bug Fixes
+
+* count every day and night of a long gap in a cat's energy ([9854ab6](https://github.com/shoriminimoe/pocket-pets/commit/9854ab6c7773086db73c49c8a9c8794c72156ad2)), closes [#145](https://github.com/shoriminimoe/pocket-pets/issues/145)
+* let Back leave the app after adopting another cat ([3aa318f](https://github.com/shoriminimoe/pocket-pets/commit/3aa318f4f2f7c7b9869f4277df5612dc27cc486b)), closes [#144](https://github.com/shoriminimoe/pocket-pets/issues/144)
+* show the pet of a tapped notification when the app is already open ([f223372](https://github.com/shoriminimoe/pocket-pets/commit/f223372c82cc9f01489ffd62bc63372ee0454c6d)), closes [#130](https://github.com/shoriminimoe/pocket-pets/issues/130)
+
 ## [0.11.1](https://github.com/shoriminimoe/pocket-pets/compare/v0.11.0...v0.11.1) (2026-12-28)
 
 
