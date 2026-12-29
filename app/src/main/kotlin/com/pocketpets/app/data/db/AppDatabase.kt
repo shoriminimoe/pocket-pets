@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         CarriedFindEntity::class,
         SurpriseEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 @TypeConverters(Converters::class)
@@ -85,7 +85,29 @@ abstract class AppDatabase : RoomDatabase() {
                 }
             }
 
+        /** All pets shared their treasures. Now each goes to the pet that found it, and keeps its place on the shelf. */
+        private val MIGRATION_5_6 =
+            object : Migration(5, 6) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("ALTER TABLE finds RENAME TO shared_finds")
+                    db.execSQL(
+                        "CREATE TABLE finds (petId INTEGER NOT NULL, find TEXT NOT NULL, foundAt INTEGER NOT NULL, shelf INTEGER, " +
+                            "PRIMARY KEY(petId, find), FOREIGN KEY(petId) REFERENCES pets(id) ON DELETE CASCADE)",
+                    )
+                    db.execSQL("INSERT INTO finds SELECT petId, find, foundAt, shelf FROM shared_finds")
+                    db.execSQL("DROP TABLE shared_finds")
+
+                    db.execSQL("ALTER TABLE carried_find RENAME TO one_carried_find")
+                    db.execSQL(
+                        "CREATE TABLE carried_find (petId INTEGER PRIMARY KEY NOT NULL, find TEXT NOT NULL, " +
+                            "FOREIGN KEY(petId) REFERENCES pets(id) ON DELETE CASCADE)",
+                    )
+                    db.execSQL("INSERT INTO carried_find SELECT petId, find FROM one_carried_find")
+                    db.execSQL("DROP TABLE one_carried_find")
+                }
+            }
+
         /** One for every version. If one is missing, nobody who updates from that version can reach their pets. */
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
     }
 }

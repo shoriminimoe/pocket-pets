@@ -53,7 +53,6 @@ class WalkJourneyTest : JourneyTest() {
             click("Go home")
             if (sees("6 searches left")) click("Go home")
             waitFor("shelf with a find") { sees("Shelf, 1 find") }
-            assertThat(finds().single().finder).isEqualTo("Biscuit")
             assertThat(finds().single().shelf).isEqualTo(0)
             assertThat(walkEvents()).isEqualTo(1)
             assertThat(before - energy()).isIn(
@@ -72,7 +71,7 @@ class WalkJourneyTest : JourneyTest() {
     }
 
     @Test fun `what the cat carried when the app was closed is on the shelf at the next start`() {
-        runBlocking { container.database.findDao().carry(CarriedFindEntity(Find.Marble.name, cat)) }
+        runBlocking { container.database.findDao().carry(cat, Find.Marble.name) }
         render("journey_restart", afterStart = {
             waitFor("shelf with a find") { sees("Shelf, 1 find") }
         }) { AppNav() }
@@ -83,14 +82,13 @@ class WalkJourneyTest : JourneyTest() {
     @Test fun `turning the phone during a walk leaves the find in the cat's mouth`() {
         runBlocking {
             container.settle()
-            container.database.findDao().carry(CarriedFindEntity(Find.Marble.name, cat))
+            container.database.findDao().carry(cat, Find.Marble.name)
             container.settle()
             assertThat(
                 container.database
                     .findDao()
-                    .carried()
-                    ?.find,
-            ).isEqualTo("Marble")
+                    .carried(),
+            ).containsExactly(CarriedFindEntity(cat, "Marble"))
         }
         assertThat(finds()).isEmpty()
     }
@@ -125,13 +123,35 @@ class WalkJourneyTest : JourneyTest() {
             idle(1_500)
             click("Go home")
             waitFor("living room") { sees("Marmalade") && sees("Lead") }
-            waitFor("shelf with a find") { sees("Shelf, 1 find") }
+            waitFor("saved walk") { finds(cat).size == 1 }
             repeat(10) {
                 idle(100)
                 Thread.sleep(5)
                 assertThat(claims.filter(::sees)).isEmpty()
+                assertThat(sees("Empty shelf")).isTrue()
             }
-            assertThat(finds().single().finder).isEqualTo("Biscuit")
+            assertThat(finds(other)).isEmpty()
+            runBlocking { container.petRepository.setActive(cat) }
+            waitFor("Biscuit's shelf with a find") { sees("Biscuit") && sees("Shelf, 1 find") }
+        }) { AppNav() }
+    }
+
+    @Test fun `the shelf and the cabinet show what the pet in the room has found`() {
+        val other = runBlocking { container.petRepository.adopt("Marmalade", Species.CAT, Coat.Calico) }
+        runBlocking(Dispatchers.IO) {
+            container.database.openHelper.writableDatabase.run {
+                execSQL("INSERT INTO finds (find, petId, foundAt, shelf) VALUES ('Marble', $cat, 0, 0)")
+                execSQL("INSERT INTO finds (find, petId, foundAt, shelf) VALUES ('Acorn', $other, 0, 1), ('Twig', $other, 0, 2)")
+            }
+        }
+        render("journey_own_treasures", afterStart = {
+            waitFor("Marmalade's shelf") { sees("Marmalade") && sees("Shelf, 2 finds") }
+            runBlocking { container.petRepository.setActive(cat) }
+            waitFor("Biscuit's shelf", each = { if (sees("Biscuit")) assertThat(sees("Shelf, 2 finds")).isFalse() }) {
+                sees("Biscuit") && sees("Shelf, 1 find")
+            }
+            click("Shelf, 1 find")
+            waitFor("cabinet") { sheetShows("1 of 24 found") }
         }) { AppNav() }
     }
 

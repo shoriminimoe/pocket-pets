@@ -73,7 +73,7 @@ interface PetRepo {
         rounds: Int,
     )
 
-    /** Records a walk in the park and adds what the cat brought home to the collection. */
+    /** Records a walk in the park and adds what the cat brought home to its treasures. */
     suspend fun walk(result: WalkResult)
 
     /**
@@ -201,7 +201,7 @@ class PetRepository(
     override suspend fun walk(result: WalkResult) =
         db.withTransaction {
             if (result.searches > 0) mutate(result.petId, "walk") { StatAdjustments.walk(it, result.searches, result.eaten) }
-            result.find?.let { findDao.bringHome(it.name, result.petId, clock.now()) }
+            result.find?.let { findDao.bringHome(result.petId, it.name, clock.now()) }
             surpriseDao.seen(result.petId, clock.now())
         }
 
@@ -229,15 +229,15 @@ class PetRepository(
             away = now - before.lastSeenAt,
             last = surpriseNamed(before.last),
             bowlIsEmpty = envDao.getByPetId(before.petId)?.bowlFilled != true,
-            owned = findDao.names().let { names -> Find.entries.filter { it.name in names }.toSet() },
+            owned = findDao.names(before.petId).let { names -> Find.entries.filter { it.name in names }.toSet() },
             rng = rng,
         )
 
-    /** A gift that has turned up somewhere else in the meantime is a sock now. */
+    /** A gift that the cat has found somewhere else in the meantime is a sock now. */
     private suspend fun waitingIn(saved: SurpriseEntity): Waiting? {
         val kind = surpriseNamed(saved.waiting) ?: return null
         val gift = Find.entries.firstOrNull { it.name == saved.gift }
-        return Waiting(kind, gift?.takeIf { it.name !in findDao.names() })
+        return Waiting(kind, gift?.takeIf { it.name !in findDao.names(saved.petId) })
     }
 
     private fun surpriseNamed(name: String?): Surprise? = Surprise.entries.firstOrNull { it.name == name }
@@ -246,7 +246,7 @@ class PetRepository(
         db.withTransaction {
             val waiting = surpriseDao.of(id)?.let { waitingIn(it) } ?: return@withTransaction null
             surpriseDao.clear(id)
-            waiting.gift?.let { findDao.add(it.name, id, clock.now()) }
+            waiting.gift?.let { findDao.add(id, it.name, clock.now()) }
             mutate(id, "surprise", StatAdjustments::sortOut)
             waiting
         }

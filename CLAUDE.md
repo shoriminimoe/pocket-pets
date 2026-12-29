@@ -71,7 +71,7 @@ A pet has one `Coat` for life, picked from a litter of three on the adoption scr
 
 ### Names
 
-`PetName.isValid` is the rule wherever a name is typed (`NameField`). `PetRepo.rename` writes only the name, and stat writes (`PetCareUpdate`) never do, so neither can undo the other. Always look a name up by pet id, as the cabinet does for who found something, so that a new name shows everywhere.
+`PetName.isValid` is the rule wherever a name is typed (`NameField`). `PetRepo.rename` writes only the name, and stat writes (`PetCareUpdate`) never do, so neither can undo the other. Always look a name up by pet id, so that a new name shows everywhere.
 
 ### Talking and eating
 
@@ -117,13 +117,21 @@ After 3 hours away, 1 return in 4 finds the cat up to something: a gift, asleep 
 - The bowl is part of the drawing of the cat in it, which is placed by the bowl, not by the cat's `position`.
 - `Surprise`s are saved by name, so don't rename one.
 
+### Treasures
+
+A treasure belongs to the pet that found it: `finds` is keyed by pet and find, so two pets can have the same, each with a shelf and a cabinet of its own. What is missing, new or in a gift always means for this pet.
+
+- Everything in `FindDao` and `CollectionRepo` takes the pet's id. Pass the id of the pet that did it (`WalkResult.petId`), not of the current one, which may have changed in the meantime.
+- `ShelfViewModel` follows the current pet. Its `Treasures` say whose they are, and `PetScreen` asks for `shelfOf` the pet that it shows, so one pet's things never stand on another's shelf during a switch.
+- Bringing something to a pet that is gone does nothing.
+
 ### The park
 
 Tapping the lead opens `park/{petId}`: one walk with one pet, in `WalkRules` (pure), `WalkEngine` (moves the cat only while watched) and `ParkViewModel`. How a walk feels depends only on the constants in `WalkRules`, `FishRules` and `Finds`.
 
 - Everything random (what is hidden where, the distractions, the fish) is decided in `WalkRules.start`.
 - Coordinates in a walk are art pixels from the park's left edge and down from the horizon, the same in every window. `ParkMap` holds the places and `ParkLayout` fits them to a window. A cat's `Position` there is the middle of its feet, not the corner of its cell.
-- What the cat picks up is saved at once in `carried_find`; `PetRepo.walk` turns it into a row of `finds`, in the same transaction as the stats. `AppContainer.settle` brings home what was left over when the app was closed. It must run once per process, before the first walk, and never during one.
+- What the cat picks up is saved at once in `carried_find`, one row per pet; `PetRepo.walk` turns it into a row of `finds`, in the same transaction as the stats. `AppContainer.settle` brings home what was left over when the app was closed. It must run once per process, before the first walk, and never during one.
 - The pond is a `Spot` like the others, but the cat fishes there: `WalkRules.tick` hands over to `FishRules`, for one swipe at three shadows. A swipe is judged by `Fishing.elapsed`, the same time that `FishRules.swim` draws the fish by, so what you see is what counts. It works on touch, not on release.
 - A paw print is used for each place searched and each go at the pond: count them with `Walk.used`, not `searched`.
 - `Find`s are saved by name, so don't rename one.

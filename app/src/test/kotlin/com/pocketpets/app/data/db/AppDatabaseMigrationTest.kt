@@ -1,6 +1,7 @@
 package com.pocketpets.app.data.db
 
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
@@ -23,7 +24,7 @@ class AppDatabaseMigrationTest {
                 .name(null) // in-memory
                 .callback(
                     object : SupportSQLiteOpenHelper.Callback(1) {
-                        override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                        override fun onCreate(db: SupportSQLiteDatabase) {
                             // Mirror Room's v1 schema for the two existing tables. Room generates
                             // these DDLs from the entity definitions; we restate them here so the
                             // migration runs against a representative v1 database.
@@ -52,7 +53,7 @@ class AppDatabaseMigrationTest {
                         }
 
                         override fun onUpgrade(
-                            db: androidx.sqlite.db.SupportSQLiteDatabase,
+                            db: SupportSQLiteDatabase,
                             oldVersion: Int,
                             newVersion: Int,
                         ) = Unit
@@ -162,11 +163,12 @@ class AppDatabaseMigrationTest {
     private fun oldFile(
         version: Int,
         name: String,
+        fill: (SupportSQLiteDatabase) -> Unit = {},
     ) {
         ctx.deleteDatabase(name)
         val callback =
             object : SupportSQLiteOpenHelper.Callback(version) {
-                override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
                     db.execSQL(
                         "CREATE TABLE pets (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, species TEXT NOT NULL, " +
                             "bornAt INTEGER NOT NULL, hunger REAL NOT NULL, cleanliness REAL NOT NULL, happiness REAL NOT NULL, " +
@@ -190,10 +192,12 @@ class AppDatabaseMigrationTest {
                         AppDatabase.MIGRATIONS[2].migrate(db)
                         db.execSQL("INSERT INTO surprises VALUES (5, 0, 'Plant', NULL, 'Plant')")
                     }
+                    if (version >= 5) AppDatabase.MIGRATIONS[3].migrate(db)
+                    fill(db)
                 }
 
                 override fun onUpgrade(
-                    db: androidx.sqlite.db.SupportSQLiteDatabase,
+                    db: SupportSQLiteDatabase,
                     oldVersion: Int,
                     newVersion: Int,
                 ) = Unit
@@ -222,6 +226,33 @@ class AppDatabaseMigrationTest {
             openHelper.readableDatabase.version.also { close() }
         }
 
+    @Test fun `every pet keeps the treasures it found, where they were`() {
+        val name = "shared_treasures.db"
+        oldFile(5, name) { db ->
+            db.execSQL(
+                "INSERT INTO pets (id, name, species, bornAt, hunger, cleanliness, happiness, energy, lastTickAt, isActive, poopCount) " +
+                    "VALUES (7, 'Miso', 'CAT', 0, 90.0, 80.0, 70.0, 60.0, 0, 0, 0)",
+            )
+            db.execSQL("INSERT INTO finds VALUES ('Marble', 7, 1000, 0), ('Twig', 7, 2000, NULL), ('Daisy', 5, 3000, NULL)")
+            db.execSQL("INSERT INTO carried_find VALUES ('Koi', 7, 1)")
+        }
+        val db = openNow(name)
+        val finds = mutableListOf<String>()
+        db.query("SELECT petId, find, foundAt, shelf FROM finds ORDER BY petId, find", null).use {
+            while (it.moveToNext()) finds += (0..3).joinToString { i -> it.getString(i) ?: "cabinet" }
+        }
+        assertThat(finds)
+            .containsExactly("5, Acorn, 0, 2", "5, Daisy, 3000, cabinet", "7, Marble, 1000, 0", "7, Twig, 2000, cabinet")
+            .inOrder()
+        db.query("SELECT petId, find FROM carried_find", null).use {
+            assertThat(it.moveToNext()).isTrue()
+            assertThat(it.getLong(0) to it.getString(1)).isEqualTo(7L to "Koi")
+        }
+        // Now both can have the same.
+        db.openHelper.writableDatabase.execSQL("INSERT INTO finds (petId, find, foundAt, shelf) VALUES (5, 'Marble', 0, 0)")
+        db.close()
+    }
+
     @Test fun `there is a migration for every step up to the current version`() {
         val steps = AppDatabase.MIGRATIONS.map { it.startVersion to it.endVersion }
         assertThat(steps).containsExactlyElementsIn((1 until currentVersion()).map { it to it + 1 }).inOrder()
@@ -239,7 +270,7 @@ class AppDatabaseMigrationTest {
                 assertThat(pet.isActive).isTrue()
                 assertThat(pet.coat).isEqualTo(Coat.Ginger)
                 assertThat(db.petEnvironmentDao().getByPetId(5)?.catX).isEqualTo(if (version >= 2) 10f else null)
-                val finds = db.findDao().observe().first()
+                val finds = db.findDao().observe(5).first()
                 assertThat(finds.map { it.find }).isEqualTo(if (version >= 3) listOf("Acorn") else emptyList<String>())
                 assertThat(db.surpriseDao().of(5)?.waiting).isEqualTo(if (version >= 4) "Plant" else null)
                 db.close()

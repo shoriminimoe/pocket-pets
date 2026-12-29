@@ -50,7 +50,7 @@ class ParkScreenTest : ScreenTest() {
     ) {
         val scope = CoroutineScope(SupervisorJob() + Handler(Looper.getMainLooper()).asCoroutineDispatcher())
         val collection = FakeCollection()
-        collection.items.value = owned.map { FoundItem(it, "Biscuit", noon, null) }
+        collection.items.value = mapOf(1L to owned.map { FoundItem(it, noon, null) })
         val vm =
             ParkViewModel(
                 1,

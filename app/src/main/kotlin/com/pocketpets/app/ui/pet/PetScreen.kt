@@ -92,6 +92,7 @@ import com.pocketpets.app.ui.pixel.drawArt
 import com.pocketpets.app.ui.pixel.nineSlice
 import com.pocketpets.app.ui.pixel.rememberArt
 import com.pocketpets.app.ui.pixel.rememberPixelScale
+import com.pocketpets.app.ui.shelf.Treasures
 import com.pocketpets.app.ui.sprite.Direction
 import com.pocketpets.app.ui.sprite.rememberSpriteFrame
 import com.pocketpets.app.ui.sprite.srcOffsetFor
@@ -120,7 +121,7 @@ fun PetScreen(
     onOpenSelector: () -> Unit,
     modifier: Modifier = Modifier,
     sounds: SoundPlayer = SoundPlayer.Silent,
-    shelf: List<Find?> = emptyList(),
+    treasures: Treasures = Treasures(),
     onOpenShelf: () -> Unit = {},
     onGoOut: () -> Unit = {},
 ) {
@@ -133,6 +134,7 @@ fun PetScreen(
         onStopOrDispose {}
     }
     val pet = state.pet
+    val shelf = remember(treasures, pet?.id) { treasures.shelfOf(pet?.id) }
     val frame = rememberAmbientFrame()
     val dragController = remember { DragController() }
 

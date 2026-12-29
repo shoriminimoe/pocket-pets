@@ -55,7 +55,7 @@ object WalkRules {
             WalkState.Home,
         )
 
-    /** A new walk for a pet whose household has [owned] so far. */
+    /** A new walk for a pet that has [owned] so far. */
     fun start(
         petId: Long,
         owned: Set<Find>,
