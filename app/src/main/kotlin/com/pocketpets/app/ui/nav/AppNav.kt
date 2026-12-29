@@ -42,6 +42,7 @@ import com.pocketpets.app.ui.pet.PetViewModel
 import com.pocketpets.app.ui.pixel.LocalClickSound
 import com.pocketpets.app.ui.select.PetSelectorSheet
 import com.pocketpets.app.ui.select.PetSelectorViewModel
+import com.pocketpets.app.ui.settings.LicencesScreen
 import com.pocketpets.app.ui.settings.SettingsScreen
 import com.pocketpets.app.ui.settings.SettingsViewModel
 import com.pocketpets.app.ui.shelf.CabinetSheet
@@ -224,7 +225,14 @@ fun AppNav() {
                                 initializer { SettingsViewModel(container.settings) }
                             },
                     )
-                SettingsScreen(vm, onBack = { nav.popBackStack() })
+                SettingsScreen(
+                    vm,
+                    onBack = { nav.popBackStack() },
+                    onOpenLicences = { nav.navigate("licences") { launchSingleTop = true } },
+                )
+            }
+            composable("licences") {
+                LicencesScreen(onBack = { nav.popBackStack() })
             }
         }
     }

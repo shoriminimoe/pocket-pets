@@ -417,7 +417,7 @@ class ScreenRenderTest : ScreenTest() {
     @Test
     fun settings() {
         val vm = SettingsViewModel(SettingsDataStore(ApplicationProvider.getApplicationContext<Context>()))
-        render("settings", afterStart = { Thread.sleep(200) }) { SettingsScreen(vm, onBack = {}) }
+        render("settings", afterStart = { Thread.sleep(200) }) { SettingsScreen(vm, onBack = {}, onOpenLicences = {}) }
     }
 
     /** The cat's dark outline and orange fur should be where its behaviour says it is. */

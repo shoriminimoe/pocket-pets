@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.pocketpets.app.BuildConfig
 import com.pocketpets.app.R
+import com.pocketpets.app.ui.pixel.PixelButton
 import com.pocketpets.app.ui.pixel.PixelIconButton
 import com.pocketpets.app.ui.pixel.PixelToggleRow
 import com.pocketpets.app.ui.pixel.artDp
@@ -35,6 +36,7 @@ import com.pocketpets.app.ui.theme.InkSoft
 fun SettingsScreen(
     vm: SettingsViewModel,
     onBack: () -> Unit,
+    onOpenLicences: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val s by vm.settings.collectAsState()
@@ -45,23 +47,7 @@ fun SettingsScreen(
         val current = s ?: return@Box
         val soundsOn = sounds ?: return@Box
         val vibrationOn = vibration ?: return@Box
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .safeDrawingPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(artDp(3)),
-            verticalArrangement = Arrangement.spacedBy(artDp(3)),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().nineSlice(R.drawable.ui_panel).padding(artDp(7)),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PixelIconButton(R.drawable.ic_back, contentDescription = "Back", onClick = onBack)
-                Text("Settings", style = MaterialTheme.typography.titleLarge)
-            }
+        Page("Settings", onBack) {
             Section("Sound and touch") {
                 PixelToggleRow("Sounds", soundsOn, vm::setSoundsOn)
                 PixelToggleRow("Vibration", vibrationOn, vm::setVibrationOn)
@@ -79,13 +65,48 @@ fun SettingsScreen(
             }
             Section("About") {
                 Text("Version ${BuildConfig.VERSION_NAME}", color = InkSoft)
+                PixelButton(
+                    "Licences",
+                    onClick = onOpenLicences,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    quiet = true,
+                )
             }
         }
     }
 }
 
+/** Panels below each other, under one with the [title] and the way back. */
 @Composable
-private fun Section(
+internal fun Page(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(artDp(3)),
+        verticalArrangement = Arrangement.spacedBy(artDp(3)),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().nineSlice(R.drawable.ui_panel).padding(artDp(7)),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PixelIconButton(R.drawable.ic_back, contentDescription = "Back", onClick = onBack)
+            Text(title, style = MaterialTheme.typography.titleLarge)
+        }
+        content()
+    }
+}
+
+@Composable
+internal fun Section(
     title: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -96,7 +117,7 @@ private fun Section(
 }
 
 @Composable
-private fun WallpaperBackground() {
+internal fun WallpaperBackground() {
     val wall = rememberArt(R.drawable.wall)
     val scale = rememberPixelScale()
     Canvas(Modifier.fillMaxSize()) {
