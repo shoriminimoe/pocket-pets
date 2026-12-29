@@ -3,11 +3,8 @@ package com.pocketpets.app.ui.nav
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.text.AnnotatedString
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import com.pocketpets.app.PocketPetsApp
@@ -98,12 +95,7 @@ class ReleaseJourneyTest : JourneyTest() {
             waitFor("closed sheet") { !sheet.isShowing }
             assertThat(activity.onBackPressedDispatcher.hasEnabledCallbacks()).isFalse()
 
-            click(semantics().first { it.getOrNull(SemanticsProperties.Role) == Role.RadioButton }.label!!)
-            semantics()
-                .single { it.getOrNull(SemanticsActions.SetText) != null }[SemanticsActions.SetText]
-                .action!!(AnnotatedString("Pepper"))
-            idle(100)
-            click("Adopt")
+            adoptAKitten("Pepper")
             waitFor("Pepper in the room") { sees("Pepper") && sees("Lead") }
         }) { AppNav() }
         assertThat(pets().map { it.name to it.isActive }).containsExactly("Pepper" to true)

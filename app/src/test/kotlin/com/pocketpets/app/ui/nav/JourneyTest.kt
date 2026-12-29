@@ -1,10 +1,12 @@
 package com.pocketpets.app.ui.nav
 
 import androidx.activity.ComponentDialog
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.core.app.ApplicationProvider
 import com.pocketpets.app.PocketPetsApp
 import com.pocketpets.app.di.AppContainer
@@ -48,6 +50,16 @@ abstract class JourneyTest : ScreenTest() {
         val node = semantics().firstOrNull { it.label?.startsWith(label) == true && it.getOrNull(SemanticsActions.OnClick) != null }
         checkNotNull(node?.getOrNull(SemanticsActions.OnClick)?.action) { "no $label among ${semantics().map { it.label }}" }.invoke()
         idle(100)
+    }
+
+    /** On the adoption screen. */
+    protected fun adoptAKitten(name: String) {
+        click(semantics().first { it.getOrNull(SemanticsProperties.Role) == Role.RadioButton }.label!!)
+        semantics()
+            .single { it.getOrNull(SemanticsActions.SetText) != null }[SemanticsActions.SetText]
+            .action!!(AnnotatedString(name))
+        idle(100)
+        click("Adopt")
     }
 
     /** The sheet is in a window of its own. */
