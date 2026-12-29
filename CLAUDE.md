@@ -38,6 +38,12 @@ uv run tools/generate_sounds.py    # res/raw/*.wav
 
 `ScreenRenderTest`, `SurpriseRenderTest`, `CoatRenderTest`, `AdoptScreenTest`, `ShelfRenderTest`, `ParkRenderTest` and the others based on `ScreenTest` draw every screen with real graphics on the JVM and save the pictures to `app/build/screenshots/`. Look at them after any visual change.
 
+The README shows four of these pictures, copied by hand to `docs/screenshots/`.
+
+### The font's licence
+
+Jersey 10 asks for its licence to come with every copy. It is in `docs/licenses/` and, for the "Licences" page in Settings, in `res/raw/jersey10_ofl.txt`. `LicencesTest` fails if the two differ. Another font or library with such a condition belongs on that page too.
+
 ## Architecture
 
 The app is a Tamagotchi-style pet simulator. Read `docs/superpowers/specs/2026-05-08-pocket-pets-design.md` for the product spec and `docs/superpowers/plans/2026-05-08-pocket-pets.md` for the original implementation plan and rationale on every numerical constant.
