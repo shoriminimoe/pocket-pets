@@ -124,7 +124,11 @@ fun AppNav() {
                 AdoptPetScreen(
                     vm = vm,
                     onAdopt = { _ ->
-                        nav.navigate(ROOM) { popUpTo("adopt") { inclusive = true } }
+                        nav.navigate(ROOM) {
+                            popUpTo("adopt") { inclusive = true }
+                            // Back to the room that is there already, if the player came from it.
+                            launchSingleTop = true
+                        }
                     },
                     sounds = sounds,
                 )
